@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-11-30",
+    title: "Nearby events on the month calendar",
+    changes: [
+      {
+        level: "organiser",
+        text: "Month calendar now adds nearby communities' events (like Manly and Parramatta for Sydney), using the distance you picked under Nearby communities on your Events tab. They show the community's name with the place, and you can untick any you don't want.",
+      },
+    ],
+  },
+  {
     date: "2026-11-28",
     title: "Meeting graphics with time zones",
     changes: [

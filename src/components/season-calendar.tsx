@@ -5,6 +5,7 @@ import { SaveToPlanner } from "@/components/save-to-planner";
 import { Sheet } from "@/components/sheet";
 import { ChatMessageSheet } from "@/components/incident-form-sheet";
 import { createClient } from "@/lib/supabase/client";
+import { NEARBY_COOKIE, NEARBY_KM } from "@/lib/nearby";
 import { eventEmoji, stripEmoji } from "@/lib/event-emoji";
 import { grain, loadPosterFonts } from "@/components/graphic-poster";
 import {
@@ -67,6 +68,10 @@ export type SeasonEvent = {
   special?: { emoji: string | null } | null;
   time_unknown: boolean | null;
   event_type: { name: string } | null;
+  // Month calendar: a nearby community's event (Kai, 30 Nov 2026), from the
+  // Events tab's Nearby communities choice.
+  community?: string | null;
+  km?: number | null;
 };
 
 export type Tag = "Special" | "Training" | "Collab" | "New" | null;
@@ -81,6 +86,8 @@ export type Row = {
   also: string[]; // month calendar: later dates of the same event
   emoji: string; // the listing's own emoji, else the special event's, else a guess
   score: number;
+  community: string | null; // nearby community's city (month calendar)
+  km: number | null;
 };
 
 const norm = (t: string) =>
@@ -134,7 +141,9 @@ export function seasonRows(
   for (const e of [...events].sort((a, b) =>
     a.starts_at.localeCompare(b.starts_at),
   )) {
-    const k = norm(e.title) || e.id;
+    // Nearby communities' events stay in their own rows (Manly's Movie
+    // Challenge isn't another date of Sydney's).
+    const k = (norm(e.title) || e.id) + (e.community ? `@${e.community}` : "");
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }
   const rows: Row[] = [];
@@ -151,7 +160,8 @@ export function seasonRows(
         ? "Training"
         : list.some(isCollab)
           ? "Collab"
-          : (groups.get(key.split("#")[0])?.length ?? 0) === 1 &&
+          : !e.community &&
+              (groups.get(key.split("#")[0])?.length ?? 0) === 1 &&
               !pastTitles.has(key.split("#")[0])
             ? "New"
             : null;
@@ -169,17 +179,42 @@ export function seasonRows(
       weekday:
         !eachDate && weekly(list) && days.size === 1 ? [...days][0] : null,
       also: eachDate ? list.slice(1).map((x) => x.starts_at) : [],
-      place: e.venue || (e.address ? e.address.split(",")[0] : null),
+      place: nearbyPlace(
+        e.community ?? null,
+        e.venue || (e.address ? e.address.split(",")[0] : null),
+      ),
       tag,
       emoji: eventEmoji(
         e.title.replace(/^WTF[:\s-]*/i, "").trim(),
         e.event_type?.name,
         list.find((x) => x.special_event_id)?.special?.emoji,
       ),
-      score: tag ? TAG_SCORE[tag] : list.length > 1 ? 0 : 1,
+      // Nearby events rank above plain one-offs and repeats (so they make
+      // the 8) but below special events, trainings, collabs and new ones.
+      score: tag ? TAG_SCORE[tag] : e.community ? 1.5 : list.length > 1 ? 0 : 1,
+      community: e.community ?? null,
+      km: e.km ?? null,
     });
   }
   return rows;
+}
+
+// "Manly · The Corso"; just "Parramatta Town Hall" when the venue already
+// names the city.
+function nearbyPlace(city: string | null, place: string | null) {
+  if (!city) return place;
+  if (place?.toLowerCase().includes(city.toLowerCase())) return place;
+  return place ? `${city} · ${place}` : city;
+}
+
+// The Events tab's Nearby communities choice (cookie, per device).
+function nearbyKm() {
+  if (typeof document === "undefined") return 0;
+  const m = document.cookie.match(
+    new RegExp(`(?:^|; )${NEARBY_COOKIE}=(\\d+)`),
+  );
+  const v = Number(m?.[1] ?? 0);
+  return (NEARBY_KM as readonly number[]).includes(v) ? v : 0;
 }
 
 // The rows ticked to start with: highest priority first, then soonest.
@@ -545,6 +580,7 @@ export function SeasonCalendar({
   const [mark, setMark] = useState<HTMLImageElement | null>(null);
   const [fonts, setFonts] = useState(false);
   const [msg, setMsg] = useState("");
+  const [km, setKm] = useState(0);
   // Hand-changed names and emojis (Kai, 26 Nov 2026), per community on this
   // device, keyed by the row's normalised title so they carry to next month.
   const namesKey = `wtf-calendar-names-${teamId}`;
@@ -639,31 +675,66 @@ export function SeasonCalendar({
         const n = (y - start.year) * 12 + (m - start.month);
         return n >= 0 && n < span;
       };
-      const [{ data: ev }, { data: past }] = await Promise.all([
-        db
-          .from("events")
-          .select(
-            "id, title, starts_at, venue, address, description, special_event_id, time_unknown, event_type:event_types(name), special:special_events(emoji)",
-          )
-          .eq("team_id", teamId)
-          .gte("starts_at", from.toISOString())
-          .lt("starts_at", to.toISOString())
-          .order("starts_at")
-          .returns<SeasonEvent[]>(),
-        db
-          .from("events")
-          .select("title")
-          .eq("team_id", teamId)
-          .lt("starts_at", from.toISOString())
-          .gte(
-            "starts_at",
-            new Date(from.getTime() - 365 * 864e5).toISOString(),
-          )
-          .returns<{ title: string }[]>(),
-      ]);
+      const near = month ? nearbyKm() : 0;
+      const [{ data: ev }, { data: past }, { data: nearby }] =
+        await Promise.all([
+          db
+            .from("events")
+            .select(
+              "id, title, starts_at, venue, address, description, special_event_id, time_unknown, event_type:event_types(name), special:special_events(emoji)",
+            )
+            .eq("team_id", teamId)
+            .gte("starts_at", from.toISOString())
+            .lt("starts_at", to.toISOString())
+            .order("starts_at")
+            .returns<SeasonEvent[]>(),
+          db
+            .from("events")
+            .select("title")
+            .eq("team_id", teamId)
+            .lt("starts_at", from.toISOString())
+            .gte(
+              "starts_at",
+              new Date(from.getTime() - 365 * 864e5).toISOString(),
+            )
+            .returns<{ title: string }[]>(),
+          near
+            ? db.rpc("nearby_events", {
+                p_team_id: teamId,
+                p_km: near,
+                p_from: from.toISOString(),
+                p_to: to.toISOString(),
+              })
+            : Promise.resolve({ data: [] }),
+        ]);
+      const nearEvents: SeasonEvent[] = (
+        (nearby ?? []) as {
+          id: string;
+          team_name: string;
+          title: string;
+          starts_at: string;
+          venue: string | null;
+          address: string | null;
+          km: number;
+        }[]
+      ).map((n) => ({
+        id: n.id,
+        title: n.title,
+        starts_at: n.starts_at,
+        venue: n.venue,
+        address: n.address,
+        description: null,
+        special_event_id: null,
+        special: null,
+        time_unknown: false,
+        event_type: null,
+        community: n.team_name,
+        km: n.km,
+      }));
+      if (live) setKm(near);
       done(
         t,
-        (ev ?? []).filter((e) => inSeason(e.starts_at)),
+        [...(ev ?? []), ...nearEvents].filter((e) => inSeason(e.starts_at)),
         (past ?? []).map((p) => p.title),
       );
     })();
@@ -780,6 +851,13 @@ export function SeasonCalendar({
         {month && " Repeats show once, with the other dates beside them."} Tick
         to swap; tap a name or emoji to change it.
       </p>
+      {month && (
+        <p className="text-xs text-stone-500">
+          {km
+            ? `Includes nearby communities within ${km} km, as picked on your Events tab.`
+            : "Nearby communities are off. Pick a distance on your Events tab to add their events here."}
+        </p>
+      )}
       {!rows ? (
         <p className="text-sm text-stone-400">
           Loading the {what}&apos;s events…
@@ -871,6 +949,12 @@ export function SeasonCalendar({
                     )}
                   </span>
                 </span>
+                {r.community && (
+                  <span className="shrink-0 rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-800">
+                    {r.community}
+                    {r.km != null && ` · ${r.km} km`}
+                  </span>
+                )}
                 {r.tag && (
                   <span className="shrink-0 rounded-full bg-navy/5 px-2 py-0.5 text-xs font-semibold text-navy">
                     {r.tag}
