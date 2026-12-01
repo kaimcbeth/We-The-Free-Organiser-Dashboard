@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02",
+    title: "Sign design in the signs guide",
+    changes: [
+      {
+        level: "organiser",
+        text: "Handheld Signs purchasing guide: the first step now downloads our Free Snack sign design (front and back) to upload when you order from Easy Signs.",
+      },
+    ],
+  },
+  {
     date: "2026-11-30",
     title: "Nearby events on the month calendar",
     changes: [

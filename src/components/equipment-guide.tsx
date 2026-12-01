@@ -1542,10 +1542,13 @@ function StepText({
               {m[1]}
             </a>
           );
+        // Our own files (e.g. the sign design PDF) download, ready to upload.
+        const file = m && /^\/.*\.pdf$/i.test(m[2]);
         return m ? (
           <a
             key={i}
             href={m[2]}
+            download={file ? m[2].split("/").pop() : undefined}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-navy underline hover:text-pink"

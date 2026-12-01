@@ -254,6 +254,7 @@ export const EQUIPMENT_GUIDE: {
           },
         ],
         steps: [
+          "Download [the sign design](/resources/signs/free-snack-sign.pdf) (a PDF with the front and back).",
           "Go to [Easy Signs](https://www.easysigns.com.au/products/details/signflute-corrugated-plastic-signs) and select Signflute corrugated plastic signs.",
           {
             text: "Choose a quantity of 5 or more (signs get much cheaper per sign past 4). Number of designs: 1.",
@@ -272,7 +273,7 @@ export const EQUIPMENT_GUIDE: {
               "Cutting: Standard",
             ],
           },
-          "Select “I already have print-ready files”, then choose your delivery.",
+          "Select “I already have print-ready files”, upload the sign design, then choose your delivery.",
           "Click Calculate My Price, then Add to Cart.",
           {
             text: "In the notes section, write **“vertical flute”**.",
