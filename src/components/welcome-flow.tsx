@@ -13,9 +13,11 @@ import {
 // With `track`, reaching the last card marks it done for this member.
 export function WelcomeFlow({
   doneHref = "/me",
+  doneLabel = "See what's coming up",
   track = false,
 }: {
   doneHref?: string;
+  doneLabel?: string;
   track?: boolean;
 }) {
   const [i, setI] = useState(0);
@@ -99,7 +101,7 @@ export function WelcomeFlow({
               href={doneHref}
               className="flex-1 rounded-2xl bg-pink px-4 py-3 text-center font-semibold text-navy hover:bg-pink-strong"
             >
-              See what&apos;s coming up
+              {doneLabel}
             </Link>
           ) : (
             <button

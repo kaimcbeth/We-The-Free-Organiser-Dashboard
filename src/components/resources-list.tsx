@@ -7,6 +7,7 @@ import { CommunityPhotos } from "@/components/community-photos";
 import Link from "next/link";
 import { Pinnable } from "@/components/nav-pins-context";
 import { GuideShare } from "@/components/guide-share";
+import { ResourcesShare } from "@/components/resources-share";
 import { FeedbackCards } from "@/components/feedback-cards";
 import { PodShareButton } from "@/components/engagement-pod";
 import { SOCIAL_POSTS, slideUrl } from "@/lib/social-posts";
@@ -58,6 +59,15 @@ export function ResourcesList({
           Guides and documents for running events, and your gear. More coming
           soon.
         </p>
+        {teamSlug && (
+          <p className="mt-1">
+            <ResourcesShare
+              slug={teamSlug}
+              label="Share resources with anyone (link or QR code)"
+              className="text-xs text-stone-400 hover:text-navy hover:underline"
+            />
+          </p>
+        )}
         <input
           type="search"
           value={query}

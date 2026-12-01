@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-02",
+    title: "Share resources with anyone",
+    changes: [
+      {
+        level: "organiser",
+        text: 'Resources: "Share resources with anyone" gives a link and QR code to one page with the welcome, upcoming events, the Outreach guide, the IBC Masterclass, legal and incident forms and mental health support. No account needed, and every page invites people to create one. Members can share it too.',
+      },
+    ],
+  },
+  {
+    date: "2026-12-02",
     title: "Sign design in the signs guide",
     changes: [
       {

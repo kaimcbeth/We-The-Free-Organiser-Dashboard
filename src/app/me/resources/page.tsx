@@ -1,7 +1,21 @@
 import { RESOURCE_SECTIONS } from "@/lib/resources";
+import { createClient } from "@/lib/supabase/server";
+import { ResourcesShare } from "@/components/resources-share";
 
 // Resources for members. Starts with the legal resources.
-export default function MemberResourcesPage() {
+export default async function MemberResourcesPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: me } = user
+    ? await supabase
+        .from("people")
+        .select("team:teams!people_team_id_fkey(slug)")
+        .eq("user_id", user.id)
+        .maybeSingle<{ team: { slug: string } | null }>()
+    : { data: null };
+  const slug = me?.team?.slug ?? null;
   const items = RESOURCE_SECTIONS.flatMap((s) => s.items).filter(
     (r) => r.members,
   );
@@ -12,6 +26,11 @@ export default function MemberResourcesPage() {
       <p className="mt-1 text-stone-600">
         Handy to have on your phone at events.
       </p>
+      {slug && (
+        <p className="mt-2">
+          <ResourcesShare slug={slug} label="Share these with a friend" />
+        </p>
+      )}
       <a
         href="/me/welcome"
         className="mt-6 block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:ring-pink"
