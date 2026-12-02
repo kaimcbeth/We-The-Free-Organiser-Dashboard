@@ -141,11 +141,22 @@ export function Equipment({
     if (!teamId) return;
     setKitBusy(true);
     setKitMsg(null);
-    const rows = items.map((i) => ({
-      key: i.key,
-      pick: i.options ? (picks[i.key] ?? startPick(i)) : null,
-      qty: qtyOf(i),
-    }));
+    // Name, version and cost go along too, so the locked-in email to WTF
+    // (0265, `kit-locked-email`) can list the kit without the app's code.
+    const rows = items.map((i) => {
+      const pick = i.options ? (picks[i.key] ?? startPick(i)) : null;
+      const opt = pick != null ? i.options?.[pick] : undefined;
+      const qty = qtyOf(i);
+      return {
+        key: i.key,
+        pick,
+        qty,
+        name: i.name,
+        version: opt?.label ?? null,
+        price: (opt ? opt.price : i.price) ?? null,
+        cost: qty > 0 ? kitCost(i, opt, qty) : 0,
+      };
+    });
     const { total } = kitTotal(
       items,
       (i) => picks[i.key] ?? startPick(i),
@@ -165,7 +176,7 @@ export function Equipment({
       return;
     }
     setKit(data as SavedKit);
-    setKitMsg(lock ? "Kit locked in." : "Kit saved.");
+    setKitMsg(lock ? "Kit locked in and sent to We The Free." : "Kit saved.");
   }
   async function unlockKit() {
     if (!teamId) return;
@@ -696,7 +707,8 @@ function KitSaveBar({
         <div className="space-y-2">
           <p className="text-sm leading-snug">
             Lock in this kit? It&apos;s kept as your community&apos;s starting
-            kit and can&apos;t be changed until an organiser unlocks it.
+            kit and sent to We The Free, and can&apos;t be changed until an
+            organiser unlocks it.
           </p>
           <div className="flex flex-wrap gap-2">
             <button

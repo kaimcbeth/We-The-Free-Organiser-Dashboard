@@ -1,0 +1,151 @@
+// Locked-in kit email (Kai, 3 Dec 2026; 0265): when an organiser locks in
+// their Build Your Kit choices, We The Free gets the list by email
+// (KIT_EMAIL_TO, default zachary@activism.wtf). Runs right after a lock
+// (`private.kit_kick_email` trigger) and every 15 min (pg_cron
+// `kit-locked-email`). `kit_emails_due()` says what's due;
+// `kit_mark_emailed` records it, so each lock sends once.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const TO = Deno.env.get("KIT_EMAIL_TO") ?? "zachary@activism.wtf";
+const GRANT = 450; // EQUIPMENT_GRANT in src/lib/resources.ts (AUD)
+
+type Item = {
+  key: string;
+  qty: number;
+  name?: string;
+  version?: string | null;
+  price?: string | null;
+  cost?: number | null;
+};
+
+type Due = {
+  team_id: string;
+  community: string;
+  region: string | null;
+  timezone: string;
+  items: Item[];
+  portable: boolean;
+  total: number | null;
+  locked_at: string;
+  locked_by_name: string | null;
+  locked_by_email: string | null;
+};
+
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,
+  );
+
+const money = (n: number) =>
+  `$${Number.isInteger(n) ? n.toLocaleString("en-AU") : n.toFixed(2)}`;
+
+// "sign_carry_bag" → "Sign carry bag", for kits saved before names were.
+const nameOf = (i: Item) =>
+  i.name ??
+  i.key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+function build(d: Due) {
+  const items = d.items.filter((i) => i.qty > 0);
+  const total = d.total ?? items.reduce((s, i) => s + (i.cost ?? 0), 0);
+  const when = new Intl.DateTimeFormat("en-AU", {
+    timeZone: d.timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(d.locked_at));
+  const who = [d.locked_by_name, d.locked_by_email].filter(Boolean).join(", ");
+  const left = GRANT - total;
+  const grantLine =
+    left >= 0
+      ? `Left over from the ${money(GRANT)} grant: ${money(left)}`
+      : `Over the ${money(GRANT)} grant by ${money(-left)}`;
+  const facts = [
+    `Community: ${d.community}${d.region ? ` (${d.region})` : ""}`,
+    `Locked in: ${when}${who ? ` by ${who}` : ""}`,
+    ...(d.portable ? ["Portable kit (no car)"] : []),
+  ];
+  const row = (i: Item) => {
+    const what = `${nameOf(i)}${i.version ? ` (${i.version})` : ""}`;
+    const cost = i.cost != null ? money(i.cost) : (i.price ?? "No price");
+    return { what, qty: i.qty, cost };
+  };
+  const rows = items.map(row);
+
+  const subject = `Kit locked in: ${d.community}`;
+  const text = [
+    `${d.community} has locked in their starting kit on the Movement Hub.`,
+    "",
+    ...facts,
+    "",
+    ...rows.map((r) => `${r.qty} × ${r.what}: ${r.cost}`),
+    "",
+    `Kit total: about ${money(total)}`,
+    grantLine,
+    "",
+    "Prices are the Hub's estimates and can vary.",
+  ].join("\n");
+
+  const td = "padding:8px 6px;border-bottom:1px solid #e7e5e4;font-size:14px";
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#0b1233">
+<div style="max-width:560px;margin:0 auto;padding:24px 16px">
+<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">Kit locked in · ${esc(d.community)}</div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:22px">
+<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(d.community)} has locked in their starting kit on the Movement Hub.</p>
+${facts.map((f) => `<p style="margin:0 0 4px;font-size:14px;color:#44403c">${esc(f)}</p>`).join("")}
+<table style="width:100%;border-collapse:collapse;margin:16px 0 8px">
+<tr><th style="${td};text-align:left;color:#78716c;font-size:12px">Item</th><th style="${td};text-align:center;color:#78716c;font-size:12px">How many</th><th style="${td};text-align:right;color:#78716c;font-size:12px">Cost</th></tr>
+${rows.map((r) => `<tr><td style="${td}">${esc(r.what)}</td><td style="${td};text-align:center">${r.qty}</td><td style="${td};text-align:right">${esc(r.cost)}</td></tr>`).join("")}
+<tr><td style="${td};font-weight:bold" colspan="2">Kit total</td><td style="${td};text-align:right;font-weight:bold">about ${money(total)}</td></tr>
+</table>
+<p style="margin:8px 0 0;font-size:14px;font-weight:bold;color:${left >= 0 ? "#0e7490" : "#be185d"}">${esc(grantLine)}</p>
+<p style="margin:14px 0 0;font-size:12px;color:#78716c">Prices are the Hub's estimates and can vary.</p>
+</div></div></body></html>`;
+  return { subject, text, html, replyTo: d.locked_by_email ?? undefined };
+}
+
+Deno.serve(async () => {
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+  const smtpUser = Deno.env.get("SMTP_USER");
+  const smtpPass = Deno.env.get("SMTP_PASS");
+  if (!smtpUser || !smtpPass)
+    return Response.json({ error: "email sender not set up" });
+  const { data, error } = await supabase.rpc("kit_emails_due");
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  const due = (data ?? []) as Due[];
+  if (!due.length) return Response.json({ processed: 0 });
+
+  const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
+  const mailer = nodemailer.createTransport({
+    host: Deno.env.get("SMTP_HOST") ?? "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user: smtpUser, pass: smtpPass },
+  });
+  const from = Deno.env.get("SMTP_FROM") ?? `We The Free <${smtpUser}>`;
+  const results = [];
+  for (const d of due) {
+    try {
+      const m = build(d);
+      await mailer.sendMail({ from, to: TO, ...m });
+      await supabase.rpc("kit_mark_emailed", {
+        p_team: d.team_id,
+        p_locked_at: d.locked_at,
+      });
+      results.push({ team: d.community, sent: true });
+    } catch (err) {
+      results.push({
+        team: d.community,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  return Response.json({ processed: results.length, results });
+});

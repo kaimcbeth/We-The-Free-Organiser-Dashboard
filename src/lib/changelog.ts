@@ -46,6 +46,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-03",
+    title: "Locked-in kits go to We The Free",
+    changes: [
+      {
+        level: "organiser",
+        text: "When you lock in your kit in Build Your Kit, We The Free is emailed the list: each item, version, how many, the cost and the total against the $450 grant.",
+      },
+      {
+        level: "god",
+        text: "Edge Function kit-locked-email (to KIT_EMAIL_TO, default zachary@activism.wtf) sent by a team_kits trigger on lock + 15-min cron; kit_emails_due / kit_mark_emailed, team_kits.emailed_at (0265). Saved kit items now carry name, version, price and cost. Example and practice communities never send.",
+      },
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "Graphic maker: Paperback",
     changes: [
