@@ -63,7 +63,7 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
-        text: "Graphic maker: styles have names now, in a dropdown with Everyday (Paperback, Twilight, Headliner, Gallery, Postcard, Rally, Ember) and Seasonal (Midnight Drive, Afterglow, Tinsel, Golden Hour) groups. The new Paperback comes in Yellow, Pink, Cyan or Navy.",
+        text: "Graphic maker: styles have names now, in a dropdown with Everyday (Paperback, Twilight, Headliner, Gallery, Postcard, Rally, Ember) and Seasonal (Midnight Drive, Tinsel, Golden Hour) groups. Midnight Drive takes a photo in the sun when you pick one. The new Paperback comes in Yellow, Pink, Cyan or Navy.",
       },
     ],
   },

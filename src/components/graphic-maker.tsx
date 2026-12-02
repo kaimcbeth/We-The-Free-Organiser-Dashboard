@@ -122,8 +122,8 @@ const STYLES: Record<Style, string> = {
   details: "Postcard", // photo on top, details underneath
   stripes: "Rally", // sideways heading, stripes
   teaser: "Ember", // dark save-the-date teaser
-  synthwave: "Midnight Drive", // neon sunset and grid
-  synthphoto: "Afterglow", // neon sunset with a photo
+  synthwave: "Midnight Drive", // neon sunset and grid; a picked photo goes in the sun
+  synthphoto: "Midnight Drive", // merged into synthwave (Kai, 2 Dec 2026); not offered
   christmas: "Tinsel", // red and cream Christmas party
   park: "Golden Hour", // evening picnic, festoon lights
 };
@@ -135,7 +135,7 @@ const STYLE_GROUPS: [string, Style[]][] = [
     "Everyday",
     ["retro", "classic", "poster", "bigphoto", "details", "stripes", "teaser"],
   ],
-  ["Seasonal", ["synthwave", "synthphoto", "christmas", "park"]],
+  ["Seasonal", ["synthwave", "christmas", "park"]],
 ];
 // Styles with a Warm / WTF colours choice.
 const COLOURED: Style[] = ["teaser", "bigphoto", "details", "stripes"];
@@ -538,7 +538,13 @@ export function GraphicMaker({
   // Which photos the current template uses.
   const all = template === "recap" ? ownPhotos : promoPhotos;
   const pool = all.filter((p) => matchesFilter(p, tag));
-  const pickId = chosen === null ? (pool[0]?.id ?? "") : chosen;
+  // Midnight Drive starts without a photo (one only when picked).
+  const pickId =
+    chosen === null
+      ? style === "synthwave"
+        ? ""
+        : (pool[0]?.id ?? "")
+      : chosen;
   const urls =
     template === "recap"
       ? pickId
@@ -694,7 +700,7 @@ export function GraphicMaker({
         h,
         t: texts,
         mark,
-        photo: style === "synthphoto" ? (imgs[0] ?? null) : null,
+        photo: imgs[0] ?? null,
       });
     } else if (style === "stripes") {
       drawStripes(canvas.current, {
@@ -788,11 +794,7 @@ export function GraphicMaker({
     return () => window.removeEventListener("paste", onPaste);
   });
 
-  const framed =
-    imgs.length > 0 &&
-    style !== "teaser" &&
-    style !== "synthwave" &&
-    !xmasNoPhoto;
+  const framed = imgs.length > 0 && style !== "teaser" && !xmasNoPhoto;
   const activeImg = imgs[Math.min(active, imgs.length - 1)] ?? null;
   const activeFrame = activeImg ? frameOf(activeImg) : null;
   // Canvas pixels for a point on the shown (scaled) preview.
@@ -1179,59 +1181,56 @@ export function GraphicMaker({
                   ))}
                 </div>
               )}
-              {all.length > 0 &&
-                style !== "teaser" &&
-                style !== "synthwave" &&
-                !xmasNoPhoto && (
-                  <div className="mt-3">
-                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                      <p className="text-xs font-medium text-stone-500">
-                        {template === "recap" ? "Lead photo" : "Photo"}
-                      </p>
-                      <TagFilter
-                        photos={all}
-                        value={tag}
-                        onChange={(t) => {
-                          setTag(t);
-                          setChosen(null);
-                        }}
-                        small
-                      />
-                    </div>
-                    <div className="flex gap-1.5 overflow-x-auto pb-1">
-                      {template === "promo" && (
-                        <button
-                          type="button"
-                          onClick={() => setChosen("")}
-                          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-navy text-[10px] font-semibold text-white ring-2 ${pickId === "" ? "ring-pink" : "ring-transparent"}`}
-                        >
-                          No photo
-                        </button>
-                      )}
-                      {pool.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setChosen(p.id)}
-                          className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2 ${pickId === p.id ? "ring-pink" : "ring-transparent"}`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
-                          <img
-                            src={p.thumb ?? p.url}
-                            alt=""
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                          {p.favourite && (
-                            <span className="absolute left-0.5 top-0.5 text-[10px]">
-                              ⭐
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
+              {all.length > 0 && style !== "teaser" && !xmasNoPhoto && (
+                <div className="mt-3">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-medium text-stone-500">
+                      {template === "recap" ? "Lead photo" : "Photo"}
+                    </p>
+                    <TagFilter
+                      photos={all}
+                      value={tag}
+                      onChange={(t) => {
+                        setTag(t);
+                        setChosen(null);
+                      }}
+                      small
+                    />
                   </div>
-                )}
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {template === "promo" && (
+                      <button
+                        type="button"
+                        onClick={() => setChosen("")}
+                        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-navy text-[10px] font-semibold text-white ring-2 ${pickId === "" ? "ring-pink" : "ring-transparent"}`}
+                      >
+                        No photo
+                      </button>
+                    )}
+                    {pool.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setChosen(p.id)}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2 ${pickId === p.id ? "ring-pink" : "ring-transparent"}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
+                        <img
+                          src={p.thumb ?? p.url}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        {p.favourite && (
+                          <span className="absolute left-0.5 top-0.5 text-[10px]">
+                            ⭐
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-3 flex gap-2">
                 <button
