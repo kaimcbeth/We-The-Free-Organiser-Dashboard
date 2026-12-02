@@ -8,7 +8,23 @@ export async function GET(req: NextRequest) {
   if (q.length < 2)
     return NextResponse.json({ source: stockSource(), photos: [] });
   try {
-    const photos = await searchStock(q);
+    // Few results for several words (Pixabay needs every word to match):
+    // top up with each word on its own, longest first.
+    let photos = await searchStock(q);
+    const words = q.split(/\s+/).filter((w) => w.length > 2);
+    if (photos.length < 12 && words.length > 1) {
+      const seen = new Set(photos.map((p) => p.id));
+      for (const w of [...words].sort((a, b) => b.length - a.length)) {
+        const more = await searchStock(w).catch(() => []);
+        for (const p of more)
+          if (!seen.has(p.id)) {
+            seen.add(p.id);
+            photos.push(p);
+          }
+        if (photos.length >= 24) break;
+      }
+      photos = photos.slice(0, 30);
+    }
     return NextResponse.json(
       { source: stockSource(), photos },
       { headers: { "Cache-Control": "public, max-age=600" } },
