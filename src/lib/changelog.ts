@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: 'Photo Hub upload links: people adding photos through the link or QR code can now pick the event, when they were taken, add a note and tags, and tick "Don\'t use these on social media", like in the Photo Hub.',
+      },
+      {
+        level: "organiser",
         text: 'Photo Hub: "QR code for uploads" is now "Upload link + QR code", with the upload link shown in a clear box above the QR code so you can copy or send it as well. There\'s also a Permanent option that works until you stop it.',
       },
       {
