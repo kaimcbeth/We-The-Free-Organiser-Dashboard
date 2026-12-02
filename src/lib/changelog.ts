@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Equipment: the A1 sign carry bag is now $30.57 (the real checkout price with tax, free shipping).",
+      },
+      {
+        level: "organiser",
         text: "Graphic maker: Ember is gone, and the styles are one list (no Everyday / Seasonal groups). Headliner and Twilight show the logo on its navy badge so it reads on any colour or photo, and Headliner's landscape photo now runs the full width. Carousels that used to end on the Ember poster end on a yellow Paperback one.",
       },
       {

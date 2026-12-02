@@ -354,7 +354,8 @@ export const EQUIPMENT_GUIDE: {
             label: "A1",
             about: "Fits bigger A1 signs (594 × 841 mm).",
             url: "https://www.aliexpress.com/item/1005013138921601.html",
-            price: "~$13",
+            // Kai's checkout, 2 Dec 2026: A$27.79 + A$2.78 tax, free shipping.
+            price: "$30.57",
           },
         ],
       },
