@@ -42,7 +42,7 @@ export type RetroLook = {
   date: string;
   sheen: number; // strength of the paper sheen
 };
-export type RetroColours = "yellow" | "pink" | "cyan" | "navy" | "cream";
+export type RetroColours = "yellow" | "pink" | "cyan" | "navy";
 export const RETRO_LOOKS: Record<RetroColours, RetroLook> = {
   yellow: {
     label: "Yellow",
@@ -87,17 +87,6 @@ export const RETRO_LOOKS: Record<RetroColours, RetroLook> = {
     text: WHITE,
     date: YELLOW,
     sheen: 0.4,
-  },
-  cream: {
-    label: "Cream",
-    swatch: ["#fff3dc", PINK],
-    bg: "#fff3dc",
-    head: PINK,
-    outline: WHITE,
-    shadow: NAVY,
-    text: NAVY,
-    date: PINK_INK,
-    sheen: 0.6,
   },
 };
 // The look being drawn (set at the start of drawRetro).

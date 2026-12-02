@@ -63,7 +63,7 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
-        text: "Graphic maker: styles are now a dropdown with names (Classic, Navy poster, Coming soon, Big photo, Photo + details, Stripes, Synthwave, Synthwave + photo, Christmas party, Dinner in the park, Retro paperback), and Retro paperback comes in Yellow, Pink, Cyan, Navy or Cream.",
+        text: "Graphic maker: styles are now a dropdown with names (Classic, Navy poster, Coming soon, Big photo, Photo + details, Stripes, Synthwave, Synthwave + photo, Christmas party, Dinner in the park, Retro paperback), and Retro paperback comes in Yellow, Pink, Cyan or Navy.",
       },
     ],
   },
