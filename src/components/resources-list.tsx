@@ -7,7 +7,10 @@ import { CommunityPhotos } from "@/components/community-photos";
 import Link from "next/link";
 import { Pinnable } from "@/components/nav-pins-context";
 import { GuideShare } from "@/components/guide-share";
-import { ResourcesShare } from "@/components/resources-share";
+import {
+  GraphicMakerShare,
+  ResourcesShare,
+} from "@/components/resources-share";
 import { FeedbackCards } from "@/components/feedback-cards";
 import { PodShareButton } from "@/components/engagement-pod";
 import { SOCIAL_POSTS, slideUrl } from "@/lib/social-posts";
@@ -200,6 +203,26 @@ export function ResourcesList({
               )}
             </div>
           )}
+          {teamSlug &&
+            has(
+              q,
+              "graphic maker share friend link qr no account poster design canva instagram",
+            ) && (
+              <div className={RESOURCE_CARD}>
+                <ResourceCardBody
+                  emoji="🎨"
+                  title="Graphic maker for anyone"
+                  about="Send a friend the link: they can make a graphic for their event, no account needed."
+                />
+                <span className="mt-2 block">
+                  <GraphicMakerShare
+                    slug={teamSlug}
+                    label="Get the link or QR code"
+                    className="rounded-full bg-pink px-3 py-1.5 text-xs font-semibold text-navy hover:bg-pink-strong"
+                  />
+                </span>
+              </div>
+            )}
           {has(
             q,
             "ibc masterclass inspiring behaviour change training coaching outreach objections role play practice",

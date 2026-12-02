@@ -194,6 +194,19 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
 
   return (
     <div className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
+      {slug && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-pink/10 px-3 py-2.5 ring-1 ring-pink/30">
+          <span className="text-sm text-navy">
+            Someone without an account want to make a graphic?
+          </span>
+          <GraphicMakerShare
+            slug={slug}
+            community={community}
+            label="Send them the link"
+            className="rounded-full bg-pink px-3 py-1.5 text-xs font-semibold text-navy hover:bg-pink-strong"
+          />
+        </div>
+      )}
       <h2 className="font-semibold">What&apos;s the post for?</h2>
       <p className="mt-0.5 text-sm text-stone-600">
         Pick an event to promote or thank people for, or make a post about
@@ -380,16 +393,6 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
           </li>
         ))}
       </ul>
-      {slug && (
-        <p className="mt-4 text-center">
-          <GraphicMakerShare
-            slug={slug}
-            community={community}
-            label="Share the graphic maker with anyone (link or QR code)"
-            className="text-xs text-stone-400 hover:text-navy hover:underline"
-          />
-        </p>
-      )}
     </div>
   );
 }
