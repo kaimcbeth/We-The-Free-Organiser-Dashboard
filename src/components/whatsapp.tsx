@@ -478,8 +478,7 @@ export function GuestJoin({ slug }: { slug: string }) {
       <div>
         <h2 className="font-semibold text-navy">A bit about you</h2>
         <p className="text-sm text-stone-500">
-          So the organisers know who&apos;s joining. Then you&apos;ll get the
-          link.
+          So the organisers know who&apos;s joining.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
