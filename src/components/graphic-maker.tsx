@@ -1,5 +1,6 @@
 "use client";
 
+import { drawLogoBadge } from "./logo-badge";
 import { SaveToPlanner } from "@/components/save-to-planner";
 import { StockPhotoSearch } from "@/components/stock-photo-search";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -48,11 +49,6 @@ import {
   posterDefaults,
   posterText,
 } from "@/components/graphic-poster";
-import {
-  drawTeaser,
-  loadTeaserFonts,
-  teaserFields,
-} from "@/components/graphic-teaser";
 import {
   bigPhotoFields,
   detailsFields,
@@ -109,7 +105,6 @@ type Template = "promo" | "recap";
 type Style =
   | "classic"
   | "poster"
-  | "teaser"
   | "bigphoto"
   | "details"
   | "stripes"
@@ -128,21 +123,23 @@ const STYLES: Record<Style, string> = {
   bigphoto: "Gallery", // full-bleed photo, serif heading
   details: "Postcard", // photo on top, details underneath
   stripes: "Rally", // sideways heading, stripes
-  teaser: "Ember", // dark save-the-date teaser
   synthwave: "Midnight Drive", // neon sunset and grid; a picked photo goes in the sun
   synthphoto: "Midnight Drive", // merged into synthwave (Kai, 2 Dec 2026); not offered
   christmas: "Tinsel", // red and cream Christmas party
   park: "Golden Hour", // evening picnic, festoon lights
 };
-// Dropdown groups. Names (Kai, 2 Dec 2026): numbers → plain names → long
-// descriptions ("suck") → descriptive was "too descriptive … nice names …
-// a bit abstract" is fine.
-const STYLE_GROUPS: [string, Style[]][] = [
-  [
-    "Everyday",
-    ["retro", "classic", "poster", "bigphoto", "details", "stripes", "teaser"],
-  ],
-  ["Seasonal", ["synthwave", "christmas", "park"]],
+// Dropdown order: one list (Kai, 2 Dec 2026: no Everyday / Seasonal groups;
+// Ember dropped the same day: "Scrap ember style outright").
+const STYLE_ORDER: Style[] = [
+  "retro",
+  "classic",
+  "poster",
+  "bigphoto",
+  "details",
+  "stripes",
+  "synthwave",
+  "christmas",
+  "park",
 ];
 // Every style comes in the four brand colours (Kai, 2 Dec 2026); each starts
 // on the one closest to its original look until a colour is picked.
@@ -153,7 +150,6 @@ const STYLE_COLOURS: Record<Style, Colours> = {
   bigphoto: "yellow",
   details: "navy",
   stripes: "navy",
-  teaser: "navy",
   synthwave: "pink",
   synthphoto: "pink",
   christmas: "pink",
@@ -310,12 +306,11 @@ function draw(
 
   // Brand: the logo, with the community name beside it.
   ctx.textBaseline = "top";
-  const logoH = 84 * u;
+  const logoH = (logo ? 100 : 84) * u;
   let nameX = pad;
   if (logo) {
-    const logoW = (logo.width / logo.height) * logoH;
-    ctx.drawImage(logo, pad, pad, logoW, logoH);
-    nameX = pad + logoW + 20 * u;
+    // On its navy badge, so it reads over photos and light colours.
+    nameX = pad + drawLogoBadge(ctx, logo, pad, pad, logoH) + 20 * u;
   } else {
     ctx.fillStyle = T.accentText;
     ctx.font = `800 ${34 * u}px ${font}`;
@@ -533,7 +528,7 @@ export function GraphicMaker({
   const [picked, setPicked] = useState<Colours | null>(null);
   const colours = picked ?? STYLE_COLOURS[style];
   const setColours = setPicked;
-  // Landscape / Portrait / No photo, for every style but the teaser.
+  // Landscape / Portrait / No photo, for every style.
   const [xmasPhoto, setXmasPhoto] = useState<XmasPhoto>(() =>
     isNewYear(event.title) ? "none" : "landscape",
   );
@@ -631,19 +626,17 @@ export function GraphicMaker({
     const load =
       style === "poster"
         ? loadPosterFonts()
-        : style === "teaser"
-          ? loadTeaserFonts()
-          : style === "stripes"
-            ? loadStripesFonts()
-            : style === "synthwave" || style === "synthphoto"
-              ? loadSynthwaveFonts()
-              : style === "christmas"
-                ? loadChristmasFonts()
-                : style === "park"
-                  ? loadParkFonts()
-                  : style === "retro"
-                    ? loadRetroFonts()
-                    : loadPhotoStyleFonts();
+        : style === "stripes"
+          ? loadStripesFonts()
+          : style === "synthwave" || style === "synthphoto"
+            ? loadSynthwaveFonts()
+            : style === "christmas"
+              ? loadChristmasFonts()
+              : style === "park"
+                ? loadParkFonts()
+                : style === "retro"
+                  ? loadRetroFonts()
+                  : loadPhotoStyleFonts();
     load.then(() => live && setFonts((n) => n + 1));
     if (!mark)
       loadImage("/brand/wtf-mark.png")
@@ -676,21 +669,19 @@ export function GraphicMaker({
         ? classicFields(event, tz, template)
         : style === "poster"
           ? posterFields(event, tz, template)
-          : style === "teaser"
-            ? teaserFields(event, tz, recap)
-            : style === "bigphoto"
-              ? bigPhotoFields(event, tz, recap, handle)
-              : style === "stripes"
-                ? stripesFields(event, tz, recap, handle)
-                : style === "synthwave" || style === "synthphoto"
-                  ? synthwaveFields(event, tz, recap, handle)
-                  : style === "christmas"
-                    ? christmasFields(event, tz, recap, handle)
-                    : style === "park"
-                      ? parkFields(event, tz, recap, handle)
-                      : style === "retro"
-                        ? retroFields(event, tz, recap, handle)
-                        : detailsFields(event, tz, recap, handle),
+          : style === "bigphoto"
+            ? bigPhotoFields(event, tz, recap, handle)
+            : style === "stripes"
+              ? stripesFields(event, tz, recap, handle)
+              : style === "synthwave" || style === "synthphoto"
+                ? synthwaveFields(event, tz, recap, handle)
+                : style === "christmas"
+                  ? christmasFields(event, tz, recap, handle)
+                  : style === "park"
+                    ? parkFields(event, tz, recap, handle)
+                    : style === "retro"
+                      ? retroFields(event, tz, recap, handle)
+                      : detailsFields(event, tz, recap, handle),
     [style, event, tz, template, recap, handle],
   );
   const texts = useMemo(
@@ -706,14 +697,12 @@ export function GraphicMaker({
     if (!open || !canvas.current) return;
     const { w, h } = SIZES[size];
     // The same photo choice and colours for every style.
-    const shape: PhotoShape = style === "teaser" ? "none" : xmasPhoto;
+    const shape: PhotoShape = xmasPhoto;
     const pics = shape === "none" ? [] : imgs;
     const photo = pics[0] ?? null;
     const placeholder = shape !== "none" && !photo;
     const common = { w, h, t: texts, mark, photo, shape, placeholder, colours };
-    if (style === "teaser") {
-      drawTeaser(canvas.current, { w, h, t: texts, colours, mark });
-    } else if (style === "christmas") {
+    if (style === "christmas") {
       drawChristmas(canvas.current, common);
     } else if (style === "retro") {
       drawRetro(canvas.current, { ...common, look: colours });
@@ -773,8 +762,8 @@ export function GraphicMaker({
     xmasPhoto,
   ]);
 
-  // Every style but the teaser has Landscape / Portrait / No photo.
-  const shaped = style !== "teaser";
+  // Every style has Landscape / Portrait / No photo.
+  const shaped = true;
   const xmasNoPhoto = !shaped || xmasPhoto === "none";
   // A photo shape but no photo yet: the preview shows a placeholder you can
   // click, drop on or paste into.
@@ -809,7 +798,7 @@ export function GraphicMaker({
     return () => window.removeEventListener("paste", onPaste);
   });
 
-  const framed = imgs.length > 0 && style !== "teaser" && !xmasNoPhoto;
+  const framed = imgs.length > 0 && !xmasNoPhoto;
   const activeImg = imgs[Math.min(active, imgs.length - 1)] ?? null;
   const activeFrame = activeImg ? frameOf(activeImg) : null;
   // Canvas pixels for a point on the shown (scaled) preview.
@@ -904,14 +893,10 @@ export function GraphicMaker({
                   }}
                   className="rounded-lg bg-white px-2.5 py-1 text-sm font-medium text-navy ring-1 ring-stone-300"
                 >
-                  {STYLE_GROUPS.map(([group, list]) => (
-                    <optgroup key={group} label={group}>
-                      {list.map((s) => (
-                        <option key={s} value={s}>
-                          {STYLES[s]}
-                        </option>
-                      ))}
-                    </optgroup>
+                  {STYLE_ORDER.map((s) => (
+                    <option key={s} value={s}>
+                      {STYLES[s]}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -1101,7 +1086,7 @@ export function GraphicMaker({
                 </div>
               )}
 
-              {all.length > 0 && style !== "teaser" && !xmasNoPhoto && (
+              {all.length > 0 && !xmasNoPhoto && (
                 <div className="mt-3">
                   <div className="mb-1.5 flex flex-wrap items-center gap-2">
                     <p className="text-xs font-medium text-stone-500">

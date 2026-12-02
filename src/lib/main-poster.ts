@@ -1,7 +1,8 @@
 // An event's main promo poster (Kai, 26 Nov 2026: "Always put the main promo
 // poster at the end of the carousel"). The same style the graphic maker
 // opens on for that event: synthwave for New Year's Eve, Christmas,
-// dinner in the park, else the "Coming soon" poster. No photo, so it can be
+// dinner in the park, else Paperback (yellow; was the "Coming soon"
+// Ember poster until Kai scrapped it, 2 Dec 2026). No photo, so it can be
 // drawn straight away; post size (1080×1350).
 import type { PhotoStyleEvent } from "@/components/graphic-photo-styles";
 import {
@@ -23,12 +24,12 @@ import {
   parkFields,
 } from "@/components/graphic-park";
 import {
-  drawTeaser,
-  loadTeaserFonts,
-  teaserFields,
-} from "@/components/graphic-teaser";
+  drawRetro,
+  loadRetroFonts,
+  retroFields,
+} from "@/components/graphic-retro";
 
-type Kind = "synthwave" | "christmas" | "park" | "teaser";
+type Kind = "synthwave" | "christmas" | "park" | "retro";
 
 const kindOf = (title: string): Kind =>
   isNewYear(title)
@@ -37,7 +38,7 @@ const kindOf = (title: string): Kind =>
       ? "christmas"
       : isPark(title)
         ? "park"
-        : "teaser";
+        : "retro";
 
 export function loadMainPosterFonts(title: string) {
   const k = kindOf(title);
@@ -48,7 +49,7 @@ export function loadMainPosterFonts(title: string) {
         ? loadChristmasFonts()
         : k === "park"
           ? loadParkFonts()
-          : loadTeaserFonts()
+          : loadRetroFonts()
   ) as Promise<void> | null;
 }
 
@@ -92,11 +93,13 @@ export function drawMainPoster(
       shape: "none",
     });
   else
-    drawTeaser(canvas, {
+    drawRetro(canvas, {
       w,
       h,
-      t: texts(teaserFields(e, tz, false)),
-      colours: "navy",
+      t: texts(retroFields(e, tz, false, handle)),
       mark,
+      photo: null,
+      shape: "none",
+      look: "yellow",
     });
 }

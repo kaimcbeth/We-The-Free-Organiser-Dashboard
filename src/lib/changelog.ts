@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Graphic maker: Ember is gone, and the styles are one list (no Everyday / Seasonal groups). Headliner and Twilight show the logo on its navy badge so it reads on any colour or photo, and Headliner's landscape photo now runs the full width. Carousels that used to end on the Ember poster end on a yellow Paperback one.",
+      },
+      {
+        level: "organiser",
         text: "Graphic maker: the photo choices (landscape, portrait or no photo, and which photo) now sit up near the top, before the words, and each colour chip shows just its main colour.",
       },
       {

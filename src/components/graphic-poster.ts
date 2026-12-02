@@ -3,6 +3,7 @@
 // staggered, and a ruled footer. Drawn on a grainy navy background in
 // We The Free colours. Based on a template Kai sent (1 Nov 2026).
 
+import { drawLogoBadge } from "./logo-badge";
 import { alpha, THEMES, type Colours } from "@/components/graphic-colours";
 import {
   drawPlaceholder,
@@ -348,17 +349,17 @@ export function drawPoster(
 
   // Logo and community name.
   let y = (wide ? 70 : 85) * u;
-  const logoH = 64 * u;
+  // The logo on its navy badge, so it reads on every colour.
+  const logoH = (o.logo ? 88 : 64) * u;
   ctx.textBaseline = "middle";
   if (o.logo) {
-    const lw = (o.logo.width / o.logo.height) * logoH;
-    ctx.drawImage(o.logo, colL, y, lw, logoH);
+    drawLogoBadge(ctx, o.logo, colL, y, logoH);
   } else {
     ctx.fillStyle = T.accentText;
     ctx.font = body(800)(30 * u);
     ctx.fillText("WE THE FREE", colL, y + logoH / 2);
   }
-  y += logoH + (wide ? 40 : 55) * u;
+  y += logoH + (wide ? 34 : 44) * u;
 
   // Heading: as big as fits in three lines.
   const headMax = colW * 0.86;
@@ -461,9 +462,18 @@ export function drawPoster(
         h: Math.max(120 * u, tagTop - 40 * u - (headBottom + 40 * u)),
       };
   // Landscape ≈ 3:2, portrait ≈ 4:5 inside that space.
+  // A landscape photo always takes the full width of the column (cropped
+  // shorter when the heading leaves less room), never a narrow 3:2 box.
   const box = noPhoto
     ? space
-    : shapeIn(shape, space.x, space.y, space.w, space.h);
+    : shape === "landscape" && !wide
+      ? {
+          x: space.x,
+          y: space.y,
+          w: space.w,
+          h: Math.min(space.h, (space.w * 2) / 3),
+        }
+      : shapeIn(shape, space.x, space.y, space.w, space.h);
   if (!noPhoto)
     photos(
       ctx,
