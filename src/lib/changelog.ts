@@ -54,8 +54,12 @@ export const CHANGELOG: Release[] = [
         text: "When you lock in your kit in Build Your Kit, We The Free is emailed the list: each item, version, how many, the cost and the total against the $450 grant.",
       },
       {
+        level: "organiser",
+        text: "Lock in kit works on the public Build Your Kit demo too: people add their name and email (and community if they like) and the kit is emailed to We The Free.",
+      },
+      {
         level: "god",
-        text: "Edge Function kit-locked-email (to KIT_EMAIL_TO, default zachary@activism.wtf) sent by a team_kits trigger on lock + 15-min cron; kit_emails_due / kit_mark_emailed, team_kits.emailed_at (0265). Saved kit items now carry name, version, price and cost. Example and practice communities never send.",
+        text: "Edge Function kit-locked-email (to KIT_EMAIL_TO, default zachary@activism.wtf) sent by a team_kits trigger on lock + 15-min cron; kit_emails_due / kit_mark_emailed, team_kits.emailed_at (0265); demo lock-ins via anon submit_demo_kit → demo_kits (3 a day per email, 30 a day in all; 0266). Saved kit items now carry name, version, price and cost. Example and practice communities never send.",
       },
     ],
   },

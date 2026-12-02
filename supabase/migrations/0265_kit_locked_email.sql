@@ -60,8 +60,7 @@ begin
 end $$;
 
 -- old is null on insert, so "is distinct from" covers locking on first save.
-drop trigger if exists team_kits_locked_email on public.team_kits;
-create trigger team_kits_locked_email
+create or replace trigger team_kits_locked_email
   after insert or update of locked_at on public.team_kits
   for each row execute function private.kit_kick_email();
 

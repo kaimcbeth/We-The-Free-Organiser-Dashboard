@@ -66,8 +66,13 @@ export function Equipment({
   canEditPhotos = false,
   newOrganiser = false,
   isGod = false,
+  demo = false,
 }: {
   isGod?: boolean; // God Mode: can change the order of the list
+  // The public demo (/demo/build-your-kit): no community, but Lock in kit
+  // still works and emails We The Free, after asking who's sending it
+  // (Kai, 3 Dec 2026: "Can we make it work on the demo?").
+  demo?: boolean;
   teamId: string | null;
   // New organisers building a kit see the base kit total and how-many
   // boxes (Kai, 11 Nov 2026: "only for new organisers view").
@@ -137,13 +142,10 @@ export function Equipment({
       live = false;
     };
   }, [teamId]);
-  async function saveKit(items: EquipmentItem[], lock: boolean) {
-    if (!teamId) return;
-    setKitBusy(true);
-    setKitMsg(null);
-    // Name, version and cost go along too, so the locked-in email to WTF
-    // (0265, `kit-locked-email`) can list the kit without the app's code.
-    const rows = items.map((i) => {
+  // Name, version and cost go along too, so the locked-in email to WTF
+  // (0265, `kit-locked-email`) can list the kit without the app's code.
+  const kitRows = (items: EquipmentItem[]) =>
+    items.map((i) => {
       const pick = i.options ? (picks[i.key] ?? startPick(i)) : null;
       const opt = pick != null ? i.options?.[pick] : undefined;
       const qty = qtyOf(i);
@@ -157,6 +159,12 @@ export function Equipment({
         cost: qty > 0 ? kitCost(i, opt, qty) : 0,
       };
     });
+
+  async function saveKit(items: EquipmentItem[], lock: boolean) {
+    if (!teamId) return;
+    setKitBusy(true);
+    setKitMsg(null);
+    const rows = kitRows(items);
     const { total } = kitTotal(
       items,
       (i) => picks[i.key] ?? startPick(i),
@@ -177,6 +185,45 @@ export function Equipment({
     }
     setKit(data as SavedKit);
     setKitMsg(lock ? "Kit locked in and sent to We The Free." : "Kit saved.");
+  }
+  // Demo: lock in and email the kit with the sender's details (0266).
+  async function sendDemoKit(
+    items: EquipmentItem[],
+    who: { name: string; email: string; community: string },
+  ) {
+    setKitBusy(true);
+    setKitMsg(null);
+    const { total } = kitTotal(
+      items,
+      (i) => picks[i.key] ?? startPick(i),
+      qtyOf,
+    );
+    const { error } = await createClient().rpc("submit_demo_kit", {
+      p_name: who.name,
+      p_email: who.email,
+      p_community: who.community,
+      p_items: kitRows(items),
+      p_portable: portable,
+      p_total: Math.round(total),
+    });
+    setKitBusy(false);
+    if (error) {
+      setKitMsg(error.message || "Couldn't send the kit just now.");
+      return false;
+    }
+    const now = new Date().toISOString();
+    setKit({
+      team_id: "demo",
+      items: [],
+      portable,
+      total: Math.round(total),
+      saved_at: now,
+      saved_by_name: who.name,
+      locked_at: now,
+      locked_by_name: who.name,
+    });
+    setKitMsg("Kit locked in and sent to We The Free.");
+    return true;
   }
   async function unlockKit() {
     if (!teamId) return;
@@ -535,6 +582,20 @@ export function Equipment({
                         {missing.map((i) => i.name).join(", ")}.
                       </p>
                     )}
+                    {demo && !teamId && (
+                      <DemoLockBar
+                        locked={kitLocked}
+                        lockedBy={kit?.locked_by_name ?? null}
+                        busy={kitBusy}
+                        message={kitMsg}
+                        canLock={essentialsDone}
+                        onSend={(who) => sendDemoKit(kitItems, who)}
+                        onReset={() => {
+                          setKit(null);
+                          setKitMsg(null);
+                        }}
+                      />
+                    )}
                     {teamId && kitReady && (
                       <KitSaveBar
                         kit={kit}
@@ -754,6 +815,133 @@ function KitSaveBar({
             </span>
           )}
         </div>
+      )}
+      {message && <p className="mt-1.5 text-xs text-white/70">{message}</p>}
+    </div>
+  );
+}
+
+// Lock in kit on the public demo: asks who's sending it, then emails it to
+// We The Free (0266 `submit_demo_kit`; capped per email and per day).
+function DemoLockBar({
+  locked,
+  lockedBy,
+  busy,
+  message,
+  canLock,
+  onSend,
+  onReset,
+}: {
+  locked: boolean;
+  lockedBy: string | null;
+  busy: boolean;
+  message: string | null;
+  canLock: boolean;
+  onSend: (who: {
+    name: string;
+    email: string;
+    community: string;
+  }) => Promise<boolean>;
+  onReset: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [community, setCommunity] = useState("");
+  const input =
+    "w-full rounded-lg bg-white/10 px-2.5 py-1.5 text-sm text-white placeholder:text-white/45 ring-1 ring-white/25 focus:outline-none focus:ring-pink";
+  if (locked)
+    return (
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-2.5">
+        <p className="text-sm leading-snug">
+          <span className="mr-1.5 rounded-full bg-cyan px-2 py-0.5 text-[11px] font-semibold text-navy">
+            Locked in
+          </span>
+          <span className="text-white/75">
+            {lockedBy ? `by ${lockedBy}` : ""}
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            onReset();
+          }}
+          className="text-xs font-medium text-white/70 hover:text-white hover:underline"
+        >
+          Start again
+        </button>
+        {message && <p className="w-full text-xs text-white/70">{message}</p>}
+      </div>
+    );
+  return (
+    <div className="mt-2.5 border-t border-white/15 pt-2.5">
+      {open ? (
+        <form
+          className="space-y-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await onSend({ name, email, community })) setOpen(false);
+          }}
+        >
+          <p className="text-sm leading-snug">
+            Lock in this kit? It&apos;s sent to We The Free with your details so
+            we can get back to you.
+          </p>
+          <input
+            required
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your name"
+            aria-label="Your name"
+            className={input}
+          />
+          <input
+            required
+            type="email"
+            maxLength={200}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Your email"
+            aria-label="Your email"
+            className={input}
+          />
+          <input
+            maxLength={80}
+            value={community}
+            onChange={(e) => setCommunity(e.target.value)}
+            placeholder="Your community (optional)"
+            aria-label="Your community"
+            className={input}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90 disabled:opacity-50"
+            >
+              {busy ? "Sending…" : "Yes, lock it in"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded-full px-3.5 py-1 text-sm font-semibold text-white/80 ring-1 ring-white/30 hover:text-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          disabled={!canLock}
+          title={canLock ? undefined : "Add every Essential item first"}
+          onClick={() => setOpen(true)}
+          className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Lock in kit
+        </button>
       )}
       {message && <p className="mt-1.5 text-xs text-white/70">{message}</p>}
     </div>

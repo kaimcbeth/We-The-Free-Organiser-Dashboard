@@ -3,7 +3,9 @@
 // (KIT_EMAIL_TO, default zachary@activism.wtf). Runs right after a lock
 // (`private.kit_kick_email` trigger) and every 15 min (pg_cron
 // `kit-locked-email`). `kit_emails_due()` says what's due;
-// `kit_mark_emailed` records it, so each lock sends once.
+// `kit_mark_emailed` records it, so each lock sends once. Kits locked in on
+// the public demo (/demo/build-your-kit, 0266 `demo_kits`) come through
+// `demo_kit_emails_due` and are marked "From the public demo".
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -20,7 +22,8 @@ type Item = {
 };
 
 type Due = {
-  team_id: string;
+  team_id?: string;
+  demo_id?: string;
   community: string;
   region: string | null;
   timezone: string;
@@ -65,6 +68,7 @@ function build(d: Due) {
       ? `Left over from the ${money(GRANT)} grant: ${money(left)}`
       : `Over the ${money(GRANT)} grant by ${money(-left)}`;
   const facts = [
+    ...(d.demo_id ? ["From the public Build Your Kit demo (no Hub account)"] : []),
     `Community: ${d.community}${d.region ? ` (${d.region})` : ""}`,
     `Locked in: ${when}${who ? ` by ${who}` : ""}`,
     ...(d.portable ? ["Portable kit (no car)"] : []),
@@ -76,9 +80,14 @@ function build(d: Due) {
   };
   const rows = items.map(row);
 
-  const subject = `Kit locked in: ${d.community}`;
+  const subject = d.demo_id
+    ? `Kit locked in (demo): ${d.locked_by_name ?? d.community}`
+    : `Kit locked in: ${d.community}`;
+  const lead = d.demo_id
+    ? `${d.locked_by_name ?? "Someone"} locked in a starting kit on the public Build Your Kit demo.`
+    : `${d.community} has locked in their starting kit on the Movement Hub.`;
   const text = [
-    `${d.community} has locked in their starting kit on the Movement Hub.`,
+    lead,
     "",
     ...facts,
     "",
@@ -93,9 +102,9 @@ function build(d: Due) {
   const td = "padding:8px 6px;border-bottom:1px solid #e7e5e4;font-size:14px";
   const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#0b1233">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
-<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">Kit locked in · ${esc(d.community)}</div>
+<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">Kit locked in · ${esc(d.demo_id ? `${d.locked_by_name ?? ""} (demo)` : d.community)}</div>
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:22px">
-<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(d.community)} has locked in their starting kit on the Movement Hub.</p>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(lead)}</p>
 ${facts.map((f) => `<p style="margin:0 0 4px;font-size:14px;color:#44403c">${esc(f)}</p>`).join("")}
 <table style="width:100%;border-collapse:collapse;margin:16px 0 8px">
 <tr><th style="${td};text-align:left;color:#78716c;font-size:12px">Item</th><th style="${td};text-align:center;color:#78716c;font-size:12px">How many</th><th style="${td};text-align:right;color:#78716c;font-size:12px">Cost</th></tr>
@@ -117,9 +126,16 @@ Deno.serve(async () => {
   const smtpPass = Deno.env.get("SMTP_PASS");
   if (!smtpUser || !smtpPass)
     return Response.json({ error: "email sender not set up" });
-  const { data, error } = await supabase.rpc("kit_emails_due");
-  if (error) return Response.json({ error: error.message }, { status: 500 });
-  const due = (data ?? []) as Due[];
+  const [real, demo] = await Promise.all([
+    supabase.rpc("kit_emails_due"),
+    supabase.rpc("demo_kit_emails_due"),
+  ]);
+  if (real.error && demo.error)
+    return Response.json({ error: real.error.message }, { status: 500 });
+  const due = [
+    ...((real.data ?? []) as Due[]),
+    ...((demo.data ?? []) as Due[]),
+  ];
   if (!due.length) return Response.json({ processed: 0 });
 
   const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
@@ -135,10 +151,13 @@ Deno.serve(async () => {
     try {
       const m = build(d);
       await mailer.sendMail({ from, to: TO, ...m });
-      await supabase.rpc("kit_mark_emailed", {
-        p_team: d.team_id,
-        p_locked_at: d.locked_at,
-      });
+      if (d.demo_id)
+        await supabase.rpc("demo_kit_mark_emailed", { p_id: d.demo_id });
+      else
+        await supabase.rpc("kit_mark_emailed", {
+          p_team: d.team_id,
+          p_locked_at: d.locked_at,
+        });
       results.push({ team: d.community, sent: true });
     } catch (err) {
       results.push({
