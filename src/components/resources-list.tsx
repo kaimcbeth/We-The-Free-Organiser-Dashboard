@@ -218,6 +218,7 @@ export function ResourcesList({
                 <WhatsAppInvite
                   initial={whatsappUrl}
                   community={community}
+                  slug={teamSlug}
                   className={RESOURCE_CARD}
                 >
                   <ResourceCardBody

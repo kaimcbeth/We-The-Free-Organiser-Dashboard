@@ -102,10 +102,12 @@ export function WhatsAppGuidelines({
   community,
   url,
   preview = false,
+  guest = false,
 }: {
   community: string;
   url: string | null;
   preview?: boolean;
+  guest?: boolean; // public /share/<slug>/whatsapp: no account
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const go = (s: 1 | 2) => {
@@ -225,7 +227,7 @@ export function WhatsAppGuidelines({
             </p>
           </section>
           {url ? (
-            <WhatsAppAgree url={url} preview={preview} />
+            <WhatsAppAgree url={url} preview={preview} guest={guest} />
           ) : (
             <p className="mt-6 rounded-2xl border border-dashed border-stone-300 px-4 py-5 text-center text-sm text-stone-500">
               Your community hasn&apos;t added its WhatsApp link yet. Ask an

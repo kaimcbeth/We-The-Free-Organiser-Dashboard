@@ -61,6 +61,12 @@ export default async function SharedResourcesPage({
       href: `/share/${s}/welcome`,
     },
     {
+      emoji: "📱",
+      title: "Join our WhatsApp community",
+      about: "A quick welcome and the community guidelines, then the chat.",
+      href: `/share/${s}/whatsapp`,
+    },
+    {
       emoji: "📅",
       title: "Upcoming events",
       about: "What's on next. Everyone's welcome, no experience needed.",

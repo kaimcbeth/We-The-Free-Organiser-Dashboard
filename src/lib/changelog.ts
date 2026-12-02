@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "WhatsApp invites now open a joining page first: a quick welcome and the community guidelines, a tick to agree, a reminder to add their name on WhatsApp, then the button to join. Anyone can use it, no account needed. The WhatsApp chat invite card, the WhatsApp QR code at check-in and your shareable resources page all use it.",
+      },
+      {
+        level: "organiser",
         text: 'Photo Hub upload links: people adding photos through the link or QR code can now pick the event, when they were taken, add a note and tags, and tick "Don\'t use these on social media", like in the Photo Hub.',
       },
       {

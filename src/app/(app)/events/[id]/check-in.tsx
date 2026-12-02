@@ -212,7 +212,7 @@ export function CheckIn({
             ))}
           </div>
           {qrTab === "whatsapp" ? (
-            <WhatsAppShare initial={whatsappUrl} />
+            <WhatsAppShare initial={whatsappUrl} slug={teamSlug || null} />
           ) : (
             <>
               <p className="mb-4 text-sm text-stone-600">

@@ -92,14 +92,16 @@ export function WhatsAppJoin({
 export function WhatsAppAgree({
   url,
   preview = false,
+  guest = false,
 }: {
   url: string;
   preview?: boolean; // God Mode preview: don't mark joined
+  guest?: boolean; // public page (no account): nothing to mark or hide
 }) {
   const [agreed, setAgreed] = useState(false);
   const [done, setDone] = useState(false);
   const mark = () => {
-    if (preview) return;
+    if (preview || guest) return;
     createClient()
       .rpc("mark_whatsapp_joined")
       .then(() => {});
@@ -144,11 +146,18 @@ export function WhatsAppAgree({
           Join the group
         </button>
       )}
+      {agreed && (
+        <p className="mt-3 rounded-2xl bg-cyan/15 px-4 py-3 text-sm text-navy">
+          <span className="font-semibold">Once you&apos;re in:</span> add your
+          name to your WhatsApp profile (Settings, tap your profile, then Name)
+          so people see who you are, not just your number.
+        </p>
+      )}
       {done ? (
         <p className="mt-2 text-center text-sm text-stone-500">
           Welcome! See you in the chat.
         </p>
-      ) : (
+      ) : guest ? null : (
         <button
           type="button"
           onClick={() => {
@@ -168,9 +177,13 @@ export function WhatsAppAgree({
 export function WhatsAppShare({
   initial,
   onChange,
+  slug,
 }: {
   initial: string | null;
   onChange?: (url: string | null) => void;
+  // Kai, 2 Dec 2026: share the joining page (welcome + guidelines), not the
+  // bare chat link, when the community's slug is known.
+  slug?: string | null;
 }) {
   const [url, setUrl] = useState(initial);
   const [editing, setEditing] = useState(!initial);
@@ -183,20 +196,35 @@ export function WhatsAppShare({
       {url && !editing && (
         <>
           <p className="text-sm text-stone-600">
-            Show this to newcomers so they can join the WhatsApp community.
+            {slug
+              ? "Show this to newcomers. It opens a short welcome and the community guidelines, then the button to join the WhatsApp community. No account needed."
+              : "Show this to newcomers so they can join the WhatsApp community."}
           </p>
           <ShareLink
-            url={url}
+            url={slug ? joinPageUrl(slug) : url}
             title="We The Free WhatsApp"
             text="Join the We The Free WhatsApp community:"
             qrLabel="WhatsApp community QR code"
           />
-          <button
-            onClick={() => setEditing(true)}
-            className="w-full rounded-xl px-4 py-2 text-sm font-medium text-stone-600 hover:bg-black/5"
-          >
-            Change link
-          </button>
+          {slug ? (
+            <p className="break-all text-center text-xs text-stone-400">
+              Chat link: {url} ·{" "}
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="hover:text-navy hover:underline"
+              >
+                Change
+              </button>
+            </p>
+          ) : (
+            <button
+              onClick={() => setEditing(true)}
+              className="w-full rounded-xl px-4 py-2 text-sm font-medium text-stone-600 hover:bg-black/5"
+            >
+              Change link
+            </button>
+          )}
         </>
       )}
       {editing && (
@@ -255,13 +283,20 @@ export function WhatsAppShare({
   );
 }
 
+// The public joining page: welcome, guidelines, then the chat link.
+export function joinPageUrl(slug: string) {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  return `${origin}/share/${encodeURIComponent(slug)}/whatsapp`;
+}
+
 // The ready-to-paste invite (Kai, 2 Dec 2026: "a whatsapp chat invite share
 // as a resource for organisers"), with the ask to set a name on WhatsApp so
 // people show up as more than a phone number.
 export function inviteMessage(url: string, community: string | null) {
+  // url: the joining page (welcome + guidelines), else the chat link.
   const name = community ? `We The Free ${community}` : "We The Free";
   return [
-    `Hey! 👋 Here's the link to join the ${name} WhatsApp community:`,
+    `Hey! 👋 Here's the link to join the ${name} WhatsApp community (it starts with a quick welcome and our community guidelines):`,
     url,
     "",
     "Once you're in, please add your name to your WhatsApp profile so we know who you are, not just your number (Settings → tap your profile → Name).",
@@ -275,11 +310,13 @@ export function inviteMessage(url: string, community: string | null) {
 export function WhatsAppInvite({
   initial,
   community,
+  slug,
   className,
   children,
 }: {
   initial: string | null;
   community: string | null;
+  slug?: string | null;
   className: string;
   children: React.ReactNode;
 }) {
@@ -287,7 +324,9 @@ export function WhatsAppInvite({
   const [url, setUrl] = useState(initial);
   const [edited, setEdited] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const message = edited ?? (url ? inviteMessage(url, community) : "");
+  const message =
+    edited ??
+    (url ? inviteMessage(slug ? joinPageUrl(slug) : url, community) : "");
 
   async function copy() {
     try {
@@ -308,6 +347,7 @@ export function WhatsAppInvite({
         <Sheet title="WhatsApp chat invite" onClose={() => setOpen(false)}>
           <WhatsAppShare
             initial={url}
+            slug={slug}
             onChange={(u) => {
               setUrl(u);
               setEdited(null);
