@@ -10,27 +10,18 @@ type Photo = {
   credit: string;
 };
 
-// Words that don't help a photo search ("Vegan Picnic & Pickleball" →
-// "picnic pickleball").
-const SKIP =
-  /\b(vegan|plant[- ]based|wtf|we the free|community|event|social|the|and|of|in|at|with|for)\b|[^\p{L}\p{N}\s]/giu;
-export const stockQuery = (heading: string) =>
-  heading.replace(SKIP, " ").replace(/\s+/g, " ").trim().toLowerCase();
-
 // Search box + results; tapping one fetches it through /stock-photos/image
 // (our own address, so the canvas can use it) and hands it over as a File.
 export function StockPhotoSearch({
-  initial,
   onPick,
   onDevice,
   onClose,
 }: {
-  initial: string;
   onPick: (file: File) => void;
   onDevice: () => void;
   onClose: () => void;
 }) {
-  const [q, setQ] = useState(initial);
+  const [q, setQ] = useState("");
   const [ran, setRan] = useState("");
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [source, setSource] = useState("");
@@ -61,19 +52,11 @@ export function StockPhotoSearch({
     }
   };
 
-  // Search straight away with the event's words.
+  // No search until they type one (Kai, 2 Dec 2026: the event's words
+  // gave meaningless results).
   useEffect(() => {
     box.current?.focus();
-    if (initial.trim().length >= 2)
-      fetch(`/stock-photos?q=${encodeURIComponent(initial.trim())}`)
-        .then((r) => r.json())
-        .then((j: { source: string; photos: Photo[] }) => {
-          setRan(initial.trim());
-          setSource(j.source);
-          setPhotos(j.photos);
-        })
-        .catch(() => setPhotos([]));
-  }, [initial]);
+  }, []);
 
   const pick = async (p: Photo) => {
     setBusy(p.id);

@@ -1,7 +1,7 @@
 "use client";
 
 import { SaveToPlanner } from "@/components/save-to-planner";
-import { StockPhotoSearch, stockQuery } from "@/components/stock-photo-search";
+import { StockPhotoSearch } from "@/components/stock-photo-search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { CarouselMaker } from "@/components/carousel-maker";
@@ -965,9 +965,6 @@ export function GraphicMaker({
               </div>
               {stockOpen ? (
                 <StockPhotoSearch
-                  initial={stockQuery(
-                    texts.heading ?? texts.title ?? event.title,
-                  )}
                   onPick={(f) => addDeviceFiles([f])}
                   onDevice={() => {
                     setStockOpen(false);
