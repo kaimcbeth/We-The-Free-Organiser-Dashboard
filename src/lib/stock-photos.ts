@@ -1,11 +1,12 @@
 // Stock photo search for the graphic maker (Kai, 2 Dec 2026: "the ability
 // to search basic stock photos … ie for a pickleball event"). Server only.
-// Pexels when PEXELS_API_KEY is set on Vercel (free, no credit needed);
-// otherwise Openverse with only CC0 / public domain photos (no key, no
-// credit needed, more hit and miss).
+// Pexels when PEXELS_API_KEY is set on Vercel (Pexels stopped giving out new
+// keys, 2 Dec 2026), else Pixabay when PIXABAY_API_KEY is set (free, instant
+// key, no credit needed), else Openverse with only CC0 / public domain
+// photos (no key, no credit needed, very hit and miss).
 
 export type StockPhoto = {
-  id: string; // "pexels:123" or "openverse:<uuid>"
+  id: string; // "pexels:123", "pixabay:123" or "openverse:<uuid>"
   thumb: string;
   width: number;
   height: number;
@@ -14,10 +15,24 @@ export type StockPhoto = {
 
 const PEXELS = "https://api.pexels.com/v1";
 const OPENVERSE = "https://api.openverse.org/v1/images";
+const PIXABAY = "https://pixabay.com/api/";
 const UA = "WTF Movement Hub (https://wtf-movement-hub.vercel.app)";
 
 export const stockSource = () =>
-  process.env.PEXELS_API_KEY ? "Pexels" : "Openverse";
+  process.env.PEXELS_API_KEY
+    ? "Pexels"
+    : process.env.PIXABAY_API_KEY
+      ? "Pixabay"
+      : "Openverse";
+
+type PixabayPhoto = {
+  id: number;
+  webformatURL: string;
+  largeImageURL: string;
+  imageWidth: number;
+  imageHeight: number;
+  user: string;
+};
 
 type PexelsPhoto = {
   id: number;
@@ -52,6 +67,22 @@ export async function searchStock(q: string): Promise<StockPhoto[]> {
       credit: p.photographer,
     }));
   }
+  const pixabay = process.env.PIXABAY_API_KEY;
+  if (pixabay) {
+    const r = await fetch(
+      `${PIXABAY}?key=${pixabay}&q=${encodeURIComponent(q)}&image_type=photo&safesearch=true&per_page=24`,
+      { next: { revalidate: 86400 } }, // Pixabay asks for 24 h caching
+    );
+    if (!r.ok) throw new Error(`pixabay ${r.status}`);
+    const j = (await r.json()) as { hits: PixabayPhoto[] };
+    return j.hits.map((p) => ({
+      id: `pixabay:${p.id}`,
+      thumb: p.webformatURL,
+      width: p.imageWidth,
+      height: p.imageHeight,
+      credit: p.user,
+    }));
+  }
   const r = await fetch(
     `${OPENVERSE}/?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&mature=false&page_size=20`,
     { headers: { "User-Agent": UA }, next: { revalidate: 3600 } },
@@ -79,6 +110,16 @@ export async function stockImageUrl(id: string): Promise<string | null> {
     });
     if (!r.ok) return null;
     return ((await r.json()) as PexelsPhoto).src.large2x;
+  }
+  if (source === "pixabay" && /^\d+$/.test(ref ?? "")) {
+    const key = process.env.PIXABAY_API_KEY;
+    if (!key) return null;
+    const r = await fetch(`${PIXABAY}?key=${key}&id=${ref}`, {
+      next: { revalidate: 86400 },
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { hits: PixabayPhoto[] };
+    return j.hits[0]?.largeImageURL ?? null;
   }
   if (source === "openverse" && /^[0-9a-f-]{36}$/i.test(ref ?? "")) {
     const r = await fetch(`${OPENVERSE}/${ref}/`, {
