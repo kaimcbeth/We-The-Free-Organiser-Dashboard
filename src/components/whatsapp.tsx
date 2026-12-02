@@ -6,6 +6,7 @@ import { ShareLink } from "@/components/share-link";
 import { inputClass } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { Sheet } from "@/components/sheet";
+import { BEST_CONTACT } from "@/lib/contact";
 
 export function WhatsAppIcon({
   className = "h-5 w-5",
@@ -391,5 +392,198 @@ export function WhatsAppInvite({
         </Sheet>
       )}
     </>
+  );
+}
+
+// Public joining page (Kai, 2 Dec 2026: "basic entry of name before getting
+// to the invite link (same details as if attending an event)"): the same
+// newcomer details as check-in, saved by whatsapp_signup, which hands back
+// the chat link. Kept on this device so a second visit skips the form.
+const GUEST_FOUND: { id: string; label: string }[] = [
+  { id: "person", label: "Someone I know" },
+  { id: "outreach", label: "Saw you doing outreach" },
+  { id: "instagram", label: "Instagram" },
+  { id: "facebook", label: "Facebook" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "youtube", label: "YouTube" },
+  { id: "event_listing", label: "An event listing (Meetup, Eventbrite…)" },
+  { id: "website", label: "The We The Free website" },
+  { id: "other", label: "Something else" },
+];
+
+export function GuestJoin({ slug }: { slug: string }) {
+  const key = `wtf-wa-signup-${slug}`;
+  const [url, setUrl] = useState<string | null>(() => {
+    try {
+      return typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [best, setBest] = useState("whatsapp");
+  const [contact, setContact] = useState("");
+  const [found, setFound] = useState("");
+  const [note, setNote] = useState("");
+  const [fresh, setFresh] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const how = BEST_CONTACT.find((c) => c.id === best) ?? BEST_CONTACT[0];
+
+  if (url) return <WhatsAppAgree url={url} guest />;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!first.trim() || !last.trim() || !contact.trim()) {
+      setError("Please fill in your name and how to reach you.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { data, error } = await createClient().rpc("whatsapp_signup", {
+      p_slug: slug,
+      p_first: first,
+      p_last: last,
+      p_best_contact: best,
+      p_contact: contact,
+      p_found_via: found || null,
+      p_note: found === "person" || found === "other" ? note : null,
+      p_new_to_activism: fresh,
+    });
+    setBusy(false);
+    const link = (data as { url?: string } | null)?.url;
+    if (error || !link) {
+      setError(
+        error?.message?.match(/look right|fill in/)
+          ? error.message + "."
+          : "That didn't go through. Please try again.",
+      );
+      return;
+    }
+    try {
+      window.localStorage.setItem(key, link);
+    } catch {}
+    setUrl(link);
+  }
+
+  const label = "mb-1 block text-sm font-medium text-navy";
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-6 space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5"
+    >
+      <div>
+        <h2 className="font-semibold text-navy">A bit about you</h2>
+        <p className="text-sm text-stone-500">
+          So the organisers know who&apos;s joining. Then you&apos;ll get the
+          link.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label>
+          <span className={label}>First name</span>
+          <input
+            required
+            value={first}
+            onChange={(e) => setFirst(e.target.value)}
+            autoComplete="given-name"
+            className={inputClass}
+          />
+        </label>
+        <label>
+          <span className={label}>Last name</span>
+          <input
+            required
+            value={last}
+            onChange={(e) => setLast(e.target.value)}
+            autoComplete="family-name"
+            className={inputClass}
+          />
+        </label>
+      </div>
+      <div>
+        <span className={label}>Best way to reach you</span>
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <select
+            value={best}
+            onChange={(e) => {
+              setBest(e.target.value);
+              setContact("");
+            }}
+            className={inputClass}
+            aria-label="Best way to reach you"
+          >
+            {BEST_CONTACT.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <input
+            required
+            type={how.input}
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder={how.placeholder}
+            autoComplete={
+              how.input === "tel"
+                ? "tel"
+                : how.input === "email"
+                  ? "email"
+                  : "off"
+            }
+            className={inputClass}
+            aria-label={how.placeholder}
+          />
+        </div>
+      </div>
+      <label className="block">
+        <span className={label}>
+          How did you find us?{" "}
+          <span className="font-normal text-stone-400">(optional)</span>
+        </span>
+        <select
+          value={found}
+          onChange={(e) => setFound(e.target.value)}
+          className={inputClass}
+        >
+          <option value="">Choose one</option>
+          {GUEST_FOUND.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(found === "person" || found === "other") && (
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={100}
+          placeholder={found === "person" ? "Who?" : "Tell us more"}
+          className={inputClass}
+        />
+      )}
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+        <input
+          type="checkbox"
+          checked={fresh}
+          onChange={(e) => setFresh(e.target.checked)}
+          className="h-4 w-4 accent-[#25D366]"
+        />
+        I&apos;m new to animal rights activism
+      </label>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full rounded-2xl bg-navy px-4 py-3 font-semibold text-white hover:brightness-110 disabled:opacity-60"
+      >
+        {busy ? "Saving…" : "Next"}
+      </button>
+    </form>
   );
 }

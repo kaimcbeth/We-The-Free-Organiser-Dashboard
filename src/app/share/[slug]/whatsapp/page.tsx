@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 // The WhatsApp joining page for anyone (Kai, 2 Dec 2026: link to "the
 // onboarding for the whatsapp with the guidelines and stuff not just direct
 // link"): the members' /me/whatsapp welcome + guidelines + tick to agree,
-// with no account and nothing saved.
+// with no account. Since 0264 they fill in their name and best contact first
+// (like a newcomer at check-in); whatsapp_signup saves them and gives the link.
 export default async function SharedWhatsAppPage({
   params,
 }: PageProps<"/share/[slug]/whatsapp">) {
@@ -24,7 +25,7 @@ export default async function SharedWhatsAppPage({
   const team = data as {
     name: string;
     slug: string;
-    url: string | null;
+    has_url: boolean | null;
   } | null;
   if (!team) notFound();
   const {
@@ -44,7 +45,12 @@ export default async function SharedWhatsAppPage({
         </Link>
       }
     >
-      <WhatsAppGuidelines community={community} url={team.url} guest />
+      <WhatsAppGuidelines
+        community={community}
+        url={team.has_url ? "pending" : null}
+        slug={team.slug}
+        guest
+      />
       {!user && <AccountPrompt href={`/join/${s}`} />}
     </AttendeeShell>
   );

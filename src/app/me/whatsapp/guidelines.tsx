@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { WhatsAppAgree, WhatsAppIcon } from "@/components/whatsapp";
+import { GuestJoin, WhatsAppAgree, WhatsAppIcon } from "@/components/whatsapp";
 
 // Join the WhatsApp community (Kai, 4 Nov 2026): opened from "Join WhatsApp"
 // in the members' top bar. A basic code of conduct for the chats (from the
@@ -103,11 +103,13 @@ export function WhatsAppGuidelines({
   url,
   preview = false,
   guest = false,
+  slug,
 }: {
   community: string;
   url: string | null;
   preview?: boolean;
   guest?: boolean; // public /share/<slug>/whatsapp: no account
+  slug?: string; // guest: details form first, then whatsapp_signup gives the link
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const go = (s: 1 | 2) => {
@@ -226,7 +228,9 @@ export function WhatsAppGuidelines({
               may remove anyone who doesn&apos;t follow these guidelines.
             </p>
           </section>
-          {url ? (
+          {guest && slug && url ? (
+            <GuestJoin slug={slug} />
+          ) : url ? (
             <WhatsAppAgree url={url} preview={preview} guest={guest} />
           ) : (
             <p className="mt-6 rounded-2xl border border-dashed border-stone-300 px-4 py-5 text-center text-sm text-stone-500">

@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "The WhatsApp joining page now asks for a name and the best way to reach them (plus how they found us, if they like) before showing the join button, just like adding a newcomer at check-in. They land in People and you get a notification.",
+      },
+      {
+        level: "organiser",
         text: "WhatsApp invites now open a joining page first: a quick welcome and the community guidelines, a tick to agree, a reminder to add their name on WhatsApp, then the button to join. Anyone can use it, no account needed. The WhatsApp chat invite card, the WhatsApp QR code at check-in and your shareable resources page all use it.",
       },
       {
