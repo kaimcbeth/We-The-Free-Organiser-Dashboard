@@ -53,6 +53,10 @@ export const CHANGELOG: Release[] = [
         level: "organiser",
         text: "Graphic maker: style 11, a retro paperback look in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
       },
+      {
+        level: "organiser",
+        text: "Graphic maker: style 11 shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
+      },
     ],
   },
   {

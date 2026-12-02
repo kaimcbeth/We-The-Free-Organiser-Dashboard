@@ -662,6 +662,7 @@ export function GraphicMaker({
         mark,
         photo: imgs[0] ?? null,
         shape: xmasPhoto,
+        placeholder: !imgs[0],
       });
     } else if (style === "park") {
       drawPark(canvas.current, {
@@ -738,6 +739,38 @@ export function GraphicMaker({
   // Styles with the landscape / portrait / no photo choice ("3 format").
   const shaped = style === "christmas" || style === "park" || style === "retro";
   const xmasNoPhoto = shaped && xmasPhoto === "none";
+  // Style 11 with a photo shape but no photo yet: the preview shows a
+  // placeholder you can click, drop on or paste into.
+  const waitingPhoto = style === "retro" && xmasPhoto !== "none" && !imgs[0];
+  // Photos dropped, pasted or picked straight onto the preview (Kai, 2 Dec
+  // 2026): used from the device, never uploaded.
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
+  const addDeviceFiles = (list: Iterable<File>) => {
+    const files = [...list].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    const added = files.map((f, n) => devicePhoto(f, n));
+    setPromoPhotos((was) => [...added, ...was]);
+    setOwnPhotos((was) => [...added, ...was]);
+    setTag(null);
+    setChosen(added[0].id);
+    if (xmasPhoto === "none") setXmasPhoto("landscape");
+  };
+  // Ctrl/Cmd + V anywhere while the maker is open.
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (!files.length) return;
+      e.preventDefault();
+      addDeviceFiles(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+
   const framed =
     imgs.length > 0 &&
     style !== "teaser" &&
@@ -866,9 +899,37 @@ export function GraphicMaker({
                 ))}
               </div>
 
-              <div className="mt-3 flex justify-center rounded-2xl bg-stone-100 p-3">
+              <div
+                className={`relative mt-3 flex justify-center rounded-2xl p-3 ${dropping ? "bg-pink/20 ring-2 ring-pink" : "bg-stone-100"}`}
+                onDragOver={(e) => {
+                  if (![...e.dataTransfer.types].includes("Files")) return;
+                  e.preventDefault();
+                  setDropping(true);
+                }}
+                onDragLeave={() => setDropping(false)}
+                onDrop={(e) => {
+                  if (!e.dataTransfer.files.length) return;
+                  e.preventDefault();
+                  setDropping(false);
+                  addDeviceFiles(e.dataTransfer.files);
+                }}
+              >
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])];
+                    e.target.value = "";
+                    addDeviceFiles(files);
+                  }}
+                />
                 <canvas
                   ref={canvas}
+                  onClick={() => {
+                    if (waitingPhoto) fileInput.current?.click();
+                  }}
                   onPointerDown={(e) => {
                     if (!framed) return;
                     const img = pickAt(e);
@@ -892,9 +953,11 @@ export function GraphicMaker({
                   onPointerUp={() => (dragRef.current = null)}
                   onPointerCancel={() => (dragRef.current = null)}
                   className={`max-h-[48vh] w-auto max-w-full rounded-lg shadow ${
-                    framed
-                      ? "cursor-grab touch-none active:cursor-grabbing"
-                      : ""
+                    waitingPhoto
+                      ? "cursor-pointer"
+                      : framed
+                        ? "cursor-grab touch-none active:cursor-grabbing"
+                        : ""
                   }`}
                 />
               </div>
@@ -1156,12 +1219,7 @@ export function GraphicMaker({
                   onChange={(e) => {
                     const files = [...(e.target.files ?? [])];
                     e.target.value = "";
-                    if (!files.length) return;
-                    const added = files.map((f, n) => devicePhoto(f, n));
-                    setPromoPhotos((list) => [...added, ...list]);
-                    setOwnPhotos((list) => [...added, ...list]);
-                    setTag(null);
-                    setChosen(added[0].id);
+                    addDeviceFiles(files);
                   }}
                 />
               </label>

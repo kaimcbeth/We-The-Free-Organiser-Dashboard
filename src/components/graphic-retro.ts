@@ -110,6 +110,8 @@ type Options = {
   mark: HTMLImageElement | null;
   photo: HTMLImageElement | null;
   shape: XmasPhoto;
+  // No photo yet: draw a "drop a photo here" box in its place (preview).
+  placeholder?: boolean;
 };
 
 const val = (s: string | undefined) => (s ?? "").trim();
@@ -222,7 +224,7 @@ function caps(
 // Rounded photo with a white border and the pink offset block behind.
 function framed(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | null,
   x: number,
   y: number,
   w: number,
@@ -243,8 +245,52 @@ function framed(
   const b = 12 * u;
   ctx.beginPath();
   ctx.roundRect(x + b, y + b, w - 2 * b, h - 2 * b, r - b / 2);
-  ctx.clip();
-  cover(ctx, img, x + b, y + b, w - 2 * b, h - 2 * b);
+  if (img) {
+    ctx.clip();
+    cover(ctx, img, x + b, y + b, w - 2 * b, h - 2 * b);
+  } else {
+    // Placeholder: pale yellow, dashed edge, a picture icon and the words.
+    ctx.fillStyle = "#fff6c2";
+    ctx.fill();
+    ctx.setLineDash([18 * u, 12 * u]);
+    ctx.lineWidth = 4 * u;
+    ctx.strokeStyle = "rgba(7,17,48,0.45)";
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const s = Math.min(w, h) * 0.16;
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 5 * u;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.roundRect(cx - s, cy - s * 1.1, s * 2, s * 1.5, 10 * u);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.8, cy + s * 0.2);
+    ctx.lineTo(cx - s * 0.2, cy - s * 0.4);
+    ctx.lineTo(cx + s * 0.3, cy + s * 0.05);
+    ctx.lineTo(cx + s * 0.5, cy - s * 0.15);
+    ctx.lineTo(cx + s * 0.8, cy + s * 0.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + s * 0.45, cy - s * 0.65, s * 0.15, 0, Math.PI * 2);
+    ctx.stroke();
+    const fs = Math.max(20 * u, Math.min(34 * u, w / 14));
+    ctx.fillStyle = NAVY;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = `${fs}px ${SANS}`;
+    ctx.fillText("Drop a photo here", cx, cy + s * 0.7, w - 4 * b);
+    ctx.font = `${fs * 0.72}px ${SANS}`;
+    ctx.globalAlpha = 0.7;
+    ctx.fillText(
+      "or click to choose · Ctrl+V to paste",
+      cx,
+      cy + s * 0.7 + fs * 1.4,
+      w - 4 * b,
+    );
+  }
   ctx.restore();
 }
 
@@ -359,26 +405,27 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
   badge();
 
   const photo = o.shape === "none" ? null : o.photo;
+  const want = o.shape !== "none" && (!!o.photo || !!o.placeholder);
   const footH = footer(ctx, t, pad, w - 2 * pad, h, u);
   const base = h - 44 * u - footH - 24 * u; // bottom row baseline
 
   if (wide) {
     // Words left, photo right (when there is one).
-    const photoW = photo ? (o.shape === "portrait" ? w * 0.27 : w * 0.4) : 0;
-    const textW = w - 2 * pad - (photo ? photoW + pad : markSize + pad);
+    const photoW = want ? (o.shape === "portrait" ? w * 0.27 : w * 0.4) : 0;
+    const textW = w - 2 * pad - (want ? photoW + pad : markSize + pad);
     const top = pad * 1.1;
     const f = fitHeading(
       ctx,
       val(t.heading),
       textW,
-      h * (photo ? 0.5 : 0.56),
+      h * (want ? 0.5 : 0.56),
       3,
       260 * u,
     );
     const hh = heading(ctx, f.lines, f.size, pad, top);
     caps(ctx, val(t.tagline), pad, top + hh + 26 * u, textW, 30 * u);
     bottom(ctx, t, pad, pad + textW, base, u);
-    if (photo) {
+    if (want) {
       const ph = h - 2 * pad - 40 * u;
       const pw = o.shape === "portrait" ? Math.min(photoW, ph * 0.8) : photoW;
       framed(
@@ -399,7 +446,7 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
   const top = pad * 0.8 + markSize + 28 * u;
   const story = h / w > 1.5;
 
-  if (!photo) {
+  if (!want) {
     // Words only: a huge heading fills the top half.
     const f = fitHeading(
       ctx,
