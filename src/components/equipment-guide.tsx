@@ -201,17 +201,14 @@ export function Equipment({
       (i) => picks[i.key] ?? startPick(i),
       qtyOf,
     );
-    const { data: demoId, error } = await createClient().rpc(
-      "submit_demo_kit",
-      {
-        p_name: who.name,
-        p_email: who.email,
-        p_community: who.community,
-        p_items: kitRows(items),
-        p_portable: portable,
-        p_total: Math.round(total),
-      },
-    );
+    const { data: demoId, error } = await createClient().rpc("lock_demo_kit", {
+      p_name: who.name,
+      p_email: who.email,
+      p_community: who.community,
+      p_items: kitRows(items),
+      p_portable: portable,
+      p_total: Math.round(total),
+    });
     setKitBusy(false);
     if (error) {
       setKitMsg(error.message || "Couldn't send the kit just now.");

@@ -102,10 +102,10 @@ begin
   return v_row;
 end $$;
 
--- Locking in on the demo now returns the kit's id, so the agreement can be
--- signed straight after.
-drop function if exists public.submit_demo_kit(text, text, text, jsonb, boolean, numeric);
-create function public.submit_demo_kit(
+-- Locking in on the demo through lock_demo_kit returns the kit's id, so the
+-- agreement can be signed straight after (same as submit_demo_kit, which
+-- stays for older pages; a new name avoids dropping it).
+create or replace function public.lock_demo_kit(
   p_name text, p_email text, p_community text,
   p_items jsonb, p_portable boolean, p_total numeric)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -132,8 +132,8 @@ begin
   return v_id;
 end $$;
 
-revoke all on function public.submit_demo_kit(text, text, text, jsonb, boolean, numeric) from public;
-grant execute on function public.submit_demo_kit(text, text, text, jsonb, boolean, numeric) to anon, authenticated;
+revoke all on function public.lock_demo_kit(text, text, text, jsonb, boolean, numeric) from public;
+grant execute on function public.lock_demo_kit(text, text, text, jsonb, boolean, numeric) to anon, authenticated;
 revoke all on function public.sign_grant_agreement(uuid, text, text, text, text) from public, anon;
 grant execute on function public.sign_grant_agreement(uuid, text, text, text, text) to authenticated;
 revoke all on function public.sign_demo_agreement(uuid, text, text, text, text) from public;
