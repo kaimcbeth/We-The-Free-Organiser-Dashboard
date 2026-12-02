@@ -115,19 +115,21 @@ type Style =
 // list and give them names instead of the numbers"; on 5 Nov the chip names
 // had been swapped for numbers).
 const STYLES: Record<Style, string> = {
-  classic: "Photo with navy fade at the bottom",
-  poster: "Navy poster with a circled date",
-  teaser: 'Dark "save the date" teaser',
-  bigphoto: "Full-bleed photo, serif heading",
-  details: "Photo on top, details underneath",
-  stripes: "Sideways heading with stripes",
-  synthwave: "Neon sunset and grid",
-  synthphoto: "Neon sunset with a photo",
-  christmas: "Red and cream Christmas party",
-  park: "Evening picnic with festoon lights",
-  retro: "Bold retro book cover",
+  retro: "Paperback", // bold retro book cover
+  classic: "Twilight", // photo with a navy fade
+  poster: "Headliner", // navy poster, circled date
+  bigphoto: "Gallery", // full-bleed photo, serif heading
+  details: "Postcard", // photo on top, details underneath
+  stripes: "Rally", // sideways heading, stripes
+  teaser: "Ember", // dark save-the-date teaser
+  synthwave: "Midnight Drive", // neon sunset and grid
+  synthphoto: "Afterglow", // neon sunset with a photo
+  christmas: "Tinsel", // red and cream Christmas party
+  park: "Golden Hour", // evening picnic, festoon lights
 };
-// Dropdown groups (Kai, 2 Dec 2026: "make the styles more descriptive").
+// Dropdown groups. Names (Kai, 2 Dec 2026): numbers → plain names → long
+// descriptions ("suck") → descriptive was "too descriptive … nice names …
+// a bit abstract" is fine.
 const STYLE_GROUPS: [string, Style[]][] = [
   [
     "Everyday",

@@ -47,23 +47,23 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-02",
-    title: "Graphic maker: Bold retro book cover",
+    title: "Graphic maker: Paperback",
     changes: [
       {
         level: "organiser",
-        text: "Graphic maker: new Bold retro book cover style in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
+        text: "Graphic maker: new Paperback style in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
       },
       {
         level: "organiser",
-        text: "Graphic maker: Bold retro book cover shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
+        text: "Graphic maker: Paperback shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
       },
       {
         level: "organiser",
-        text: 'Graphic maker: "Search stock photos" under the preview (and clicking the book cover style\'s photo box) finds free photos to use, e.g. "pickleball". No credit needed. It works on the no-account graphic maker too.',
+        text: 'Graphic maker: "Search stock photos" under the preview (and clicking Paperback\'s photo box) finds free photos to use, e.g. "pickleball". No credit needed. It works on the no-account graphic maker too.',
       },
       {
         level: "organiser",
-        text: "Graphic maker: styles are now a dropdown that says what each one looks like, in Everyday and Seasonal groups. The new Bold retro book cover comes in Yellow, Pink, Cyan or Navy.",
+        text: "Graphic maker: styles have names now, in a dropdown with Everyday (Paperback, Twilight, Headliner, Gallery, Postcard, Rally, Ember) and Seasonal (Midnight Drive, Afterglow, Tinsel, Golden Hour) groups. The new Paperback comes in Yellow, Pink, Cyan or Navy.",
       },
     ],
   },
