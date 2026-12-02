@@ -51,6 +51,14 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "After signing the grant agreement, add the bank details for the grant. Only We The Free's finance team can see them; you'll only see the last 3 digits, any change alerts everyone, and they're deleted once the grant is paid.",
+      },
+      {
+        level: "god",
+        text: "Grant payments (Resources): every signed agreement with its bank details masked. Show full details (each look is logged), tick Checked with the organiser, then Mark as paid, which deletes the account numbers.",
+      },
+      {
+        level: "organiser",
         text: "Lock in kit now opens the Team Grant Agreement straight away: sign it and your kit is locked in, so you only type your name once. The agreement is easier to read too (same wording).",
       },
       {

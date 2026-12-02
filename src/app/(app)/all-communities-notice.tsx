@@ -14,6 +14,7 @@ const REGION_WIDE = [
   "/usage",
   "/action-ranking",
   "/chats",
+  "/grant-payments",
   "/events/",
 ];
 

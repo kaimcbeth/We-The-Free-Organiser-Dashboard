@@ -7,7 +7,9 @@
 // the public demo (/demo/build-your-kit, 0266 `demo_kits`) come through
 // `demo_kit_emails_due` and are marked "From the public demo". Signed Team
 // Grant Agreements (0267 `grant_agreements`, via `agreement_emails_due`) are
-// sent the same way, with the signature attached as a picture.
+// sent the same way, with the signature attached as a picture. Grant bank
+// details added or changed (0268, `bank_emails_due`) get a short email with
+// no numbers beyond the last 3 digits.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -176,6 +178,38 @@ ${facts.map((f) => `<p style="margin:0 0 4px;font-size:14px;color:#44403c">${esc
   return { subject, text, html, attachments, replyTo: a.signer_email ?? undefined };
 }
 
+// Bank details added or changed (0268). Never any numbers beyond the last 3
+// digits: finance looks at the full details in the Hub.
+type Bank = {
+  team_id: string;
+  community: string;
+  account_name: string;
+  account_end: string;
+  saved_by_name: string | null;
+  saved_at: string;
+  changed: boolean;
+};
+
+function buildBank(b: Bank) {
+  const what = b.changed ? "changed" : "added";
+  const subject = `Grant bank details ${what}: ${b.community}`;
+  const lines = [
+    `${b.saved_by_name ?? "An organiser"} ${what} where ${b.community}'s grant should be paid.`,
+    `Account name: ${b.account_name}, account ending ${b.account_end}.`,
+    "See the full details in the Hub: Grant payments (God or Community Manager).",
+    b.changed
+      ? "These were changed after first being saved. Confirm the new account with the organiser by phone or in person before paying."
+      : "Confirm them with the organiser by phone or in person before paying.",
+  ];
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#0b1233">
+<div style="max-width:600px;margin:0 auto;padding:24px 16px">
+<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">${esc(subject)}</div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:22px">
+${lines.map((l, i) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5${i === 3 && b.changed ? ";color:#b91c1c;font-weight:bold" : ""}">${esc(l)}</p>`).join("")}
+</div></div></body></html>`;
+  return { subject, text: lines.join("\n\n"), html };
+}
+
 Deno.serve(async () => {
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -190,6 +224,8 @@ Deno.serve(async () => {
     supabase.rpc("demo_kit_emails_due"),
     supabase.rpc("agreement_emails_due"),
   ]);
+  const bankDue = await supabase.rpc("bank_emails_due");
+  const banks = (bankDue.error ? [] : (bankDue.data ?? [])) as Bank[];
   if (real.error && demo.error)
     return Response.json({ error: real.error.message }, { status: 500 });
   const due = [
@@ -198,7 +234,7 @@ Deno.serve(async () => {
   ];
   // Missing until 0267 is applied: no agreements then.
   const agreements = (signed.error ? [] : (signed.data ?? [])) as Agreement[];
-  if (!due.length && !agreements.length)
+  if (!due.length && !agreements.length && !banks.length)
     return Response.json({ processed: 0 });
 
   const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
@@ -238,6 +274,22 @@ Deno.serve(async () => {
       results.push({
         team: a.community,
         agreement: true,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  for (const b of banks) {
+    try {
+      await mailer.sendMail({ from, to: TO, ...buildBank(b) });
+      await supabase.rpc("bank_mark_emailed", {
+        p_team: b.team_id,
+        p_saved_at: b.saved_at,
+      });
+      results.push({ team: b.community, bank: true, sent: true });
+    } catch (err) {
+      results.push({
+        team: b.community,
+        bank: true,
         error: err instanceof Error ? err.message : String(err),
       });
     }

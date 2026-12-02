@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Sheet } from "@/components/sheet";
+import { GrantBankDetails } from "@/components/grant-bank";
 import {
   GRANT_AGREEMENT_CLAUSES,
   GRANT_AGREEMENT_INTRO,
@@ -109,6 +110,13 @@ export function GrantAgreementStep({
             Read and sign the agreement
           </button>
         </div>
+      )}
+      {signed && teamId && <GrantBankDetails teamId={teamId} />}
+      {signed && !teamId && (
+        <p className="mt-2.5 border-t border-white/15 pt-2.5 text-xs leading-snug text-white/65">
+          Next, organisers add the bank details for the grant. On the demo that
+          step is skipped, so no real bank details are asked for.
+        </p>
       )}
       {open && (
         <GrantAgreementSheet

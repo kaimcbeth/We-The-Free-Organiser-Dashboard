@@ -148,6 +148,25 @@ export function ResourcesList({
                 />
               </a>
             )}
+          {manager &&
+            !core &&
+            has(
+              q,
+              "grant payments bank details bsb account pay equipment grant finance",
+            ) && (
+              <Link
+                href="/grant-payments"
+                data-resource="grant-payments"
+                className={RESOURCE_CARD}
+              >
+                <ResourceCardBody
+                  emoji="💸"
+                  title="Grant payments"
+                  newKey="grant-payments"
+                  about="Signed agreements, bank details and what's been paid."
+                />
+              </Link>
+            )}
           {pdrs &&
             !core &&
             has(
