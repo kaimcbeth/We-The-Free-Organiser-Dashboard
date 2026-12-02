@@ -946,14 +946,31 @@ export function GraphicMaker({
                   >
                     <span
                       className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                      style={{
-                        background: `linear-gradient(135deg, ${THEMES[c].swatch[0]} 50%, ${THEMES[c].swatch[1]} 50%)`,
-                      }}
+                      style={{ background: THEMES[c].swatch[0] }}
                     />
                     {THEMES[c].label}
                   </button>
                 ))}
               </div>
+              {shaped && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
+                  Photo
+                  {(Object.keys(XMAS_PHOTO) as XmasPhoto[]).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setXmasPhoto(p)}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
+                        xmasPhoto === p
+                          ? "bg-navy text-white ring-navy"
+                          : "bg-white text-stone-500 ring-stone-300"
+                      }`}
+                    >
+                      {XMAS_PHOTO[p]}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div
                 className={`relative mt-3 flex justify-center rounded-2xl p-3 ${dropping ? "bg-pink/20 ring-2 ring-pink" : "bg-stone-100"}`}
@@ -1084,6 +1101,57 @@ export function GraphicMaker({
                 </div>
               )}
 
+              {all.length > 0 && style !== "teaser" && !xmasNoPhoto && (
+                <div className="mt-3">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-medium text-stone-500">
+                      {template === "recap" ? "Lead photo" : "Photo"}
+                    </p>
+                    <TagFilter
+                      photos={all}
+                      value={tag}
+                      onChange={(t) => {
+                        setTag(t);
+                        setChosen(null);
+                      }}
+                      small
+                    />
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {template === "promo" && (
+                      <button
+                        type="button"
+                        onClick={() => setChosen("")}
+                        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-navy text-[10px] font-semibold text-white ring-2 ${pickId === "" ? "ring-pink" : "ring-transparent"}`}
+                      >
+                        No photo
+                      </button>
+                    )}
+                    {pool.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setChosen(p.id)}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2 ${pickId === p.id ? "ring-pink" : "ring-transparent"}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
+                        <img
+                          src={p.thumb ?? p.url}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        {p.favourite && (
+                          <span className="absolute left-0.5 top-0.5 text-[10px]">
+                            ⭐
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3">
                 <div className="mb-1 flex items-center justify-between">
                   <p className="text-xs font-medium text-stone-500">
@@ -1146,76 +1214,6 @@ export function GraphicMaker({
                     Media Hub and it goes on these by itself.
                   </p>
                 )}
-
-              {shaped && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
-                  Photo
-                  {(Object.keys(XMAS_PHOTO) as XmasPhoto[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setXmasPhoto(p)}
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
-                        xmasPhoto === p
-                          ? "bg-navy text-white ring-navy"
-                          : "bg-white text-stone-500 ring-stone-300"
-                      }`}
-                    >
-                      {XMAS_PHOTO[p]}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {all.length > 0 && style !== "teaser" && !xmasNoPhoto && (
-                <div className="mt-3">
-                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-medium text-stone-500">
-                      {template === "recap" ? "Lead photo" : "Photo"}
-                    </p>
-                    <TagFilter
-                      photos={all}
-                      value={tag}
-                      onChange={(t) => {
-                        setTag(t);
-                        setChosen(null);
-                      }}
-                      small
-                    />
-                  </div>
-                  <div className="flex gap-1.5 overflow-x-auto pb-1">
-                    {template === "promo" && (
-                      <button
-                        type="button"
-                        onClick={() => setChosen("")}
-                        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-navy text-[10px] font-semibold text-white ring-2 ${pickId === "" ? "ring-pink" : "ring-transparent"}`}
-                      >
-                        No photo
-                      </button>
-                    )}
-                    {pool.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setChosen(p.id)}
-                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2 ${pickId === p.id ? "ring-pink" : "ring-transparent"}`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
-                        <img
-                          src={p.thumb ?? p.url}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                        {p.favourite && (
-                          <span className="absolute left-0.5 top-0.5 text-[10px]">
-                            ⭐
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               <div className="mt-3 flex gap-2">
                 <button

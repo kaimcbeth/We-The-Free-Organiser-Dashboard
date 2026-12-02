@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Graphic maker: the photo choices (landscape, portrait or no photo, and which photo) now sit up near the top, before the words, and each colour chip shows just its main colour.",
+      },
+      {
+        level: "organiser",
         text: "Graphic maker: new Paperback style in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
       },
       {
