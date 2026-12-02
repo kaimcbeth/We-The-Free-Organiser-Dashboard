@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     // top up with each word on its own, longest first.
     let photos = await searchStock(q);
     const words = q.split(/\s+/).filter((w) => w.length > 2);
-    if (photos.length < 12 && words.length > 1) {
+    if (photos.length < 8 && words.length > 1) {
       const seen = new Set(photos.map((p) => p.id));
       for (const w of [...words].sort((a, b) => b.length - a.length)) {
         const more = await searchStock(w).catch(() => []);

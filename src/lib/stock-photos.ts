@@ -50,39 +50,43 @@ type OpenversePhoto = {
   creator: string | null;
 };
 
-export async function searchStock(q: string): Promise<StockPhoto[]> {
-  const key = process.env.PEXELS_API_KEY;
-  if (key) {
-    const r = await fetch(
-      `${PEXELS}/search?query=${encodeURIComponent(q)}&per_page=24`,
-      { headers: { Authorization: key }, next: { revalidate: 3600 } },
-    );
-    if (!r.ok) throw new Error(`pexels ${r.status}`);
-    const j = (await r.json()) as { photos: PexelsPhoto[] };
-    return j.photos.map((p) => ({
-      id: `pexels:${p.id}`,
-      thumb: p.src.medium,
-      width: p.width,
-      height: p.height,
-      credit: p.photographer,
-    }));
-  }
-  const pixabay = process.env.PIXABAY_API_KEY;
-  if (pixabay) {
-    const r = await fetch(
-      `${PIXABAY}?key=${pixabay}&q=${encodeURIComponent(q)}&image_type=photo&safesearch=true&per_page=24`,
-      { next: { revalidate: 86400 } }, // Pixabay asks for 24 h caching
-    );
-    if (!r.ok) throw new Error(`pixabay ${r.status}`);
-    const j = (await r.json()) as { hits: PixabayPhoto[] };
-    return j.hits.map((p) => ({
-      id: `pixabay:${p.id}`,
-      thumb: p.webformatURL,
-      width: p.imageWidth,
-      height: p.imageHeight,
-      credit: p.user,
-    }));
-  }
+async function pexels(q: string, key: string): Promise<StockPhoto[]> {
+  const r = await fetch(
+    `${PEXELS}/search?query=${encodeURIComponent(q)}&per_page=24`,
+    { headers: { Authorization: key }, next: { revalidate: 3600 } },
+  );
+  if (!r.ok) throw new Error(`pexels ${r.status}`);
+  const j = (await r.json()) as { photos: PexelsPhoto[] };
+  return j.photos.map((p) => ({
+    id: `pexels:${p.id}`,
+    thumb: p.src.medium,
+    width: p.width,
+    height: p.height,
+    credit: p.photographer,
+  }));
+}
+
+async function pixabay(
+  q: string,
+  key: string,
+  type: "photo" | "illustration",
+): Promise<StockPhoto[]> {
+  const r = await fetch(
+    `${PIXABAY}?key=${key}&q=${encodeURIComponent(q)}&image_type=${type}&safesearch=true&per_page=24`,
+    { next: { revalidate: 86400 } }, // Pixabay asks for 24 h caching
+  );
+  if (!r.ok) throw new Error(`pixabay ${r.status}`);
+  const j = (await r.json()) as { hits: PixabayPhoto[] };
+  return j.hits.map((p) => ({
+    id: `pixabay:${p.id}`,
+    thumb: p.webformatURL,
+    width: p.imageWidth,
+    height: p.imageHeight,
+    credit: p.user,
+  }));
+}
+
+async function openverse(q: string): Promise<StockPhoto[]> {
   const r = await fetch(
     `${OPENVERSE}/?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&mature=false&page_size=20`,
     { headers: { "User-Agent": UA }, next: { revalidate: 3600 } },
@@ -96,6 +100,39 @@ export async function searchStock(q: string): Promise<StockPhoto[]> {
     height: p.height ?? 0,
     credit: p.creator ?? "",
   }));
+}
+
+// The main source first; when it has only a few (Kai, 2 Dec 2026: just 2
+// for "pickleball" on Pixabay), Pixabay's illustrations and then Openverse
+// fill it up (both free, no credit needed).
+export async function searchStock(q: string): Promise<StockPhoto[]> {
+  const pex = process.env.PEXELS_API_KEY;
+  const pix = process.env.PIXABAY_API_KEY;
+  const steps: (() => Promise<StockPhoto[]>)[] = [];
+  if (pex) steps.push(() => pexels(q, pex));
+  if (pix) {
+    steps.push(() => pixabay(q, pix, "photo"));
+    steps.push(() => pixabay(q, pix, "illustration"));
+  }
+  steps.push(() => openverse(q));
+  const out: StockPhoto[] = [];
+  const seen = new Set<string>();
+  let failed = 0;
+  for (const step of steps) {
+    const got = await step().catch(() => {
+      failed++;
+      return [] as StockPhoto[];
+    });
+    for (const p of got)
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        out.push(p);
+      }
+    if (out.length >= 12) break;
+  }
+  if (!out.length && failed === steps.length)
+    throw new Error("all sources failed");
+  return out.slice(0, 36);
 }
 
 // The full-size image URL for a result id, looked up again on the server so
