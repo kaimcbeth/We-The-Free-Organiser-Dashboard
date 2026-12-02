@@ -1,0 +1,439 @@
+"use client";
+
+// Team Grant Agreement, signed in the Hub after the kit is locked in (Kai,
+// 3 Dec 2026: "build a form of this grant agreement into the hub … get them
+// to sign it after the lock in kit"). Read → type your name → draw your
+// signature → tick → Sign. Saved with the exact text signed (0267
+// `grant_agreements`) and emailed to WTF by `kit-locked-email`. A We The Free
+// representative (God / Community Manager) can countersign.
+
+import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Sheet } from "@/components/sheet";
+import {
+  GRANT_AGREEMENT_CLAUSES,
+  GRANT_AGREEMENT_INTRO,
+  GRANT_AGREEMENT_TITLE,
+  GRANT_AGREEMENT_VERSION,
+  grantAgreementText,
+} from "@/lib/grant-agreement";
+
+export type SignedAgreement = {
+  id: string;
+  signer_name: string;
+  signature: string;
+  signed_at: string;
+  rep_name: string | null;
+  rep_signature: string | null;
+  rep_signed_at: string | null;
+};
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+// The step under a locked-in kit: a button to sign, or who signed and when.
+export function GrantAgreementStep({
+  teamId,
+  demoKitId,
+  canCountersign = false,
+}: {
+  teamId?: string | null; // a real community (kit locked in)
+  demoKitId?: string | null; // the public demo's locked-in kit
+  canCountersign?: boolean; // God / Community Manager
+}) {
+  const [signed, setSigned] = useState<SignedAgreement | null>(null);
+  const [ready, setReady] = useState(!teamId); // demo needs no load
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!teamId) return;
+    let live = true;
+    createClient()
+      .from("grant_agreements")
+      .select(
+        "id, signer_name, signature, signed_at, rep_name, rep_signature, rep_signed_at",
+      )
+      .eq("team_id", teamId)
+      .order("signed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) return; // table not there yet: nothing to show
+        setSigned((data as SignedAgreement | null) ?? null);
+        setReady(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [teamId]);
+
+  if (!ready || (!teamId && !demoKitId)) return null;
+
+  return (
+    <div className="mt-2.5 border-t border-white/15 pt-2.5">
+      {signed ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-snug">
+          <span className="rounded-full bg-cyan px-2 py-0.5 text-[11px] font-semibold text-navy">
+            Grant agreement signed
+          </span>
+          <span className="text-white/75">
+            {day(signed.signed_at)} by {signed.signer_name}
+            {signed.rep_signed_at ? " · countersigned" : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-xs font-medium text-white/70 hover:text-white hover:underline"
+          >
+            View
+          </button>
+        </p>
+      ) : (
+        <div className="space-y-1.5">
+          <p className="text-sm leading-snug">
+            <b className="text-pink">Next step:</b> sign the Team Grant
+            Agreement so we can send your grant.
+          </p>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90"
+          >
+            Read and sign the agreement
+          </button>
+        </div>
+      )}
+      {open && (
+        <GrantAgreementSheet
+          teamId={teamId ?? null}
+          demoKitId={demoKitId ?? null}
+          signed={signed}
+          canCountersign={canCountersign}
+          onSigned={setSigned}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function GrantAgreementSheet({
+  teamId,
+  demoKitId,
+  signed,
+  canCountersign,
+  onSigned,
+  onClose,
+}: {
+  teamId: string | null;
+  demoKitId: string | null;
+  signed: SignedAgreement | null;
+  canCountersign: boolean;
+  onSigned: (a: SignedAgreement) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [signature, setSignature] = useState<string | null>(null);
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [today] = useState(() => day(new Date().toISOString()));
+
+  async function sign() {
+    if (!signature) return;
+    setBusy(true);
+    setError(null);
+    const db = createClient();
+    const args = {
+      p_version: GRANT_AGREEMENT_VERSION,
+      p_text: grantAgreementText(),
+      p_name: name,
+      p_signature: signature,
+    };
+    if (teamId) {
+      const { data, error } = await db.rpc("sign_grant_agreement", {
+        p_team: teamId,
+        ...args,
+      });
+      setBusy(false);
+      if (error) return setError(error.message || "Couldn't sign just now.");
+      onSigned(data as SignedAgreement);
+    } else {
+      const { error } = await db.rpc("sign_demo_agreement", {
+        p_demo: demoKitId,
+        ...args,
+      });
+      setBusy(false);
+      if (error) return setError(error.message || "Couldn't sign just now.");
+      onSigned({
+        id: demoKitId ?? "demo",
+        signer_name: name.trim(),
+        signature,
+        signed_at: new Date().toISOString(),
+        rep_name: null,
+        rep_signature: null,
+        rep_signed_at: null,
+      });
+    }
+  }
+
+  async function countersign() {
+    if (!signed || !signature) return;
+    setBusy(true);
+    setError(null);
+    const { data, error } = await createClient().rpc(
+      "countersign_grant_agreement",
+      { p_id: signed.id, p_name: name, p_signature: signature },
+    );
+    setBusy(false);
+    if (error) return setError(error.message || "Couldn't countersign.");
+    onSigned(data as SignedAgreement);
+    setSignature(null);
+    setName("");
+  }
+
+  const showRepForm = !!signed && !signed.rep_signed_at && canCountersign;
+  const signing = !signed || showRepForm;
+
+  return (
+    <Sheet title={GRANT_AGREEMENT_TITLE} onClose={onClose} wide>
+      <AgreementBody />
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <SignedBlock
+          heading="We The Free Organiser"
+          name={signed?.signer_name}
+          at={signed?.signed_at}
+          signature={signed?.signature}
+        />
+        <SignedBlock
+          heading="We The Free Representative"
+          name={signed?.rep_name}
+          at={signed?.rep_signed_at}
+          signature={signed?.rep_signature}
+          waiting={!!signed}
+        />
+      </div>
+
+      {signing && (
+        <form
+          className="mt-6 space-y-3 rounded-2xl bg-stone-50 p-4 ring-1 ring-black/5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (showRepForm) countersign();
+            else sign();
+          }}
+        >
+          <h3 className="font-semibold">
+            {showRepForm ? "Countersign for We The Free" : "Sign the agreement"}
+          </h3>
+          <label className="block text-sm">
+            <span className="text-stone-600">Full name</span>
+            <input
+              required
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full rounded-lg bg-white px-3 py-2 ring-1 ring-black/15 focus:outline-none focus:ring-2 focus:ring-pink"
+            />
+          </label>
+          <p className="text-sm text-stone-600">Date: {today}</p>
+          <div>
+            <p className="text-sm text-stone-600">
+              Signature (draw with your finger or mouse)
+            </p>
+            <SignaturePad onChange={setSignature} />
+          </div>
+          {!showRepForm && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={agree}
+                onChange={(e) => setAgree(e.target.checked)}
+                className="mt-0.5 size-4 accent-pink"
+              />
+              <span>
+                I&apos;ve read the Team Grant Agreement and agree to follow it.
+              </span>
+            </label>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={
+              busy || !signature || !name.trim() || (!showRepForm && !agree)
+            }
+            className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy
+              ? "Signing…"
+              : showRepForm
+                ? "Countersign"
+                : "Sign the agreement"}
+          </button>
+        </form>
+      )}
+      {signed && !signing && (
+        <p className="mt-4 text-sm text-stone-600">
+          Signed copy kept in the Hub. We The Free has been sent a copy.
+        </p>
+      )}
+    </Sheet>
+  );
+}
+
+function AgreementBody() {
+  return (
+    <div className="space-y-3 text-sm leading-relaxed text-stone-800">
+      <p>{GRANT_AGREEMENT_INTRO}</p>
+      <ol className="list-decimal space-y-2.5 pl-5">
+        {GRANT_AGREEMENT_CLAUSES.map((c) => (
+          <li key={c.text}>
+            {c.text}
+            {c.sub && (
+              <ol className="mt-1 list-[lower-alpha] space-y-1 pl-5">
+                {c.sub.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function SignedBlock({
+  heading,
+  name,
+  at,
+  signature,
+  waiting = false,
+}: {
+  heading: string;
+  name?: string | null;
+  at?: string | null;
+  signature?: string | null;
+  waiting?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl p-3 ring-1 ring-black/10">
+      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+        {heading}
+      </p>
+      {name && at ? (
+        <>
+          <p className="mt-1 text-sm">
+            {name} · {day(at)}
+          </p>
+          {signature && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={signature}
+              alt={`Signature of ${name}`}
+              className="mt-1 h-16 w-auto"
+            />
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-stone-500">
+          {waiting
+            ? "Waiting for We The Free to countersign."
+            : "Not signed yet."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Draw a signature with a finger, pen or mouse; gives back a PNG data URL
+// (null when cleared or empty).
+function SignaturePad({
+  onChange,
+}: {
+  onChange: (png: string | null) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const inked = useRef(false);
+  const [empty, setEmpty] = useState(true);
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const ratio = window.devicePixelRatio || 1;
+    const box = c.getBoundingClientRect();
+    c.width = box.width * ratio;
+    c.height = box.height * ratio;
+    const ctx = c.getContext("2d")!;
+    ctx.scale(ratio, ratio);
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#071130";
+  }, []);
+
+  const at = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top] as const;
+  };
+
+  return (
+    <div className="mt-1">
+      <canvas
+        ref={canvas}
+        aria-label="Signature pad"
+        className="h-36 w-full touch-none rounded-xl bg-white ring-1 ring-black/15"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drawing.current = true;
+          const ctx = e.currentTarget.getContext("2d")!;
+          const [x, y] = at(e);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 0.1, y + 0.1);
+          ctx.stroke();
+          inked.current = true;
+        }}
+        onPointerMove={(e) => {
+          if (!drawing.current) return;
+          const ctx = e.currentTarget.getContext("2d")!;
+          const [x, y] = at(e);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+        }}
+        onPointerUp={(e) => {
+          if (!drawing.current) return;
+          drawing.current = false;
+          if (inked.current) {
+            setEmpty(false);
+            onChange(e.currentTarget.toDataURL("image/png"));
+          }
+        }}
+      />
+      <div className="mt-1 flex justify-between text-xs text-stone-500">
+        <span>{empty ? "Sign above" : "Looks good"}</span>
+        <button
+          type="button"
+          onClick={() => {
+            const c = canvas.current;
+            if (!c) return;
+            c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
+            inked.current = false;
+            setEmpty(true);
+            onChange(null);
+          }}
+          className="hover:text-stone-800 hover:underline"
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}

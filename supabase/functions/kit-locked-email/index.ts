@@ -5,7 +5,9 @@
 // `kit-locked-email`). `kit_emails_due()` says what's due;
 // `kit_mark_emailed` records it, so each lock sends once. Kits locked in on
 // the public demo (/demo/build-your-kit, 0266 `demo_kits`) come through
-// `demo_kit_emails_due` and are marked "From the public demo".
+// `demo_kit_emails_due` and are marked "From the public demo". Signed Team
+// Grant Agreements (0267 `grant_agreements`, via `agreement_emails_due`) are
+// sent the same way, with the signature attached as a picture.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -117,6 +119,63 @@ ${rows.map((r) => `<tr><td style="${td}">${esc(r.what)}</td><td style="${td};tex
   return { subject, text, html, replyTo: d.locked_by_email ?? undefined };
 }
 
+type Agreement = {
+  id: string;
+  demo: boolean;
+  community: string;
+  timezone: string;
+  version: string;
+  text: string;
+  signer_name: string;
+  signer_email: string | null;
+  signature: string;
+  signed_at: string;
+};
+
+function buildAgreement(a: Agreement) {
+  const when = new Intl.DateTimeFormat("en-AU", {
+    timeZone: a.timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(a.signed_at));
+  const who = [a.signer_name, a.signer_email].filter(Boolean).join(", ");
+  const subject = a.demo
+    ? `Grant agreement signed (demo): ${a.signer_name}`
+    : `Grant agreement signed: ${a.community}`;
+  const lead = `${a.signer_name} signed the Team Grant Agreement (${a.version})${a.demo ? " on the public Build Your Kit demo" : ` for ${a.community}`}.`;
+  const facts = [
+    `Community: ${a.community}`,
+    `Signed: ${when} by ${who}`,
+    "Countersign it in the Hub: Resources → Equipment for that community (God or Community Manager).",
+  ];
+  const text = [lead, "", ...facts, "", a.text].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#0b1233">
+<div style="max-width:600px;margin:0 auto;padding:24px 16px">
+<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">Grant agreement signed · ${esc(a.demo ? `${a.signer_name} (demo)` : a.community)}</div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:22px">
+<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(lead)}</p>
+${facts.map((f) => `<p style="margin:0 0 4px;font-size:14px;color:#44403c">${esc(f)}</p>`).join("")}
+<div style="margin:16px 0;padding:12px;border:1px solid #e7e5e4;border-radius:12px">
+<p style="margin:0 0 6px;font-size:12px;color:#78716c">Signature</p>
+<img src="cid:signature" alt="Signature" style="height:70px;width:auto" />
+</div>
+<pre style="white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#44403c;margin:0">${esc(a.text)}</pre>
+</div></div></body></html>`;
+  const attachments = [
+    {
+      filename: "signature.png",
+      content: a.signature.replace(/^data:image\/png;base64,/, ""),
+      encoding: "base64",
+      cid: "signature",
+    },
+  ];
+  return { subject, text, html, attachments, replyTo: a.signer_email ?? undefined };
+}
+
 Deno.serve(async () => {
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -126,9 +185,10 @@ Deno.serve(async () => {
   const smtpPass = Deno.env.get("SMTP_PASS");
   if (!smtpUser || !smtpPass)
     return Response.json({ error: "email sender not set up" });
-  const [real, demo] = await Promise.all([
+  const [real, demo, signed] = await Promise.all([
     supabase.rpc("kit_emails_due"),
     supabase.rpc("demo_kit_emails_due"),
+    supabase.rpc("agreement_emails_due"),
   ]);
   if (real.error && demo.error)
     return Response.json({ error: real.error.message }, { status: 500 });
@@ -136,7 +196,10 @@ Deno.serve(async () => {
     ...((real.data ?? []) as Due[]),
     ...((demo.data ?? []) as Due[]),
   ];
-  if (!due.length) return Response.json({ processed: 0 });
+  // Missing until 0267 is applied: no agreements then.
+  const agreements = (signed.error ? [] : (signed.data ?? [])) as Agreement[];
+  if (!due.length && !agreements.length)
+    return Response.json({ processed: 0 });
 
   const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
   const mailer = nodemailer.createTransport({
@@ -162,6 +225,19 @@ Deno.serve(async () => {
     } catch (err) {
       results.push({
         team: d.community,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  for (const a of agreements) {
+    try {
+      await mailer.sendMail({ from, to: TO, ...buildAgreement(a) });
+      await supabase.rpc("agreement_mark_emailed", { p_id: a.id });
+      results.push({ team: a.community, agreement: true, sent: true });
+    } catch (err) {
+      results.push({
+        team: a.community,
+        agreement: true,
         error: err instanceof Error ? err.message : String(err),
       });
     }

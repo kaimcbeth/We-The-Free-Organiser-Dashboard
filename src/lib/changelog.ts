@@ -58,6 +58,14 @@ export const CHANGELOG: Release[] = [
         text: "Lock in kit works on the public Build Your Kit demo too: people add their name and email (and community if they like) and the kit is emailed to We The Free.",
       },
       {
+        level: "organiser",
+        text: "Once your kit is locked in, read and sign the Team Grant Agreement right in the Hub: type your name, draw your signature and tick to agree. We The Free gets a signed copy, and a We The Free representative countersigns it.",
+      },
+      {
+        level: "god",
+        text: "grant_agreements (0267): sign_grant_agreement (organisers, kit must be locked), sign_demo_agreement (demo kit id, once, within a day), countersign_grant_agreement (God/CM); exact text + PNG signature saved; kit-locked-email v3 emails each signature. Wording in src/lib/grant-agreement.ts (AU-2026).",
+      },
+      {
         level: "god",
         text: "Edge Function kit-locked-email (to KIT_EMAIL_TO, default zachary@activism.wtf) sent by a team_kits trigger on lock + 15-min cron; kit_emails_due / kit_mark_emailed, team_kits.emailed_at (0265); demo lock-ins via anon submit_demo_kit → demo_kits (3 a day per email, 30 a day in all; 0266). Saved kit items now carry name, version, price and cost. Example and practice communities never send.",
       },

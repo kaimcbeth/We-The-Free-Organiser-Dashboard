@@ -32,6 +32,7 @@ import { shrink } from "@/components/photo-uploader";
 import { PhotoSlot } from "@/components/photo-slot";
 import { Sheet } from "@/components/sheet";
 import { EquipmentOrderButton } from "@/components/equipment-order";
+import { GrantAgreementStep } from "@/components/grant-agreement";
 
 // Equipment: the recommended kit (base kit, then upgrades) with where to buy
 // it, which of it the community already has, and the community's gear list
@@ -113,6 +114,8 @@ export function Equipment({
   const [kitBusy, setKitBusy] = useState(false);
   const [kitMsg, setKitMsg] = useState<string | null>(null);
   const [confirmLock, setConfirmLock] = useState(false);
+  // The demo's locked-in kit (0267: its id lets the agreement be signed).
+  const [demoKitId, setDemoKitId] = useState<string | null>(null);
   const locked = !!kit?.locked_at;
   useEffect(() => {
     if (!teamId) return;
@@ -198,19 +201,23 @@ export function Equipment({
       (i) => picks[i.key] ?? startPick(i),
       qtyOf,
     );
-    const { error } = await createClient().rpc("submit_demo_kit", {
-      p_name: who.name,
-      p_email: who.email,
-      p_community: who.community,
-      p_items: kitRows(items),
-      p_portable: portable,
-      p_total: Math.round(total),
-    });
+    const { data: demoId, error } = await createClient().rpc(
+      "submit_demo_kit",
+      {
+        p_name: who.name,
+        p_email: who.email,
+        p_community: who.community,
+        p_items: kitRows(items),
+        p_portable: portable,
+        p_total: Math.round(total),
+      },
+    );
     setKitBusy(false);
     if (error) {
       setKitMsg(error.message || "Couldn't send the kit just now.");
       return false;
     }
+    setDemoKitId(typeof demoId === "string" ? demoId : null);
     const now = new Date().toISOString();
     setKit({
       team_id: "demo",
@@ -593,7 +600,14 @@ export function Equipment({
                         onReset={() => {
                           setKit(null);
                           setKitMsg(null);
+                          setDemoKitId(null);
                         }}
+                      />
+                    )}
+                    {demo && !teamId && kitLocked && demoKitId && (
+                      <GrantAgreementStep
+                        key={demoKitId}
+                        demoKitId={demoKitId}
                       />
                     )}
                     {teamId && kitReady && (
@@ -611,6 +625,12 @@ export function Equipment({
                         }
                         onCancel={() => setConfirmLock(false)}
                         onUnlock={unlockKit}
+                      />
+                    )}
+                    {teamId && kitReady && kitLocked && (
+                      <GrantAgreementStep
+                        teamId={teamId}
+                        canCountersign={isGod}
                       />
                     )}
                   </KitTotal>
