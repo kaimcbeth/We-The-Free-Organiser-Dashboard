@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-02",
+    title: "Graphic maker style 11",
+    changes: [
+      {
+        level: "organiser",
+        text: "Graphic maker: style 11, a retro paperback look in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-02",
     title: "Share resources with anyone",
     changes: [
       {
