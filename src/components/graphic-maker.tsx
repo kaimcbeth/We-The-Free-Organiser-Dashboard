@@ -29,7 +29,9 @@ import {
 import {
   drawRetro,
   loadRetroFonts,
+  RETRO_LOOKS,
   retroFields,
+  type RetroColours,
 } from "@/components/graphic-retro";
 import {
   drawPark,
@@ -109,21 +111,21 @@ type Style =
   | "christmas"
   | "park"
   | "retro";
-// Shown as plain numbers (Kai, 5 Nov 2026: the names were janky). In code:
-// classic, poster, teaser = "Coming soon", bigphoto = "Big photo",
-// details = "Photo + details".
+// Names in a dropdown (Kai, 2 Dec 2026: "so many templates now … a dropdown
+// list and give them names instead of the numbers"; on 5 Nov the chip names
+// had been swapped for numbers).
 const STYLES: Record<Style, string> = {
-  classic: "1",
-  poster: "2",
-  teaser: "3",
-  bigphoto: "4",
-  details: "5",
-  stripes: "6", // Kai's Kittl poster: heading up the side, stripes, photo
-  synthwave: "7", // neon sunset + grid (New Year's Eve, 11 Nov 2026)
-  synthphoto: "8", // style 7 with a photo in the sun
-  christmas: "9", // retro Christmas party poster (Kai, 11 Nov 2026)
-  park: "10", // dinner in the park: festoon lights, gingham (Kai, 13 Nov 2026)
-  retro: "11", // retro paperback cover, WTF colours (Kai, 2 Dec 2026)
+  classic: "Classic",
+  poster: "Navy poster",
+  teaser: "Coming soon",
+  bigphoto: "Big photo",
+  details: "Photo + details",
+  stripes: "Stripes", // Kai's Kittl poster: heading up the side, stripes, photo
+  synthwave: "Synthwave", // neon sunset + grid (New Year's Eve, 11 Nov 2026)
+  synthphoto: "Synthwave + photo", // the same with a photo in the sun
+  christmas: "Christmas party", // retro Christmas party poster (11 Nov 2026)
+  park: "Dinner in the park", // festoon lights, gingham (13 Nov 2026)
+  retro: "Retro paperback", // retro book cover, WTF colours (2 Dec 2026)
 };
 // Styles with a Warm / WTF colours choice.
 const COLOURED: Style[] = ["teaser", "bigphoto", "details", "stripes"];
@@ -481,6 +483,7 @@ export function GraphicMaker({
     () => initialEdits ?? {},
   );
   const [colours, setColours] = useState<Colours>("warm");
+  const [retroLook, setRetroLook] = useState<RetroColours>("yellow");
   const [handle, setHandle] = useState<string | null>(null);
   const [reload, setReload] = useState(0); // bumped after an upload
   // Moving and zooming photos (the frame lives on each image).
@@ -664,6 +667,7 @@ export function GraphicMaker({
         photo: imgs[0] ?? null,
         shape: xmasPhoto,
         placeholder: !imgs[0],
+        look: retroLook,
       });
     } else if (style === "park") {
       drawPark(canvas.current, {
@@ -735,6 +739,7 @@ export function GraphicMaker({
     colours,
     frameTick,
     xmasPhoto,
+    retroLook,
   ]);
 
   // Styles with the landscape / portrait / no photo choice ("3 format").
@@ -864,25 +869,23 @@ export function GraphicMaker({
                 <span className="mr-0.5 text-xs font-medium text-stone-500">
                   Style
                 </span>
-                {(Object.keys(STYLES) as Style[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setStyle(s);
-                      // Style 6 is a black-and-white poster at heart.
-                      if (s === "stripes" && colours === "warm")
-                        setColours("mono");
-                    }}
-                    className={`min-w-8 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
-                      style === s
-                        ? "bg-navy text-white ring-navy"
-                        : "bg-white text-stone-500 ring-stone-300"
-                    }`}
-                  >
-                    {STYLES[s]}
-                  </button>
-                ))}
+                <select
+                  value={style}
+                  onChange={(e) => {
+                    const s = e.target.value as Style;
+                    setStyle(s);
+                    // Stripes is a black-and-white poster at heart.
+                    if (s === "stripes" && colours === "warm")
+                      setColours("mono");
+                  }}
+                  className="rounded-lg bg-white px-2.5 py-1 text-sm font-medium text-navy ring-1 ring-stone-300"
+                >
+                  {(Object.keys(STYLES) as Style[]).map((s) => (
+                    <option key={s} value={s}>
+                      {STYLES[s]}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(Object.keys(SIZES) as GraphicSize[]).map((s) => (
@@ -1077,6 +1080,31 @@ export function GraphicMaker({
                 </div>
               </div>
 
+              {style === "retro" && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
+                  Colours
+                  {(Object.keys(RETRO_LOOKS) as RetroColours[]).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setRetroLook(c)}
+                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
+                        retroLook === c
+                          ? "bg-navy text-white ring-navy"
+                          : "bg-white text-stone-500 ring-stone-300"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+                        style={{
+                          background: `linear-gradient(135deg, ${RETRO_LOOKS[c].swatch[0]} 50%, ${RETRO_LOOKS[c].swatch[1]} 50%)`,
+                        }}
+                      />
+                      {RETRO_LOOKS[c].label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {COLOURED.includes(style) && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
                   Colours

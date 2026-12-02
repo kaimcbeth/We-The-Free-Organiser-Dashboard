@@ -28,6 +28,80 @@ const NAVY = "#071130";
 const PINK = "#ff47b9";
 const PINK_INK = "#c8007f";
 const WHITE = "#ffffff";
+const CYAN = "#2fd9df";
+
+// Colour choices (Kai, 2 Dec 2026: "more colour options"), WTF colours only.
+export type RetroLook = {
+  label: string;
+  swatch: [string, string];
+  bg: string;
+  head: string; // heading letters
+  outline: string; // heading outline
+  shadow: string; // heading shadow, photo block, badge offset
+  text: string; // tagline, details, footer
+  date: string;
+  sheen: number; // strength of the paper sheen
+};
+export type RetroColours = "yellow" | "pink" | "cyan" | "navy" | "cream";
+export const RETRO_LOOKS: Record<RetroColours, RetroLook> = {
+  yellow: {
+    label: "Yellow",
+    swatch: [YELLOW, PINK],
+    bg: YELLOW,
+    head: NAVY,
+    outline: WHITE,
+    shadow: PINK,
+    text: NAVY,
+    date: PINK_INK,
+    sheen: 1,
+  },
+  pink: {
+    label: "Pink",
+    swatch: [PINK, YELLOW],
+    bg: PINK,
+    head: NAVY,
+    outline: WHITE,
+    shadow: YELLOW,
+    text: NAVY,
+    date: WHITE,
+    sheen: 0.8,
+  },
+  cyan: {
+    label: "Cyan",
+    swatch: [CYAN, PINK],
+    bg: CYAN,
+    head: NAVY,
+    outline: WHITE,
+    shadow: PINK,
+    text: NAVY,
+    date: PINK_INK,
+    sheen: 0.8,
+  },
+  navy: {
+    label: "Navy",
+    swatch: [NAVY, PINK],
+    bg: NAVY,
+    head: PINK,
+    outline: WHITE,
+    shadow: YELLOW,
+    text: WHITE,
+    date: YELLOW,
+    sheen: 0.4,
+  },
+  cream: {
+    label: "Cream",
+    swatch: ["#fff3dc", PINK],
+    bg: "#fff3dc",
+    head: PINK,
+    outline: WHITE,
+    shadow: NAVY,
+    text: NAVY,
+    date: PINK_INK,
+    sheen: 0.6,
+  },
+};
+// The look being drawn (set at the start of drawRetro).
+let L: RetroLook = RETRO_LOOKS.yellow;
 
 let fontsReady: Promise<void> | null = null;
 export function loadRetroFonts() {
@@ -112,6 +186,7 @@ type Options = {
   shape: XmasPhoto;
   // No photo yet: draw a "drop a photo here" box in its place (preview).
   placeholder?: boolean;
+  look?: RetroColours;
 };
 
 const val = (s: string | undefined) => (s ?? "").trim();
@@ -181,17 +256,17 @@ function heading(
     const by = y + size * 0.8 + i * lead;
     // Shadow: white outline, then pink.
     ctx.lineWidth = stroke;
-    ctx.strokeStyle = WHITE;
+    ctx.strokeStyle = L.outline;
     ctx.strokeText(l, x + dx, by + dy);
-    ctx.fillStyle = PINK;
+    ctx.fillStyle = L.shadow;
     ctx.fillText(l, x + dx, by + dy);
   });
   lines.forEach((l, i) => {
     const by = y + size * 0.8 + i * lead;
     ctx.lineWidth = stroke;
-    ctx.strokeStyle = WHITE;
+    ctx.strokeStyle = L.outline;
     ctx.strokeText(l, x, by);
-    ctx.fillStyle = NAVY;
+    ctx.fillStyle = L.head;
     ctx.fillText(l, x, by);
   });
   ctx.restore();
@@ -206,14 +281,14 @@ function caps(
   y: number,
   maxW: number,
   size: number,
-  colour = NAVY,
+  colour?: string,
   maxLines = 3,
 ) {
   if (!text) return 0;
   ctx.save();
   ctx.font = `${size}px ${SANS}`;
   spaced(ctx, size * 0.12);
-  ctx.fillStyle = colour;
+  ctx.fillStyle = colour ?? L.text;
   ctx.textBaseline = "top";
   const lines = wrap(ctx, text.toUpperCase(), maxW).slice(0, maxLines);
   lines.forEach((l, i) => ctx.fillText(l, x, y + i * size * 1.32));
@@ -234,7 +309,7 @@ function framed(
   const r = 26 * u;
   const off = 18 * u;
   ctx.save();
-  ctx.fillStyle = PINK;
+  ctx.fillStyle = L.shadow;
   ctx.beginPath();
   ctx.roundRect(x - off, y + off, w, h, r);
   ctx.fill();
@@ -250,7 +325,7 @@ function framed(
     cover(ctx, img, x + b, y + b, w - 2 * b, h - 2 * b);
   } else {
     // Placeholder: pale yellow, dashed edge, a picture icon and the words.
-    ctx.fillStyle = "#fff6c2";
+    ctx.fillStyle = L.bg === YELLOW ? "#fff6c2" : "rgba(255,255,255,0.85)";
     ctx.fill();
     ctx.setLineDash([18 * u, 12 * u]);
     ctx.lineWidth = 4 * u;
@@ -317,7 +392,7 @@ function bottom(
     )
       break;
   }
-  ctx.fillStyle = PINK_INK;
+  ctx.fillStyle = L.date;
   ctx.textBaseline = "alphabetic";
   if (date) {
     if (d2) {
@@ -328,7 +403,7 @@ function bottom(
   // Details, right aligned, small.
   const info = [val(t.time), val(t.place)].filter(Boolean);
   ctx.font = `${30 * u}px ${SANS}`;
-  ctx.fillStyle = NAVY;
+  ctx.fillStyle = L.text;
   ctx.textAlign = "right";
   const lines = info.flatMap((s) => wrap(ctx, s, (right - x) * 0.36));
   lines
@@ -352,7 +427,7 @@ function footer(
   ctx.save();
   ctx.font = `${22 * u}px ${SANS}`;
   spaced(ctx, 3 * u);
-  ctx.fillStyle = NAVY;
+  ctx.fillStyle = L.text;
   ctx.textBaseline = "alphabetic";
   ctx.globalAlpha = 0.8;
   ctx.fillText(text.toUpperCase(), x, h - 44 * u, w);
@@ -362,6 +437,7 @@ function footer(
 
 export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
   const { w, h, t } = o;
+  L = RETRO_LOOKS[o.look ?? "yellow"];
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
@@ -370,12 +446,12 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
   const pad = 72 * u;
 
   // Yellow with a soft paper sheen and grain.
-  ctx.fillStyle = YELLOW;
+  ctx.fillStyle = L.bg;
   ctx.fillRect(0, 0, w, h);
   const sheen = ctx.createLinearGradient(0, 0, w, h);
-  sheen.addColorStop(0, "rgba(255,255,255,0.18)");
+  sheen.addColorStop(0, `rgba(255,255,255,${0.18 * L.sheen})`);
   sheen.addColorStop(0.5, "rgba(255,255,255,0)");
-  sheen.addColorStop(1, "rgba(255,150,0,0.12)");
+  sheen.addColorStop(1, `rgba(255,150,0,${0.12 * L.sheen})`);
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, w, h);
   grain(ctx, w, h);
@@ -387,7 +463,7 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
     const cx = w - pad - markSize / 2;
     const cy = pad * 0.8 + markSize / 2;
     ctx.save();
-    ctx.fillStyle = PINK;
+    ctx.fillStyle = L.bg === NAVY ? PINK : L.shadow;
     ctx.beginPath();
     ctx.arc(cx - 6 * u, cy + 8 * u, markSize / 2, 0, Math.PI * 2);
     ctx.fill();
@@ -489,7 +565,7 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
       py + 10 * u,
       w - 3 * pad - pw - 18 * u,
       32 * u,
-      NAVY,
+      undefined,
       6,
     );
     bottom(ctx, t, pad, w - pad, base, u);
@@ -512,6 +588,6 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
   const pw = textW - 18 * u;
   const ph = Math.min(avail, pw * (story ? 1.0 : 0.72));
   framed(ctx, photo, pad + 18 * u, py, pw, ph, u);
-  caps(ctx, val(t.tagline), pad, py + ph + 44 * u, textW, 32 * u, NAVY, 2);
+  caps(ctx, val(t.tagline), pad, py + ph + 44 * u, textW, 32 * u, undefined, 2);
   bottom(ctx, t, pad, w - pad, base, u);
 }
