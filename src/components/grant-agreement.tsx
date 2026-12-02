@@ -40,12 +40,14 @@ export function GrantAgreementStep({
   teamId,
   demoKitId,
   canCountersign = false,
+  initialSigned = null,
 }: {
   teamId?: string | null; // a real community (kit locked in)
   demoKitId?: string | null; // the public demo's locked-in kit
   canCountersign?: boolean; // God / Community Manager
+  initialSigned?: SignedAgreement | null; // demo: signed in this visit
 }) {
-  const [signed, setSigned] = useState<SignedAgreement | null>(null);
+  const [signed, setSigned] = useState<SignedAgreement | null>(initialSigned);
   const [ready, setReady] = useState(!teamId); // demo needs no load
   const [open, setOpen] = useState(false);
 
@@ -122,11 +124,18 @@ export function GrantAgreementStep({
   );
 }
 
-function GrantAgreementSheet({
+export type Signer = { name: string; email: string; community: string };
+
+// The agreement and its signing form. With `beforeSign` (Kai, 3 Dec 2026:
+// Lock in kit goes straight here) signing first locks in the kit, so the
+// name is only asked once; `askEmail` adds Email + Community for the demo.
+export function GrantAgreementSheet({
   teamId,
   demoKitId,
-  signed,
+  signed: initial,
   canCountersign,
+  beforeSign,
+  askEmail = false,
   onSigned,
   onClose,
 }: {
@@ -134,9 +143,25 @@ function GrantAgreementSheet({
   demoKitId: string | null;
   signed: SignedAgreement | null;
   canCountersign: boolean;
+  // Runs once before signing (locks in the kit). Returns an error, or the
+  // demo kit's id.
+  beforeSign?: (
+    who: Signer,
+  ) => Promise<{ error?: string; demoKitId?: string | null }>;
+  askEmail?: boolean;
   onSigned: (a: SignedAgreement) => void;
   onClose: () => void;
 }) {
+  const [signed, setSignedState] = useState(initial);
+  const [email, setEmail] = useState("");
+  const [community, setCommunity] = useState("");
+  // Set once beforeSign has run, so a retry doesn't lock in twice.
+  const [lockedDemo, setLockedDemo] = useState<string | null>(demoKitId);
+  const [lockedTeam, setLockedTeam] = useState(false);
+  const setSigned = (a: SignedAgreement) => {
+    setSignedState(a);
+    onSigned(a);
+  };
   const [name, setName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
@@ -148,6 +173,19 @@ function GrantAgreementSheet({
     if (!signature) return;
     setBusy(true);
     setError(null);
+    let demoId = lockedDemo;
+    if (beforeSign && !(teamId ? lockedTeam : demoId)) {
+      const r = await beforeSign({ name: name.trim(), email, community });
+      if (r.error) {
+        setBusy(false);
+        return setError(r.error);
+      }
+      if (teamId) setLockedTeam(true);
+      else {
+        demoId = r.demoKitId ?? null;
+        setLockedDemo(demoId);
+      }
+    }
     const db = createClient();
     const args = {
       p_version: GRANT_AGREEMENT_VERSION,
@@ -162,16 +200,16 @@ function GrantAgreementSheet({
       });
       setBusy(false);
       if (error) return setError(error.message || "Couldn't sign just now.");
-      onSigned(data as SignedAgreement);
+      setSigned(data as SignedAgreement);
     } else {
       const { error } = await db.rpc("sign_demo_agreement", {
-        p_demo: demoKitId,
+        p_demo: demoId,
         ...args,
       });
       setBusy(false);
       if (error) return setError(error.message || "Couldn't sign just now.");
-      onSigned({
-        id: demoKitId ?? "demo",
+      setSigned({
+        id: demoId ?? "demo",
         signer_name: name.trim(),
         signature,
         signed_at: new Date().toISOString(),
@@ -192,7 +230,7 @@ function GrantAgreementSheet({
     );
     setBusy(false);
     if (error) return setError(error.message || "Couldn't countersign.");
-    onSigned(data as SignedAgreement);
+    setSigned(data as SignedAgreement);
     setSignature(null);
     setName("");
   }
@@ -232,6 +270,12 @@ function GrantAgreementSheet({
           <h3 className="font-semibold">
             {showRepForm ? "Countersign for We The Free" : "Sign the agreement"}
           </h3>
+          {beforeSign && !showRepForm && (
+            <p className="text-sm text-stone-600">
+              Signing locks in your kit and sends it, with this agreement, to We
+              The Free.
+            </p>
+          )}
           <label className="block text-sm">
             <span className="text-stone-600">Full name</span>
             <input
@@ -242,6 +286,30 @@ function GrantAgreementSheet({
               className="mt-1 w-full rounded-lg bg-white px-3 py-2 ring-1 ring-black/15 focus:outline-none focus:ring-2 focus:ring-pink"
             />
           </label>
+          {askEmail && !showRepForm && (
+            <>
+              <label className="block text-sm">
+                <span className="text-stone-600">Email</span>
+                <input
+                  required
+                  type="email"
+                  maxLength={200}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1 w-full rounded-lg bg-white px-3 py-2 ring-1 ring-black/15 focus:outline-none focus:ring-2 focus:ring-pink"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-stone-600">Community (optional)</span>
+                <input
+                  maxLength={80}
+                  value={community}
+                  onChange={(e) => setCommunity(e.target.value)}
+                  className="mt-1 w-full rounded-lg bg-white px-3 py-2 ring-1 ring-black/15 focus:outline-none focus:ring-2 focus:ring-pink"
+                />
+              </label>
+            </>
+          )}
           <p className="text-sm text-stone-600">Date: {today}</p>
           <div>
             <p className="text-sm text-stone-600">
@@ -266,7 +334,11 @@ function GrantAgreementSheet({
           <button
             type="submit"
             disabled={
-              busy || !signature || !name.trim() || (!showRepForm && !agree)
+              busy ||
+              !signature ||
+              !name.trim() ||
+              (!showRepForm && !agree) ||
+              (askEmail && !showRepForm && !email.trim())
             }
             className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -274,7 +346,9 @@ function GrantAgreementSheet({
               ? "Signing…"
               : showRepForm
                 ? "Countersign"
-                : "Sign the agreement"}
+                : beforeSign
+                  ? "Sign and lock in my kit"
+                  : "Sign the agreement"}
           </button>
         </form>
       )}
@@ -287,21 +361,67 @@ function GrantAgreementSheet({
   );
 }
 
-function AgreementBody() {
+// Key figures and time limits in bold, so they stand out when skimming.
+// Only emphasis: the words are exactly the agreement's.
+const KEY =
+  /(more than 50%|£50 GBP|\$65 USD|within 14 days|within 12 months|for a period of 12 months|excluding the portion contributed by WTF's matching funds\.?)/;
+
+function Emphasis({ text }: { text: string }) {
   return (
-    <div className="space-y-3 text-sm leading-relaxed text-stone-800">
-      <p>{GRANT_AGREEMENT_INTRO}</p>
-      <ol className="list-decimal space-y-2.5 pl-5">
-        {GRANT_AGREEMENT_CLAUSES.map((c) => (
-          <li key={c.text}>
-            {c.text}
-            {c.sub && (
-              <ol className="mt-1 list-[lower-alpha] space-y-1 pl-5">
-                {c.sub.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-            )}
+    <>
+      {text.split(KEY).map((part, i) =>
+        i % 2 ? (
+          <b key={i} className="font-semibold text-navy">
+            {part}
+          </b>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+function AgreementBody() {
+  const letters = "abcdefghij";
+  return (
+    <div className="text-[15px] leading-relaxed text-stone-800">
+      <p className="rounded-2xl bg-stone-50 p-4 text-stone-700 ring-1 ring-black/5">
+        {GRANT_AGREEMENT_INTRO}
+      </p>
+      <ol className="mt-5 space-y-5">
+        {GRANT_AGREEMENT_CLAUSES.map((c, n) => (
+          <li key={c.text} className="flex gap-3">
+            <span
+              aria-hidden
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white"
+            >
+              {n + 1}
+            </span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <span className="sr-only">{n + 1}. </span>
+              <p className="font-medium text-navy">
+                <Emphasis text={c.text} />
+              </p>
+              {c.sub && (
+                <ol className="mt-2 space-y-2 border-l-2 border-pink/40 pl-3">
+                  {c.sub.map((sub, i) => (
+                    <li key={sub} className="flex gap-2.5">
+                      <span
+                        aria-hidden
+                        className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-pink/15 text-xs font-semibold text-navy"
+                      >
+                        {letters[i]}
+                      </span>
+                      <span>
+                        <span className="sr-only">{letters[i]}. </span>
+                        <Emphasis text={sub} />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
           </li>
         ))}
       </ol>

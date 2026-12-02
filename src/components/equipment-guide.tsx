@@ -32,7 +32,11 @@ import { shrink } from "@/components/photo-uploader";
 import { PhotoSlot } from "@/components/photo-slot";
 import { Sheet } from "@/components/sheet";
 import { EquipmentOrderButton } from "@/components/equipment-order";
-import { GrantAgreementStep } from "@/components/grant-agreement";
+import {
+  GrantAgreementSheet,
+  GrantAgreementStep,
+  type SignedAgreement,
+} from "@/components/grant-agreement";
 
 // Equipment: the recommended kit (base kit, then upgrades) with where to buy
 // it, which of it the community already has, and the community's gear list
@@ -113,9 +117,14 @@ export function Equipment({
   const [kitReady, setKitReady] = useState(false);
   const [kitBusy, setKitBusy] = useState(false);
   const [kitMsg, setKitMsg] = useState<string | null>(null);
-  const [confirmLock, setConfirmLock] = useState(false);
+  const [, setConfirmLock] = useState(false);
   // The demo's locked-in kit (0267: its id lets the agreement be signed).
   const [demoKitId, setDemoKitId] = useState<string | null>(null);
+  // Lock in kit opens the grant agreement; signing it locks the kit in
+  // (Kai, 3 Dec 2026: no separate name prompt).
+  const [agreementOpen, setAgreementOpen] = useState(false);
+  const [demoSigned, setDemoSigned] = useState<SignedAgreement | null>(null);
+  const [agreementTick, setAgreementTick] = useState(0);
   const locked = !!kit?.locked_at;
   useEffect(() => {
     if (!teamId) return;
@@ -163,8 +172,11 @@ export function Equipment({
       };
     });
 
-  async function saveKit(items: EquipmentItem[], lock: boolean) {
-    if (!teamId) return;
+  async function saveKit(
+    items: EquipmentItem[],
+    lock: boolean,
+  ): Promise<string | null> {
+    if (!teamId) return "No community picked.";
     setKitBusy(true);
     setKitMsg(null);
     const rows = kitRows(items);
@@ -183,11 +195,13 @@ export function Equipment({
     setKitBusy(false);
     setConfirmLock(false);
     if (error) {
-      setKitMsg(error.message || "Couldn't save the kit just now.");
-      return;
+      const msg = error.message || "Couldn't save the kit just now.";
+      setKitMsg(msg);
+      return msg;
     }
     setKit(data as SavedKit);
     setKitMsg(lock ? "Kit locked in and sent to We The Free." : "Kit saved.");
+    return null;
   }
   // Demo: lock in and email the kit with the sender's details (0266).
   async function sendDemoKit(
@@ -210,11 +224,10 @@ export function Equipment({
       p_total: Math.round(total),
     });
     setKitBusy(false);
-    if (error) {
-      setKitMsg(error.message || "Couldn't send the kit just now.");
-      return false;
-    }
-    setDemoKitId(typeof demoId === "string" ? demoId : null);
+    if (error)
+      return { error: error.message || "Couldn't send the kit just now." };
+    const id = typeof demoId === "string" ? demoId : null;
+    setDemoKitId(id);
     const now = new Date().toISOString();
     setKit({
       team_id: "demo",
@@ -227,7 +240,7 @@ export function Equipment({
       locked_by_name: who.name,
     });
     setKitMsg("Kit locked in and sent to We The Free.");
-    return true;
+    return { demoKitId: id };
   }
   async function unlockKit() {
     if (!teamId) return;
@@ -593,18 +606,20 @@ export function Equipment({
                         busy={kitBusy}
                         message={kitMsg}
                         canLock={essentialsDone}
-                        onSend={(who) => sendDemoKit(kitItems, who)}
+                        onLock={() => setAgreementOpen(true)}
                         onReset={() => {
                           setKit(null);
                           setKitMsg(null);
                           setDemoKitId(null);
+                          setDemoSigned(null);
                         }}
                       />
                     )}
                     {demo && !teamId && kitLocked && demoKitId && (
                       <GrantAgreementStep
-                        key={demoKitId}
+                        key={`${demoKitId}-${demoSigned ? 1 : 0}`}
                         demoKitId={demoKitId}
+                        initialSigned={demoSigned}
                       />
                     )}
                     {teamId && kitReady && (
@@ -613,21 +628,39 @@ export function Equipment({
                         busy={kitBusy}
                         message={kitMsg}
                         canLock={essentialsDone}
-                        confirming={confirmLock}
+                        confirming={false}
                         onSave={() => saveKit(kitItems, false)}
-                        onLock={() =>
-                          confirmLock
-                            ? saveKit(kitItems, true)
-                            : setConfirmLock(true)
-                        }
+                        onLock={() => setAgreementOpen(true)}
                         onCancel={() => setConfirmLock(false)}
                         onUnlock={unlockKit}
                       />
                     )}
                     {teamId && kitReady && kitLocked && (
                       <GrantAgreementStep
+                        key={agreementTick}
                         teamId={teamId}
                         canCountersign={isGod}
+                      />
+                    )}
+                    {agreementOpen && (
+                      <GrantAgreementSheet
+                        teamId={teamId}
+                        demoKitId={null}
+                        signed={null}
+                        canCountersign={false}
+                        askEmail={!teamId}
+                        beforeSign={async (who) => {
+                          if (teamId) {
+                            const error = await saveKit(kitItems, true);
+                            return error ? { error } : {};
+                          }
+                          return sendDemoKit(kitItems, who);
+                        }}
+                        onSigned={(a) => {
+                          if (teamId) setAgreementTick((t) => t + 1);
+                          else setDemoSigned(a);
+                        }}
+                        onClose={() => setAgreementOpen(false)}
                       />
                     )}
                   </KitTotal>
@@ -838,15 +871,14 @@ function KitSaveBar({
   );
 }
 
-// Lock in kit on the public demo: asks who's sending it, then emails it to
-// We The Free (0266 `submit_demo_kit`; capped per email and per day).
+// Lock in kit on the public demo: opens the grant agreement, which asks for
+// name and email and locks the kit in when signed (0266/0267).
 function DemoLockBar({
   locked,
   lockedBy,
-  busy,
   message,
   canLock,
-  onSend,
+  onLock,
   onReset,
 }: {
   locked: boolean;
@@ -854,19 +886,9 @@ function DemoLockBar({
   busy: boolean;
   message: string | null;
   canLock: boolean;
-  onSend: (who: {
-    name: string;
-    email: string;
-    community: string;
-  }) => Promise<boolean>;
+  onLock: () => void;
   onReset: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [community, setCommunity] = useState("");
-  const input =
-    "w-full rounded-lg bg-white/10 px-2.5 py-1.5 text-sm text-white placeholder:text-white/45 ring-1 ring-white/25 focus:outline-none focus:ring-pink";
   if (locked)
     return (
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-2.5">
@@ -880,10 +902,7 @@ function DemoLockBar({
         </p>
         <button
           type="button"
-          onClick={() => {
-            setOpen(false);
-            onReset();
-          }}
+          onClick={onReset}
           className="text-xs font-medium text-white/70 hover:text-white hover:underline"
         >
           Start again
@@ -893,73 +912,15 @@ function DemoLockBar({
     );
   return (
     <div className="mt-2.5 border-t border-white/15 pt-2.5">
-      {open ? (
-        <form
-          className="space-y-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await onSend({ name, email, community })) setOpen(false);
-          }}
-        >
-          <p className="text-sm leading-snug">
-            Lock in this kit? It&apos;s sent to We The Free with your details so
-            we can get back to you.
-          </p>
-          <input
-            required
-            maxLength={80}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            aria-label="Your name"
-            className={input}
-          />
-          <input
-            required
-            type="email"
-            maxLength={200}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Your email"
-            aria-label="Your email"
-            className={input}
-          />
-          <input
-            maxLength={80}
-            value={community}
-            onChange={(e) => setCommunity(e.target.value)}
-            placeholder="Your community (optional)"
-            aria-label="Your community"
-            className={input}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90 disabled:opacity-50"
-            >
-              {busy ? "Sending…" : "Yes, lock it in"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-full px-3.5 py-1 text-sm font-semibold text-white/80 ring-1 ring-white/30 hover:text-white"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button
-          type="button"
-          disabled={!canLock}
-          title={canLock ? undefined : "Add every Essential item first"}
-          onClick={() => setOpen(true)}
-          className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Lock in kit
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={!canLock}
+        title={canLock ? undefined : "Add every Essential item first"}
+        onClick={onLock}
+        className="rounded-full bg-pink px-3.5 py-1 text-sm font-semibold text-navy hover:bg-pink/90 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Lock in kit
+      </button>
       {message && <p className="mt-1.5 text-xs text-white/70">{message}</p>}
     </div>
   );

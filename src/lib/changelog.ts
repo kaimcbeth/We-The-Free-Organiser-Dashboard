@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Lock in kit now opens the Team Grant Agreement straight away: sign it and your kit is locked in, so you only type your name once. The agreement is easier to read too (same wording).",
+      },
+      {
+        level: "organiser",
         text: "WhatsApp joining page: tapping Join the group now opens a big pop-up asking people to add their name on WhatsApp first, with the three steps. Its button takes them to the chat.",
       },
       {
