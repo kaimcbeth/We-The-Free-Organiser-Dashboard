@@ -14,7 +14,8 @@ export type PublicEvent = {
   moved_to?: string | null;
 };
 
-// Pick an upcoming event (or "Something else"), then make the graphic. Like
+// Tap an upcoming event (or "Something else") and the graphic maker opens
+// straight away (Kai, 2 Dec 2026: "one click on the event"). Like
 // Make a post in the Social Media Hub, minus anything that needs an account
 // (Photo Hub photos, the community's @handle, Save to planner).
 export function PublicGraphicMaker({
@@ -62,7 +63,7 @@ export function PublicGraphicMaker({
     <li key={id}>
       <button
         type="button"
-        onClick={() => setPicked(picked === id ? "" : id)}
+        onClick={() => setPicked(id)}
         className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-2 text-left ring-1 ${picked === id ? "bg-navy text-white ring-navy" : "bg-white ring-black/5 hover:bg-stone-50"}`}
       >
         <span
@@ -108,21 +109,14 @@ export function PublicGraphicMaker({
         </>
       )}
       {picked && (
-        <div className="mt-4 rounded-xl bg-stone-50 p-3">
-          <p className="text-sm font-medium text-navy">
-            {ev ? ev.title : "A graphic about something else"}
-          </p>
-          <div className="mt-2">
-            <GraphicMaker
-              key={picked}
-              event={ev ?? general}
-              tz={tz}
-              initialEdits={ev ? undefined : NO_DATE_EDITS}
-              label="Make the graphic"
-              className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong"
-            />
-          </div>
-        </div>
+        <GraphicMaker
+          key={picked}
+          event={ev ?? general}
+          tz={tz}
+          initialEdits={ev ? undefined : NO_DATE_EDITS}
+          startOpen
+          onClose={() => setPicked("")}
+        />
       )}
     </div>
   );
