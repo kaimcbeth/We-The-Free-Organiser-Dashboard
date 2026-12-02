@@ -5,6 +5,7 @@ import { setTeamWhatsapp } from "@/app/actions";
 import { ShareLink } from "@/components/share-link";
 import { inputClass } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { Sheet } from "@/components/sheet";
 
 export function WhatsAppIcon({
   className = "h-5 w-5",
@@ -164,7 +165,13 @@ export function WhatsAppAgree({
 }
 
 // Organiser view: QR to show newcomers, plus changing the link.
-export function WhatsAppShare({ initial }: { initial: string | null }) {
+export function WhatsAppShare({
+  initial,
+  onChange,
+}: {
+  initial: string | null;
+  onChange?: (url: string | null) => void;
+}) {
   const [url, setUrl] = useState(initial);
   const [editing, setEditing] = useState(!initial);
   const [draft, setDraft] = useState(initial ?? "");
@@ -202,6 +209,7 @@ export function WhatsAppShare({ initial }: { initial: string | null }) {
               else {
                 setError("");
                 setUrl(r.url ?? null);
+                onChange?.(r.url ?? null);
                 setEditing(!r.url);
               }
             });
@@ -244,5 +252,104 @@ export function WhatsAppShare({ initial }: { initial: string | null }) {
         </form>
       )}
     </div>
+  );
+}
+
+// The ready-to-paste invite (Kai, 2 Dec 2026: "a whatsapp chat invite share
+// as a resource for organisers"), with the ask to set a name on WhatsApp so
+// people show up as more than a phone number.
+export function inviteMessage(url: string, community: string | null) {
+  const name = community ? `We The Free ${community}` : "We The Free";
+  return [
+    `Hey! 👋 Here's the link to join the ${name} WhatsApp community:`,
+    url,
+    "",
+    "Once you're in, please add your name to your WhatsApp profile so we know who you are, not just your number (Settings → tap your profile → Name).",
+    "",
+    "Then come say hi 🌱",
+  ].join("\n");
+}
+
+// Resources card button → QR code, link, the invite message and changing
+// the link, in one sheet.
+export function WhatsAppInvite({
+  initial,
+  community,
+  className,
+  children,
+}: {
+  initial: string | null;
+  community: string | null;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState(initial);
+  const [edited, setEdited] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const message = edited ?? (url ? inviteMessage(url, community) : "");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this message:", message);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        {children}
+      </button>
+      {open && (
+        <Sheet title="WhatsApp chat invite" onClose={() => setOpen(false)}>
+          <WhatsAppShare
+            initial={url}
+            onChange={(u) => {
+              setUrl(u);
+              setEdited(null);
+            }}
+          />
+          {url && (
+            <div className="mt-6 border-t border-stone-200 pt-4">
+              <div className="mb-1 flex items-center justify-between">
+                <p className="text-sm font-semibold text-navy">
+                  Invite message
+                </p>
+                {edited !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setEdited(null)}
+                    className="text-xs text-stone-500 hover:underline"
+                  >
+                    Put the original words back
+                  </button>
+                )}
+              </div>
+              <p className="mb-2 text-xs text-stone-500">
+                Paste it into a chat or DM. It asks people to add their name on
+                WhatsApp so they don&apos;t show up as just a number.
+              </p>
+              <textarea
+                value={message}
+                onChange={(e) => setEdited(e.target.value)}
+                rows={10}
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={copy}
+                className="mt-2 w-full rounded-xl bg-pink px-4 py-2.5 text-sm font-semibold text-navy hover:bg-pink-strong"
+              >
+                {copied ? "Copied" : "Copy message"}
+              </button>
+            </div>
+          )}
+        </Sheet>
+      )}
+    </>
   );
 }

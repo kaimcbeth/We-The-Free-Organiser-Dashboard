@@ -51,6 +51,14 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: 'Photo Hub: "QR code for uploads" is now "Upload link + QR code", with the upload link shown in a clear box above the QR code so you can copy or send it as well. There\'s also a Permanent option that works until you stop it.',
+      },
+      {
+        level: "organiser",
+        text: "Resources: new WhatsApp chat invite card with your community chat's QR code, link and a ready-to-paste invite message that asks people to add their name on WhatsApp. You can change the link there too.",
+      },
+      {
+        level: "organiser",
         text: "Equipment: the A1 sign carry bag is now $30.57 (the real checkout price with tax, free shipping).",
       },
       {

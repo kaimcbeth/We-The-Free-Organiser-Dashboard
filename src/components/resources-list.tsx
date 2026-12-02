@@ -12,6 +12,7 @@ import {
   ResourcesShare,
 } from "@/components/resources-share";
 import { FeedbackCards } from "@/components/feedback-cards";
+import { WhatsAppInvite } from "@/components/whatsapp";
 import { PodShareButton } from "@/components/engagement-pod";
 import { SOCIAL_POSTS, slideUrl } from "@/lib/social-posts";
 import { DISCUSSION_PROMPTS } from "@/lib/discussion-prompts";
@@ -28,9 +29,13 @@ export function ResourcesList({
   rsl = false,
   pdrs = false,
   manager = false,
+  whatsappUrl = null,
+  community = null,
 }: {
   teamId: string | null;
   teamSlug: string | null;
+  whatsappUrl?: string | null; // organisers' WhatsApp chat invite card
+  community?: string | null; // e.g. "Sydney"
   isGod?: boolean; // (unused now: Facebook groups is for all organisers)
   rsl?: boolean; // Regional Support Lead or God: the hangout builder
   pdrs?: boolean; // runs RSL PDRs (community manager's switch, 0256)
@@ -203,6 +208,31 @@ export function ResourcesList({
               )}
             </div>
           )}
+          {!core &&
+            teamId &&
+            has(
+              q,
+              "whatsapp chat community invite link qr join group name number",
+            ) && (
+              <div data-resource="whatsapp" className="h-full">
+                <WhatsAppInvite
+                  initial={whatsappUrl}
+                  community={community}
+                  className={RESOURCE_CARD}
+                >
+                  <ResourceCardBody
+                    emoji="💚"
+                    title="WhatsApp chat invite"
+                    newKey="whatsapp"
+                    about={
+                      whatsappUrl
+                        ? "QR code, link and a ready-to-paste invite for the community chat."
+                        : "Add your community chat's invite link to share it."
+                    }
+                  />
+                </WhatsAppInvite>
+              </div>
+            )}
           {teamSlug &&
             has(
               q,

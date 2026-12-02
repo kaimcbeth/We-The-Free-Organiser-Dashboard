@@ -5,6 +5,7 @@
 export const NEW_DAYS = 30;
 
 export const RESOURCE_ADDED: Record<string, string> = {
+  whatsapp: "2026-12-02",
   hangouts: "2026-11-13",
   pdrs: "2026-11-26",
   meetings: "2026-11-26",

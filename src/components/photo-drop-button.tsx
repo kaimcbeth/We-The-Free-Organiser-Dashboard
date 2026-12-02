@@ -5,7 +5,8 @@ import { Sheet } from "@/components/sheet";
 import { ShareLink } from "@/components/share-link";
 import { createClient } from "@/lib/supabase/client";
 
-// "QR code for uploads" (Kai, 5 Nov 2026): a temporary link anyone can use
+// "Upload link + QR code" (was "QR code for uploads", Kai, 5 Nov 2026;
+// renamed 2 Dec 2026: "Need upload link along with QR"): a temporary link anyone can use
 // to add photos to the Photo Hub (or one event) without logging in.
 const LENGTHS = [
   { hours: 2, label: "2 hours" },
@@ -13,6 +14,9 @@ const LENGTHS = [
   { hours: 24, label: "1 day" },
   { hours: 72, label: "3 days" },
   { hours: 168, label: "1 week" },
+  // Kai, 2 Dec 2026: "Have a permanent option as well" (0261: hours 0 =
+  // never expires, works until stopped).
+  { hours: 0, label: "Permanent" },
 ];
 
 type Link = { token: string; expires_at: string; uploads: number };
@@ -64,7 +68,9 @@ export function PhotoDropButton({
     if (error || !data) return setNote("Couldn't make a link. Try again?");
     setLink({
       token: data as string,
-      expires_at: new Date(Date.now() + hours * 3600e3).toISOString(),
+      expires_at: hours
+        ? new Date(Date.now() + hours * 3600e3).toISOString()
+        : "infinity",
       uploads: 0,
     });
   }
@@ -75,19 +81,21 @@ export function PhotoDropButton({
     await createClient().rpc("stop_photo_drop", { p_token: link.token });
     setBusy(false);
     setLink(null);
-    setNote("Stopped. That QR code doesn't work any more.");
+    setNote("Stopped. That link and QR code don't work any more.");
   }
 
   const where = eventLabel ? eventLabel : "the Photo Hub";
-  const until = link
-    ? new Intl.DateTimeFormat("en-AU", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      }).format(new Date(link.expires_at))
-    : "";
+  const forever = link?.expires_at === "infinity";
+  const until =
+    link && !forever
+      ? new Intl.DateTimeFormat("en-AU", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(new Date(link.expires_at))
+      : "";
   const url =
     link && typeof window !== "undefined"
       ? `${window.location.origin}/drop/${link.token}`
@@ -96,19 +104,30 @@ export function PhotoDropButton({
   return (
     <>
       <button type="button" onClick={show} className={className}>
-        QR code for uploads
+        Upload link + QR code
       </button>
       {open && (
-        <Sheet title="QR code for uploads" onClose={() => setOpen(false)}>
+        <Sheet title="Upload link and QR code" onClose={() => setOpen(false)}>
           {link === undefined ? (
             <p className="text-sm text-stone-500">Loading…</p>
           ) : link ? (
             <div className="space-y-4">
               <p className="text-sm text-stone-600">
-                Anyone who scans this can add photos to{" "}
+                Anyone with this link or QR code can add photos to{" "}
                 <span className="font-semibold text-navy">{where}</span>, no
-                login needed. It works until{" "}
-                <span className="font-semibold text-navy">{until}</span>
+                login needed.{" "}
+                {forever ? (
+                  <>
+                    It&apos;s{" "}
+                    <span className="font-semibold text-navy">permanent</span>:
+                    it works until you stop it
+                  </>
+                ) : (
+                  <>
+                    It works until{" "}
+                    <span className="font-semibold text-navy">{until}</span>
+                  </>
+                )}
                 {link.uploads
                   ? ` (${link.uploads} photo${link.uploads === 1 ? "" : "s"} so far)`
                   : ""}
@@ -119,6 +138,7 @@ export function PhotoDropButton({
                 title="Add your photos"
                 text="Add your photos from the event to our Photo Hub:"
                 qrLabel="Scan to add your photos"
+                linkFirst
               />
               <button
                 type="button"
@@ -132,9 +152,9 @@ export function PhotoDropButton({
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-stone-600">
-                Make a QR code people can scan to add their photos to{" "}
+                Make a link and QR code people can use to add their photos to{" "}
                 <span className="font-semibold text-navy">{where}</span> without
-                logging in. It stops working after:
+                logging in. How long should it work?
               </p>
               <div className="flex flex-wrap gap-2">
                 {LENGTHS.map((l) => (
@@ -158,7 +178,7 @@ export function PhotoDropButton({
                 onClick={make}
                 className="w-full rounded-xl bg-pink px-4 py-2.5 font-semibold text-navy hover:bg-pink-strong disabled:opacity-50"
               >
-                Make the QR code
+                Make the link and QR code
               </button>
               {note && <p className="text-sm text-stone-600">{note}</p>}
             </div>

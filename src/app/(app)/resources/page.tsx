@@ -18,9 +18,13 @@ export default async function ResourcesPage() {
         await createClient()
       )
         .from("teams")
-        .select("slug")
+        .select("slug, name, whatsapp_url")
         .eq("id", teamId)
-        .maybeSingle<{ slug: string }>()
+        .maybeSingle<{
+          slug: string;
+          name: string;
+          whatsapp_url: string | null;
+        }>()
     : { data: null };
   return (
     <ResourcesList
@@ -30,6 +34,8 @@ export default async function ResourcesPage() {
       rsl={isGlobal(organiser.role) || organiser.role === "regional_lead"}
       pdrs={!!reviewers}
       manager={isGlobal(organiser.role)}
+      whatsappUrl={team?.whatsapp_url ?? null}
+      community={team?.name.split(",")[0].trim() ?? null}
     />
   );
 }

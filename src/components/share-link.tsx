@@ -9,11 +9,13 @@ export function ShareLink({
   title,
   text,
   qrLabel,
+  linkFirst = false,
 }: {
   url: string;
   title: string;
   text: string;
   qrLabel: string;
+  linkFirst?: boolean; // the link in a clear box above the QR code
 }) {
   const [copied, setCopied] = useState(false);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
@@ -30,8 +32,15 @@ export function ShareLink({
 
   return (
     <div className="space-y-4">
+      {linkFirst && (
+        <p className="select-all break-all rounded-xl bg-white px-3 py-2.5 text-center text-sm font-medium text-navy ring-1 ring-stone-300">
+          {url}
+        </p>
+      )}
       <QrCode value={url} label={qrLabel} />
-      <p className="break-all text-center text-xs text-stone-500">{url}</p>
+      {!linkFirst && (
+        <p className="break-all text-center text-xs text-stone-500">{url}</p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
