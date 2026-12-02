@@ -137,6 +137,18 @@ export function StockPhotoSearch({
       >
         Or choose a photo from your device
       </button>
+      <p className="mt-1 text-xs text-stone-500">
+        <a
+          href={`https://www.google.com/search?tbm=isch&tbs=il:cl&q=${encodeURIComponent(q.trim() || initial)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-navy hover:underline"
+        >
+          Search Google Images ↗
+        </a>{" "}
+        (free-to-reuse photos only): copy one you like, come back and press
+        Ctrl+V.
+      </p>
 
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
       {photos === null && ran && (
