@@ -57,6 +57,10 @@ export const CHANGELOG: Release[] = [
         level: "organiser",
         text: "Graphic maker: style 11 shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
       },
+      {
+        level: "organiser",
+        text: 'Graphic maker: "Search stock photos" under the preview (and clicking style 11\'s photo box) finds free photos to use, e.g. "pickleball". No credit needed. It works on the no-account graphic maker too.',
+      },
     ],
   },
   {

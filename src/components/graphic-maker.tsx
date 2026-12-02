@@ -1,6 +1,7 @@
 "use client";
 
 import { SaveToPlanner } from "@/components/save-to-planner";
+import { StockPhotoSearch, stockQuery } from "@/components/stock-photo-search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { CarouselMaker } from "@/components/carousel-maker";
@@ -746,6 +747,7 @@ export function GraphicMaker({
   // 2026): used from the device, never uploaded.
   const fileInput = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
+  const [stockOpen, setStockOpen] = useState(false);
   const addDeviceFiles = (list: Iterable<File>) => {
     const files = [...list].filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
@@ -928,7 +930,7 @@ export function GraphicMaker({
                 <canvas
                   ref={canvas}
                   onClick={() => {
-                    if (waitingPhoto) fileInput.current?.click();
+                    if (waitingPhoto) setStockOpen(true);
                   }}
                   onPointerDown={(e) => {
                     if (!framed) return;
@@ -961,6 +963,37 @@ export function GraphicMaker({
                   }`}
                 />
               </div>
+              {stockOpen ? (
+                <StockPhotoSearch
+                  initial={stockQuery(
+                    texts.heading ?? texts.title ?? event.title,
+                  )}
+                  onPick={(f) => addDeviceFiles([f])}
+                  onDevice={() => {
+                    setStockOpen(false);
+                    fileInput.current?.click();
+                  }}
+                  onClose={() => setStockOpen(false)}
+                />
+              ) : (
+                <p className="mt-2 text-center text-xs text-stone-500">
+                  <button
+                    type="button"
+                    onClick={() => setStockOpen(true)}
+                    className="font-semibold text-pink-ink hover:underline"
+                  >
+                    Search stock photos
+                  </button>{" "}
+                  · or drop, paste (Ctrl+V) or{" "}
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    className="hover:text-navy hover:underline"
+                  >
+                    choose a photo
+                  </button>
+                </p>
+              )}
               {framed && activeImg && activeFrame && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
                   <span>

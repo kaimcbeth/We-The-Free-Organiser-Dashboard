@@ -285,7 +285,7 @@ function framed(
     ctx.font = `${fs * 0.72}px ${SANS}`;
     ctx.globalAlpha = 0.7;
     ctx.fillText(
-      "or click to choose · Ctrl+V to paste",
+      "or click to search photos · Ctrl+V to paste",
       cx,
       cy + s * 0.7 + fs * 1.4,
       w - 4 * b,
