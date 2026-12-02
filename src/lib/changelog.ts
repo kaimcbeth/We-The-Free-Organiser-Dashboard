@@ -47,19 +47,23 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-02",
-    title: "Graphic maker style 11",
+    title: "Graphic maker: Retro paperback",
     changes: [
       {
         level: "organiser",
-        text: "Graphic maker: style 11, a retro paperback look in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
+        text: "Graphic maker: new Retro paperback style in We The Free colours (yellow, a chunky navy heading with a pink shadow), with a landscape photo, portrait photo or no photo.",
       },
       {
         level: "organiser",
-        text: "Graphic maker: style 11 shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
+        text: "Graphic maker: Retro paperback shows a photo box when you pick Landscape or Portrait photo. Drag a photo onto it, click it to choose one, or copy a photo and press Ctrl+V. Dragging or pasting a photo works on any style.",
       },
       {
         level: "organiser",
-        text: 'Graphic maker: "Search stock photos" under the preview (and clicking style 11\'s photo box) finds free photos to use, e.g. "pickleball". No credit needed. It works on the no-account graphic maker too.',
+        text: 'Graphic maker: "Search stock photos" under the preview (and clicking Retro paperback\'s photo box) finds free photos to use, e.g. "pickleball". No credit needed. It works on the no-account graphic maker too.',
+      },
+      {
+        level: "organiser",
+        text: "Graphic maker: styles are now a dropdown with names (Classic, Navy poster, Coming soon, Big photo, Photo + details, Stripes, Synthwave, Synthwave + photo, Christmas party, Dinner in the park, Retro paperback), and Retro paperback comes in Yellow, Pink, Cyan, Navy or Cream.",
       },
     ],
   },
