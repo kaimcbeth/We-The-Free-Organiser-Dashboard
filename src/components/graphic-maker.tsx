@@ -919,6 +919,56 @@ export function GraphicMaker({
                   </button>
                 ))}
               </div>
+              {style === "retro" && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
+                  Colours
+                  {(Object.keys(RETRO_LOOKS) as RetroColours[]).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setRetroLook(c)}
+                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
+                        retroLook === c
+                          ? "bg-navy text-white ring-navy"
+                          : "bg-white text-stone-500 ring-stone-300"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+                        style={{
+                          background: `linear-gradient(135deg, ${RETRO_LOOKS[c].swatch[0]} 50%, ${RETRO_LOOKS[c].swatch[1]} 50%)`,
+                        }}
+                      />
+                      {RETRO_LOOKS[c].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {COLOURED.includes(style) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
+                  Colours
+                  {(Object.keys(PALETTES) as Colours[]).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setColours(c)}
+                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
+                        colours === c
+                          ? "bg-navy text-white ring-navy"
+                          : "bg-white text-stone-500 ring-stone-300"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+                        style={{
+                          background: `linear-gradient(135deg, ${PALETTES[c].swatch[0]} 50%, ${PALETTES[c].swatch[1]} 50%)`,
+                        }}
+                      />
+                      {PALETTES[c].label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div
                 className={`relative mt-3 flex justify-center rounded-2xl p-3 ${dropping ? "bg-pink/20 ring-2 ring-pink" : "bg-stone-100"}`}
@@ -1096,56 +1146,6 @@ export function GraphicMaker({
                 </div>
               </div>
 
-              {style === "retro" && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
-                  Colours
-                  {(Object.keys(RETRO_LOOKS) as RetroColours[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setRetroLook(c)}
-                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
-                        retroLook === c
-                          ? "bg-navy text-white ring-navy"
-                          : "bg-white text-stone-500 ring-stone-300"
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                        style={{
-                          background: `linear-gradient(135deg, ${RETRO_LOOKS[c].swatch[0]} 50%, ${RETRO_LOOKS[c].swatch[1]} 50%)`,
-                        }}
-                      />
-                      {RETRO_LOOKS[c].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {COLOURED.includes(style) && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
-                  Colours
-                  {(Object.keys(PALETTES) as Colours[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setColours(c)}
-                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
-                        colours === c
-                          ? "bg-navy text-white ring-navy"
-                          : "bg-white text-stone-500 ring-stone-300"
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                        style={{
-                          background: `linear-gradient(135deg, ${PALETTES[c].swatch[0]} 50%, ${PALETTES[c].swatch[1]} 50%)`,
-                        }}
-                      />
-                      {PALETTES[c].label}
-                    </button>
-                  ))}
-                </div>
-              )}
               {(style === "bigphoto" ||
                 style === "details" ||
                 style === "stripes" ||
