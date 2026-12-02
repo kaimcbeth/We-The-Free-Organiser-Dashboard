@@ -51,7 +51,11 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
-        text: 'Resources: "Share resources with anyone" gives a link and QR code to one page with the welcome, upcoming events, the Outreach guide, the IBC Masterclass, legal and incident forms and mental health support. No account needed, and every page invites people to create one. Members can share it too.',
+        text: 'Resources: "Share resources with anyone" gives a link and QR code to one page with the welcome, upcoming events, the Outreach guide, the graphic maker, the IBC Masterclass, legal and incident forms and mental health support. No account needed, and every page invites people to create one. Members can share it too.',
+      },
+      {
+        level: "organiser",
+        text: 'Social Media Hub → Make a post: "Share the graphic maker with anyone" gives a link and QR code so anyone can make a graphic for your upcoming events (or anything else) with their own photos, no account needed. Without a community photo to hand, the graphic maker now also takes a photo from your device.',
       },
     ],
   },
