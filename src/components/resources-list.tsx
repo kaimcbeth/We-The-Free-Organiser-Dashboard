@@ -221,7 +221,7 @@ export function ResourcesList({
                   className={RESOURCE_CARD}
                 >
                   <ResourceCardBody
-                    emoji="💚"
+                    emoji="📱"
                     title="WhatsApp chat invite"
                     newKey="whatsapp"
                     about={
