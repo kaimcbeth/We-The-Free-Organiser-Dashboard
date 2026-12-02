@@ -51,6 +51,14 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Team Grant Agreement: tick each clause as you read it, and signing opens once they're all ticked. US dollar amounts now show today's Australian dollar amount beside them as a guide.",
+      },
+      {
+        level: "god",
+        text: "Grant payments: each signed agreement says whether We The Free has countersigned, with Read and countersign right there.",
+      },
+      {
+        level: "organiser",
         text: "After signing the grant agreement, add the bank details for the grant. Only We The Free's finance team can see them; you'll only see the last 3 digits, any change alerts everyone, and they're deleted once the grant is paid.",
       },
       {

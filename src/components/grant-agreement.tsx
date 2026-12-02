@@ -14,6 +14,7 @@ import { GrantBankDetails } from "@/components/grant-bank";
 import {
   GRANT_AGREEMENT_CLAUSES,
   GRANT_AGREEMENT_INTRO,
+  GRANT_LOCAL_CURRENCY,
   GRANT_AGREEMENT_TITLE,
   GRANT_AGREEMENT_VERSION,
   grantAgreementText,
@@ -28,6 +29,29 @@ export type SignedAgreement = {
   rep_signature: string | null;
   rep_signed_at: string | null;
 };
+
+type Fx = { rate: number; date: string | null; source: string };
+
+// Today's US dollar rate in the agreement's local currency (/fx).
+function useFx(): Fx | null {
+  const [fx, setFx] = useState<Fx | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/fx?to=${GRANT_LOCAL_CURRENCY.code}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (live && j?.rate) setFx(j as Fx);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return fx;
+}
+
+const local = (usd: number, fx: Fx) =>
+  `${GRANT_LOCAL_CURRENCY.symbol}${Math.round(usd * fx.rate).toLocaleString("en-AU")}`;
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-AU", {
@@ -173,6 +197,24 @@ export function GrantAgreementSheet({
   const [name, setName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
+  // Every clause has to be ticked as read before the signing form unlocks
+  // (Kai, 3 Dec 2026: "really emphasises that they have to read it").
+  const [read, setRead] = useState<Set<number>>(() => new Set());
+  const fx = useFx();
+  const total = GRANT_AGREEMENT_CLAUSES.length;
+  const allRead = read.size === total;
+  const firstUnread = GRANT_AGREEMENT_CLAUSES.findIndex((_, n) => !read.has(n));
+  const toggleRead = (n: number) =>
+    setRead((r) => {
+      const next = new Set(r);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+  const goTo = (n: number) =>
+    document
+      .getElementById(`clause-${n}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [today] = useState(() => day(new Date().toISOString()));
@@ -248,7 +290,29 @@ export function GrantAgreementSheet({
 
   return (
     <Sheet title={GRANT_AGREEMENT_TITLE} onClose={onClose} wide>
-      <AgreementBody />
+      {!signed && (
+        <div className="mb-5 rounded-2xl bg-yellow/25 p-4 text-navy ring-1 ring-yellow">
+          <p className="font-semibold">
+            Please take a few minutes to read it all
+          </p>
+          <p className="mt-1 text-sm leading-snug text-stone-700">
+            It covers what the grant is for and what your community is agreeing
+            to. Tick each clause as you go, and signing opens up at the end.
+          </p>
+          <div className="mt-3 flex items-center gap-3">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-navy/10">
+              <div
+                className="h-full rounded-full bg-navy transition-all"
+                style={{ width: `${(read.size / total) * 100}%` }}
+              />
+            </div>
+            <span className="shrink-0 text-xs font-medium text-stone-600">
+              {read.size} of {total} read
+            </span>
+          </div>
+        </div>
+      )}
+      <AgreementBody read={signed ? null : read} onRead={toggleRead} fx={fx} />
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <SignedBlock
@@ -266,7 +330,23 @@ export function GrantAgreementSheet({
         />
       </div>
 
-      {signing && (
+      {signing && !showRepForm && !allRead && (
+        <div className="mt-6 rounded-2xl border border-dashed border-navy/25 p-5 text-center">
+          <p className="font-semibold text-navy">Nearly there</p>
+          <p className="mt-1 text-sm text-stone-600">
+            Signing opens once every clause is ticked. {total - read.size} to
+            go.
+          </p>
+          <button
+            type="button"
+            onClick={() => goTo(firstUnread)}
+            className="mt-3 rounded-full bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navy/90"
+          >
+            Go to clause {firstUnread + 1}
+          </button>
+        </div>
+      )}
+      {signing && (showRepForm || allRead) && (
         <form
           className="mt-6 space-y-3 rounded-2xl bg-stone-50 p-4 ring-1 ring-black/5"
           onSubmit={(e) => {
@@ -374,42 +454,82 @@ export function GrantAgreementSheet({
 const KEY =
   /(more than 50%|£50 GBP|\$65 USD|within 14 days|within 12 months|for a period of 12 months|excluding the portion contributed by WTF's matching funds\.?)/;
 
-function Emphasis({ text }: { text: string }) {
+// A USD amount in the text ("$65 USD") gets today's local amount after it,
+// in grey brackets, as a guide (not part of the agreement).
+const USD = /^\$([\d,.]+) USD$/;
+
+function Emphasis({ text, fx }: { text: string; fx: Fx | null }) {
   return (
     <>
-      {text.split(KEY).map((part, i) =>
-        i % 2 ? (
-          <b key={i} className="font-semibold text-navy">
-            {part}
-          </b>
-        ) : (
-          part
-        ),
-      )}
+      {text.split(KEY).map((part, i) => {
+        if (i % 2 === 0) return part;
+        const usd = part.match(USD);
+        return (
+          <span key={i}>
+            <b className="font-semibold text-navy">{part}</b>
+            {usd && fx && (
+              <span className="text-sm text-stone-500">
+                {" "}
+                (about {local(Number(usd[1].replace(/,/g, "")), fx)} today)
+              </span>
+            )}
+          </span>
+        );
+      })}
     </>
   );
 }
 
-function AgreementBody() {
+function AgreementBody({
+  read,
+  onRead,
+  fx,
+}: {
+  read: Set<number> | null; // null = signed already: nothing to tick
+  onRead: (n: number) => void;
+  fx: Fx | null;
+}) {
   const letters = "abcdefghij";
   return (
     <div className="text-[15px] leading-relaxed text-stone-800">
       <p className="rounded-2xl bg-stone-50 p-4 text-stone-700 ring-1 ring-black/5">
         {GRANT_AGREEMENT_INTRO}
       </p>
+      <p className="mt-3 text-sm text-stone-500">
+        Amounts in this agreement are in US dollars, We The Free&apos;s base
+        currency.
+        {fx && (
+          <>
+            {" "}
+            As a guide, today US$1 = {GRANT_LOCAL_CURRENCY.symbol}
+            {fx.rate.toFixed(2)} ({fx.source}
+            {fx.date ? `, ${day(fx.date)}` : ""}). The{" "}
+            {GRANT_LOCAL_CURRENCY.code} amounts in grey aren&apos;t part of the
+            agreement.
+          </>
+        )}
+      </p>
       <ol className="mt-5 space-y-5">
         {GRANT_AGREEMENT_CLAUSES.map((c, n) => (
-          <li key={c.text} className="flex gap-3">
+          <li
+            key={c.text}
+            id={`clause-${n}`}
+            className={`flex scroll-mt-24 gap-3 rounded-2xl transition-colors ${
+              read ? `-mx-2 p-2 ${read.has(n) ? "" : "bg-yellow/10"}` : ""
+            }`}
+          >
             <span
               aria-hidden
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white"
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${
+                read?.has(n) ? "bg-cyan text-navy" : "bg-navy text-white"
+              }`}
             >
-              {n + 1}
+              {read?.has(n) ? "✓" : n + 1}
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <span className="sr-only">{n + 1}. </span>
               <p className="font-medium text-navy">
-                <Emphasis text={c.text} />
+                <Emphasis text={c.text} fx={fx} />
               </p>
               {c.sub && (
                 <ol className="mt-2 space-y-2 border-l-2 border-pink/40 pl-3">
@@ -423,11 +543,28 @@ function AgreementBody() {
                       </span>
                       <span>
                         <span className="sr-only">{letters[i]}. </span>
-                        <Emphasis text={sub} />
+                        <Emphasis text={sub} fx={fx} />
                       </span>
                     </li>
                   ))}
                 </ol>
+              )}
+              {read && (
+                <label
+                  className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors ${
+                    read.has(n)
+                      ? "bg-cyan/20 text-navy ring-cyan"
+                      : "bg-white text-navy ring-navy/30 hover:ring-navy"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={read.has(n)}
+                    onChange={() => onRead(n)}
+                    className="size-4 accent-navy"
+                  />
+                  I&apos;ve read clause {n + 1}
+                </label>
               )}
             </div>
           </li>

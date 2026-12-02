@@ -20,6 +20,7 @@ const PUBLIC_PATHS = [
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
   "/share", // a community's resources for anyone, link or QR (2 Dec 2026)
   "/stock-photos", // stock photo search + image for the graphic maker (2 Dec 2026)
+  "/fx", // USD → local currency rate for the grant agreement (3 Dec 2026)
   "/demo", // public demos to share (Build Your Kit, 11 Nov 2026)
   "/resources/movie-player.html", // blank offline player; the Hub's download adds the community link
 ];

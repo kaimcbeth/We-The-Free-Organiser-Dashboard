@@ -10,6 +10,10 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EQUIPMENT_GRANT } from "@/lib/resources";
+import {
+  GrantAgreementSheet,
+  type SignedAgreement,
+} from "@/components/grant-agreement";
 
 export type BankStatus = {
   account_name: string;
@@ -251,6 +255,9 @@ type Row = {
   signed_at: string;
   signer_name: string;
   signer_email: string | null;
+  agreement_id: string;
+  rep_name: string | null;
+  rep_signed_at: string | null;
   kit_total: number | null;
   kit_locked_at: string | null;
   bank: BankStatus | null;
@@ -276,10 +283,11 @@ export function GrantPayments() {
       });
   }, []);
 
-  const setBank = (team: string, bank: BankStatus) =>
+  const update = (team: string, patch: Partial<Row>) =>
     setRows(
-      (r) => r && r.map((x) => (x.team_id === team ? { ...x, bank } : x)),
+      (r) => r && r.map((x) => (x.team_id === team ? { ...x, ...patch } : x)),
     );
+  const setBank = (team: string, bank: BankStatus) => update(team, { bank });
 
   const toPay = rows?.filter((r) => r.bank && !r.bank.paid_at) ?? [];
   const waiting = rows?.filter((r) => !r.bank) ?? [];
@@ -305,9 +313,14 @@ export function GrantPayments() {
           No signed agreements yet.
         </p>
       )}
-      <Group title="To pay" rows={toPay} onBank={setBank} />
-      <Group title="Waiting for bank details" rows={waiting} onBank={setBank} />
-      <Group title="Paid" rows={paid} onBank={setBank} />
+      <Group title="To pay" rows={toPay} onBank={setBank} onRow={update} />
+      <Group
+        title="Waiting for bank details"
+        rows={waiting}
+        onBank={setBank}
+        onRow={update}
+      />
+      <Group title="Paid" rows={paid} onBank={setBank} onRow={update} />
     </div>
   );
 }
@@ -316,10 +329,12 @@ function Group({
   title,
   rows,
   onBank,
+  onRow,
 }: {
   title: string;
   rows: Row[];
   onBank: (team: string, b: BankStatus) => void;
+  onRow: (team: string, patch: Partial<Row>) => void;
 }) {
   if (!rows.length) return null;
   return (
@@ -332,6 +347,7 @@ function Group({
           key={r.team_id}
           row={r}
           onBank={(b) => onBank(r.team_id, b)}
+          onRow={(patch) => onRow(r.team_id, patch)}
         />
       ))}
     </section>
@@ -341,10 +357,13 @@ function Group({
 function PaymentCard({
   row,
   onBank,
+  onRow,
 }: {
   row: Row;
   onBank: (b: BankStatus) => void;
+  onRow: (patch: Partial<Row>) => void;
 }) {
+  const [agreement, setAgreement] = useState<SignedAgreement | null>(null);
   const b = row.bank;
   const [full, setFull] = useState<Full | null>(null);
   const [amount, setAmount] = useState(String(EQUIPMENT_GRANT));
@@ -354,6 +373,18 @@ function PaymentCard({
   const [copied, setCopied] = useState<string | null>(null);
   const db = createClient();
 
+  async function openAgreement() {
+    setError(null);
+    const { data, error } = await db
+      .from("grant_agreements")
+      .select(
+        "id, signer_name, signature, signed_at, rep_name, rep_signature, rep_signed_at",
+      )
+      .eq("id", row.agreement_id)
+      .single();
+    if (error) return setError(error.message);
+    setAgreement(data as SignedAgreement);
+  }
   async function reveal() {
     setError(null);
     const { data, error } = await db.rpc("grant_bank_reveal", {
@@ -401,6 +432,37 @@ function PaymentCard({
           {row.signer_email ? ` (${row.signer_email})` : ""}
         </p>
       </div>
+      <p className="mt-1 text-xs">
+        {row.rep_signed_at ? (
+          <span className="text-muted-foreground">
+            Countersigned {day(row.rep_signed_at)} by {row.rep_name}
+          </span>
+        ) : (
+          <span className="font-medium text-amber-700">
+            Waiting for We The Free to countersign
+          </span>
+        )}{" "}
+        ·{" "}
+        <button
+          type="button"
+          onClick={openAgreement}
+          className="font-medium text-navy hover:underline"
+        >
+          {row.rep_signed_at ? "View agreement" : "Read and countersign"}
+        </button>
+      </p>
+      {agreement && (
+        <GrantAgreementSheet
+          teamId={row.team_id}
+          demoKitId={null}
+          signed={agreement}
+          canCountersign
+          onSigned={(a) =>
+            onRow({ rep_name: a.rep_name, rep_signed_at: a.rep_signed_at })
+          }
+          onClose={() => setAgreement(null)}
+        />
+      )}
       {row.kit_total != null && (
         <p className="mt-0.5 text-xs text-muted-foreground">
           Kit about {money(Number(row.kit_total))}
@@ -429,7 +491,9 @@ function PaymentCard({
           {b.paid_at ? (
             <p className="font-medium text-cyan-700">
               Paid
-              {b.paid_amount != null ? ` ${money(Number(b.paid_amount))}` : ""}{" "}
+              {b.paid_amount != null
+                ? ` ${money(Number(b.paid_amount))}`
+                : ""}{" "}
               on {day(b.paid_at)}. Account details deleted.
             </p>
           ) : (

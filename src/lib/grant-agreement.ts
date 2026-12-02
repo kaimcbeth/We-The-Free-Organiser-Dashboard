@@ -6,6 +6,10 @@
 
 export const GRANT_AGREEMENT_VERSION = "AU-2026";
 export const GRANT_AGREEMENT_TITLE = "Team Grant Agreement";
+// Amounts in the agreement are in USD (We The Free's base currency). The
+// local currency for this version, shown beside them as a guide at today's
+// rate (Kai, 3 Dec 2026). Not part of the signed text.
+export const GRANT_LOCAL_CURRENCY = { code: "AUD", symbol: "A$" };
 
 export const GRANT_AGREEMENT_INTRO =
   "Individual We The Free (WTF) teams may apply for funding to be directed towards equipment, materials, and prize purchases. At the discretion of WTF and given available funding, WTF may choose to provide funding for use by individual teams. Under these circumstances, rules will be agreed and adhered to for the use of provided funding. These rules are enforced because of our duty to ensure fiscal responsibility on behalf of nonhuman animals who we collectively advocate for. Rules are set out as follows:";
