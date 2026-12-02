@@ -15,6 +15,8 @@ export default async function DropPage({ params }: PageProps<"/drop/[token]">) {
     community: string;
     event: string | null;
     expires_at: string;
+    timezone?: string | null;
+    events?: { id: string; title: string; starts_at: string }[];
   } | null;
   if (!info)
     return (
@@ -42,6 +44,8 @@ export default async function DropPage({ params }: PageProps<"/drop/[token]">) {
         token={token}
         teamId={info.team_id}
         eventId={info.event_id}
+        events={info.events ?? []}
+        tz={info.timezone ?? "Australia/Sydney"}
       />
     </AttendeeShell>
   );
