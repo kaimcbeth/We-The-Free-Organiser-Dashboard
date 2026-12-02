@@ -73,6 +73,12 @@ export default async function SharedResourcesPage({
       href: `/guide?c=${s}`,
     },
     {
+      emoji: "🎨",
+      title: "Graphic maker",
+      about: "Make a graphic for an upcoming event, with your own photo.",
+      href: `/share/${s}/graphic`,
+    },
+    {
       emoji: "🎓",
       title: "IBC Masterclass",
       about: "How to stop debating and start coaching: the 15 questions.",

@@ -12,6 +12,7 @@ import {
 } from "@/components/season-calendar";
 import { SeasonHostsGraphic } from "@/components/season-hosts-graphic";
 import { RecapButton } from "@/components/recap-maker";
+import { GraphicMakerShare } from "@/components/resources-share";
 
 // "Make a post" on the Social Media Hub (Kai, 6 Nov 2026: "a universal
 // graphic and copy generator that can attach to listed events"). Pick one of
@@ -44,9 +45,28 @@ type Ev = GraphicEvent & {
   soon: boolean;
 };
 
+// No event: start with the date and time left off on every style.
+export const NO_DATE_EDITS: Record<string, string> = Object.fromEntries(
+  [
+    "classic.date",
+    "classic.time",
+    "poster.badge1",
+    "poster.badge2",
+    "poster.left",
+    "teaser.small",
+    "teaser.date",
+    "bigphoto.date",
+    "details.year",
+    "details.month",
+    "details.day",
+    "details.when1",
+  ].map((k) => [k, ""]),
+);
+
 export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [community, setCommunity] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(null);
   const [picked, setPicked] = useState<string>(""); // event id, "none" = no event
   const [showRecent, setShowRecent] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -61,7 +81,7 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
     let live = true;
     const now = Date.now();
     Promise.all([
-      supabase.from("teams").select("name").eq("id", teamId).single(),
+      supabase.from("teams").select("name, slug").eq("id", teamId).single(),
       supabase
         .from("events")
         .select(
@@ -76,6 +96,7 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
       const name =
         team.data?.name?.replace(/, (Australia|New Zealand)$/, "") ?? null;
       setCommunity(name);
+      setSlug(team.data?.slug ?? null);
       const list = (
         (evs.data ?? []) as unknown as {
           id: string;
@@ -131,24 +152,6 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
     community,
     title: community ? `We The Free ${community}` : "We The Free",
   };
-
-  // No event: start with the date and time left off on every style.
-  const noDates: Record<string, string> = Object.fromEntries(
-    [
-      "classic.date",
-      "classic.time",
-      "poster.badge1",
-      "poster.badge2",
-      "poster.left",
-      "teaser.small",
-      "teaser.date",
-      "bigphoto.date",
-      "details.year",
-      "details.month",
-      "details.day",
-      "details.when1",
-    ].map((k) => [k, ""]),
-  );
 
   const day = (iso: string) =>
     new Intl.DateTimeFormat("en-AU", {
@@ -261,7 +264,7 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
               key={picked}
               event={ev ?? general}
               tz={tz}
-              initialEdits={ev ? undefined : noDates}
+              initialEdits={ev ? undefined : NO_DATE_EDITS}
               label="Make a graphic"
               className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong"
             />
@@ -377,6 +380,16 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
           </li>
         ))}
       </ul>
+      {slug && (
+        <p className="mt-4 text-center">
+          <GraphicMakerShare
+            slug={slug}
+            community={community}
+            label="Share the graphic maker with anyone (link or QR code)"
+            className="text-xs text-stone-400 hover:text-navy hover:underline"
+          />
+        </p>
+      )}
     </div>
   );
 }

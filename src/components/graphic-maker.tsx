@@ -392,6 +392,24 @@ function posterFields(
   ];
 }
 
+// A photo picked from the device (no community, or not an event's own
+// photos): used straight from the browser, never uploaded.
+function devicePhoto(file: File, n: number): EventPhoto {
+  return {
+    id: `device-${Date.now()}-${n}`,
+    url: URL.createObjectURL(file),
+    favourite: false,
+    noPromo: false,
+    eventId: null,
+    takenYear: null,
+    takenMonth: null,
+    caption: null,
+    tags: [],
+    cropped: false,
+    eventKind: null,
+  };
+}
+
 export function GraphicMaker({
   event,
   tz,
@@ -482,9 +500,12 @@ export function GraphicMaker({
       // A photo picked in the Photo Hub comes first in both lists.
       const lead = (list: EventPhoto[]) =>
         photo ? [photo, ...list.filter((p) => p.id !== photo.id)] : list;
-      setPromoPhotos(lead(promo));
+      // Keep any photos picked from the device.
+      const kept = (list: EventPhoto[]) =>
+        list.filter((p) => p.id.startsWith("device-"));
+      setPromoPhotos((was) => [...kept(was), ...lead(promo)]);
       const usable = lead(own.filter((p) => !p.noPromo));
-      setOwnPhotos(usable);
+      setOwnPhotos((was) => [...kept(was), ...usable]);
       // No photos from this event yet: nothing to thank people with.
       if (usable.length === 0) setTemplate("promo");
     });
@@ -1100,6 +1121,32 @@ export function GraphicMaker({
                 </div>
               )}
             </>
+          )}
+          {!(event.teamId && event.eventId) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <label className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-navy ring-1 ring-black/10 hover:bg-white">
+                Use a photo from your device
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])];
+                    e.target.value = "";
+                    if (!files.length) return;
+                    const added = files.map((f, n) => devicePhoto(f, n));
+                    setPromoPhotos((list) => [...added, ...list]);
+                    setOwnPhotos((list) => [...added, ...list]);
+                    setTag(null);
+                    setChosen(added[0].id);
+                  }}
+                />
+              </label>
+              <span className="text-xs text-stone-500">
+                Stays on this device: nothing is uploaded.
+              </span>
+            </div>
           )}
           {event.teamId && event.eventId && (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
