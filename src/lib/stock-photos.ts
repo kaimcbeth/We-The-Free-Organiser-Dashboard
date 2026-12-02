@@ -53,7 +53,7 @@ export async function searchStock(q: string): Promise<StockPhoto[]> {
     }));
   }
   const r = await fetch(
-    `${OPENVERSE}/?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&mature=false&page_size=24`,
+    `${OPENVERSE}/?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&mature=false&page_size=20`,
     { headers: { "User-Agent": UA }, next: { revalidate: 3600 } },
   );
   if (!r.ok) throw new Error(`openverse ${r.status}`);
