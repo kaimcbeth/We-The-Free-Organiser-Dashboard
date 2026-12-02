@@ -22,11 +22,59 @@ const SERIF = '"WTF Park Serif", Georgia, serif';
 const SCRIPT = '"WTF Park Script", "Brush Script MT", cursive';
 const SANS = '"WTF Park Sans", "Helvetica Neue", Arial, sans-serif';
 
-const GREEN = "#163628";
-const GREEN_LIGHT = "#2c5a43";
-const LEAF = "#5f8f68";
-const CREAM = "#f8eedb";
-const GOLD = "#ffc94d";
+import { THEMES, type Colours, type Theme } from "@/components/graphic-colours";
+import { drawPlaceholder } from "@/components/graphic-photo-box";
+
+// The original evening green, now in the four brand colours (Kai, 2 Dec
+// 2026). Set per drawing by drawPark.
+type Pk = {
+  GREEN: string;
+  GREEN_LIGHT: string;
+  TOP: string;
+  LEAF: string;
+  CREAM: string;
+  GOLD: string;
+};
+const PK: Record<Colours, Pk> = {
+  navy: {
+    GREEN: "#071130",
+    GREEN_LIGHT: "#16245a",
+    TOP: "#030716",
+    LEAF: "#2fd9df",
+    CREAM: "#fff4e0",
+    GOLD: "#ffd90f",
+  },
+  pink: {
+    GREEN: "#ff47b9",
+    GREEN_LIGHT: "#ff7ccd",
+    TOP: "#e0259b",
+    LEAF: "#071130",
+    CREAM: "#ffffff",
+    GOLD: "#ffd90f",
+  },
+  yellow: {
+    GREEN: "#ffd90f",
+    GREEN_LIGHT: "#ffe75a",
+    TOP: "#f2c200",
+    LEAF: "#c8007f",
+    CREAM: "#071130",
+    GOLD: "#c8007f",
+  },
+  cyan: {
+    GREEN: "#2fd9df",
+    GREEN_LIGHT: "#7beef1",
+    TOP: "#14b3b9",
+    LEAF: "#071130",
+    CREAM: "#071130",
+    GOLD: "#c8007f",
+  },
+};
+let GREEN = PK.navy.GREEN;
+let GREEN_LIGHT = PK.navy.GREEN_LIGHT;
+let TOP = PK.navy.TOP;
+let LEAF = PK.navy.LEAF;
+let CREAM = PK.navy.CREAM;
+let GOLD = PK.navy.GOLD;
 const PINK = "#ff47b9";
 const NAVY = "#071130";
 
@@ -112,6 +160,8 @@ type Options = {
   mark: HTMLImageElement | null;
   photo: HTMLImageElement | null;
   shape: XmasPhoto;
+  colours?: Colours;
+  placeholder?: boolean;
 };
 
 const val = (s: string | undefined) => (s ?? "").trim();
@@ -284,12 +334,13 @@ function blanket(
 // The photo as a slightly tilted polaroid.
 function polaroid(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | null,
   cx: number,
   cy: number,
   pw: number,
   ph: number,
   u: number,
+  empty: Theme | null = null, // no photo yet: the empty box
 ) {
   const side = 18 * u;
   const foot = 62 * u;
@@ -304,7 +355,9 @@ function polaroid(
   ctx.fillStyle = CREAM;
   ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
   ctx.shadowColor = "transparent";
-  cover(ctx, img, -fw / 2 + side, -fh / 2 + side, pw, ph);
+  if (img) cover(ctx, img, -fw / 2 + side, -fh / 2 + side, pw, ph);
+  else if (empty)
+    drawPlaceholder(ctx, -fw / 2 + side, -fh / 2 + side, pw, ph, u, empty);
   // A strip of pink tape at the top.
   ctx.rotate(0.06);
   ctx.fillStyle = "rgba(255,71,185,0.8)";
@@ -496,10 +549,12 @@ export function drawPark(canvas: HTMLCanvasElement, o: Options) {
   const where = val(t.place);
   const footer = val(t.footer);
   const photo = o.shape === "none" ? null : o.photo;
+  const box = o.shape !== "none" && !photo && !!o.placeholder;
+  ({ GREEN, GREEN_LIGHT, TOP, LEAF, CREAM, GOLD } = PK[o.colours ?? "navy"]);
 
   // Background: deep green, a touch lighter low down, with grain.
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#0f2a1f");
+  bg.addColorStop(0, TOP);
   bg.addColorStop(1, GREEN_LIGHT);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
@@ -707,7 +762,7 @@ export function drawPark(canvas: HTMLCanvasElement, o: Options) {
   const roomH = my1 - my0;
   const mcx = (mx0 + mx1) / 2;
   const mcy = (my0 + my1) / 2;
-  if (photo) {
+  if (photo || box) {
     const ratio = o.shape === "portrait" ? 4 / 5 : 3 / 2;
     // Room for the polaroid border (bigger at the bottom).
     const extraW = 36 * u;
@@ -716,7 +771,16 @@ export function drawPark(canvas: HTMLCanvasElement, o: Options) {
       roomW * (wide ? 0.9 : 0.84) - extraW,
       (roomH - extraH) * ratio,
     );
-    polaroid(ctx, photo, mcx, mcy, pw, pw / ratio, u);
+    polaroid(
+      ctx,
+      photo,
+      mcx,
+      mcy,
+      pw,
+      pw / ratio,
+      u,
+      box ? THEMES[o.colours ?? "navy"] : null,
+    );
   } else {
     const sw = Math.min(roomW * (wide ? 0.62 : 0.6), roomH * 0.8);
     const sh = Math.min(roomH - 20 * u, sw * 1.25);

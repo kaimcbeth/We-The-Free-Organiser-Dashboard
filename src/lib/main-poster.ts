@@ -96,7 +96,7 @@ export function drawMainPoster(
       w,
       h,
       t: texts(teaserFields(e, tz, false)),
-      colours: "warm",
+      colours: "navy",
       mark,
     });
 }

@@ -27,11 +27,53 @@ export const XMAS_PHOTO: Record<XmasPhoto, string> = {
 const CHUNKY = '"WTF Chunky", "Arial Black", sans-serif';
 const SCRIPT = '"WTF Party", "Brush Script MT", cursive';
 
-const RED = "#d85b55";
-const CREAM = "#f7e8cf";
-const SAGE = "#7f9b78";
-const BROWN = "#5a3424";
-const MUSTARD = "#e3b04b";
+import { THEMES, type Colours } from "@/components/graphic-colours";
+import { drawPlaceholder } from "@/components/graphic-photo-box";
+
+// The original red and cream, now in the four brand colours (Kai, 2 Dec
+// 2026). Set per drawing by drawChristmas.
+type Xm = {
+  RED: string;
+  CREAM: string;
+  SAGE: string;
+  BROWN: string;
+  MUSTARD: string;
+};
+const XM: Record<Colours, Xm> = {
+  pink: {
+    RED: "#ff47b9",
+    CREAM: "#fff4fb",
+    SAGE: "#071130",
+    BROWN: "#7a0050",
+    MUSTARD: "#ffd90f",
+  },
+  yellow: {
+    RED: "#ffd90f",
+    CREAM: "#071130",
+    SAGE: "#c8007f",
+    BROWN: "#9a7200",
+    MUSTARD: "#ff47b9",
+  },
+  cyan: {
+    RED: "#2fd9df",
+    CREAM: "#071130",
+    SAGE: "#c8007f",
+    BROWN: "#08787d",
+    MUSTARD: "#ffd90f",
+  },
+  navy: {
+    RED: "#071130",
+    CREAM: "#fff4e0",
+    SAGE: "#2fd9df",
+    BROWN: "#000000",
+    MUSTARD: "#ffd90f",
+  },
+};
+let RED = XM.pink.RED;
+let CREAM = XM.pink.CREAM;
+let SAGE = XM.pink.SAGE;
+let BROWN = XM.pink.BROWN;
+let MUSTARD = XM.pink.MUSTARD;
 
 let fontsReady: Promise<void> | null = null;
 export function loadChristmasFonts() {
@@ -105,6 +147,8 @@ type Options = {
   mark: HTMLImageElement | null;
   photo: HTMLImageElement | null;
   shape: XmasPhoto;
+  colours?: Colours;
+  placeholder?: boolean;
 };
 
 const val = (s: string | undefined) => (s ?? "").trim();
@@ -244,7 +288,7 @@ function baubles(
 // The photo in a cream frame with a soft brown drop.
 function framed(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | null,
   x: number,
   y: number,
   w: number,
@@ -259,6 +303,7 @@ function framed(
   ctx.fillStyle = CREAM;
   rounded(ctx, x - b, y - b, w + 2 * b, h + 2 * b, r + b);
   ctx.fill();
+  if (!img) return;
   ctx.save();
   rounded(ctx, x, y, w, h, r);
   ctx.clip();
@@ -300,6 +345,8 @@ export function drawChristmas(canvas: HTMLCanvasElement, o: Options) {
   const where = val(t.place).toUpperCase();
   const footer = val(t.footer);
   const photo = o.shape === "none" ? null : o.photo;
+  const box = o.shape !== "none" && !photo && !!o.placeholder;
+  ({ RED, CREAM, SAGE, BROWN, MUSTARD } = XM[o.colours ?? "pink"]);
 
   ctx.fillStyle = RED;
   ctx.fillRect(0, 0, w, h);
@@ -452,7 +499,7 @@ export function drawChristmas(canvas: HTMLCanvasElement, o: Options) {
   // Picture box size.
   let bw: number, bh: number;
   const top = my0;
-  if (photo) {
+  if (photo || box) {
     const ratio = o.shape === "portrait" ? 4 / 5 : 3 / 2;
     bw = Math.min(roomW * (wide ? 0.88 : 0.86), (my1 - top) * 0.92 * ratio);
     bh = bw / ratio;
@@ -475,7 +522,7 @@ export function drawChristmas(canvas: HTMLCanvasElement, o: Options) {
   ctx.beginPath();
   ctx.ellipse(
     mcx,
-    by + bh + (photo ? 32 : 12) * u,
+    by + bh + (photo || box ? 32 : 12) * u,
     bw * 0.62,
     Math.max(18 * u, bh * 0.06),
     0,
@@ -485,7 +532,19 @@ export function drawChristmas(canvas: HTMLCanvasElement, o: Options) {
   ctx.fill();
 
   if (photo) framed(ctx, photo, bx, by, bw, bh, u);
-  else baubles(ctx, mcx, by, by + bh, u);
+  else if (box) {
+    framed(ctx, null, bx, by, bw, bh, u);
+    drawPlaceholder(
+      ctx,
+      bx,
+      by,
+      bw,
+      bh,
+      u,
+      THEMES[o.colours ?? "pink"],
+      28 * u,
+    );
+  } else baubles(ctx, mcx, by, by + bh, u);
 
   // Logo mark, small, top left, in the same cream as the words (Kai, 11
   // Nov 2026: the coloured mark didn't pop on the red).

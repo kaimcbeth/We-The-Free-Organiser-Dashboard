@@ -24,6 +24,9 @@ import {
   type Texts,
 } from "@/components/graphic-photo-styles";
 
+import { alpha, THEMES, type Colours } from "@/components/graphic-colours";
+import { drawPlaceholder } from "@/components/graphic-photo-box";
+
 const DISPLAY = '"WTF Display", "Arial Black", sans-serif';
 const BOLD = '"WTF Bold", "Helvetica Neue", Arial, sans-serif';
 const SCRIPT = '"WTF Script", "Brush Script MT", cursive';
@@ -32,6 +35,62 @@ const PINK = "#ff47b9";
 const CYAN = "#2fd9df";
 const YELLOW = "#ffd90f";
 const DEEP = "#12002b";
+
+// Four colour versions (Kai, 2 Dec 2026: every style in yellow, pink, cyan
+// and navy). Pink is the original magenta sunset.
+type Sw = {
+  sky: [string, string, string, string, string];
+  sun: [string, string, string, string, string];
+  glow: string; // behind the sun
+  line: string; // grid + mountain rim
+  haze: string; // on the horizon
+  mount: [string, string];
+  floor: [string, string, string];
+  neon: string; // the script line
+};
+const SW: Record<Colours, Sw> = {
+  pink: {
+    sky: ["#07021c", "#1d0749", "#5a0f6e", "#b51f7c", "#ff6a5c"],
+    sun: ["#fff3a0", YELLOW, "#ff8a3d", PINK, "#d6249f"],
+    glow: PINK,
+    line: PINK,
+    haze: "#ff6a5c",
+    mount: ["#2a0a52", "#0d0322"],
+    floor: ["#3a0a5c", "#1a0538", "#08021a"],
+    neon: CYAN,
+  },
+  yellow: {
+    sky: ["#120a01", "#3a2004", "#8a4a08", "#e08a12", YELLOW],
+    sun: ["#fffbe0", "#fff3a0", YELLOW, "#ffb020", "#ff8a3d"],
+    glow: YELLOW,
+    line: YELLOW,
+    haze: "#ffb020",
+    mount: ["#4a2606", "#160a01"],
+    floor: ["#4a2a06", "#1f1002", "#090401"],
+    neon: PINK,
+  },
+  cyan: {
+    sky: ["#010812", "#03203d", "#05506e", "#0e95a6", "#7ff3f5"],
+    sun: ["#ffffff", "#c9fbff", CYAN, "#1aa9c9", "#ff47b9"],
+    glow: CYAN,
+    line: CYAN,
+    haze: "#7ff3f5",
+    mount: ["#062a40", "#010a14"],
+    floor: ["#06324a", "#021624", "#01070d"],
+    neon: PINK,
+  },
+  navy: {
+    sky: ["#010309", "#071130", "#122260", "#2c3f9c", "#5a72e6"],
+    sun: ["#fff3a0", YELLOW, "#ffb020", PINK, "#c8007f"],
+    glow: "#5a72e6",
+    line: "#8fa2ff",
+    haze: "#5a72e6",
+    mount: ["#0c1640", "#020510"],
+    floor: ["#0d1a4d", "#060c26", "#01030a"],
+    neon: YELLOW,
+  },
+};
+let C: Sw = SW.pink;
 
 let fontsReady: Promise<void> | null = null;
 export function loadSynthwaveFonts() {
@@ -109,6 +168,8 @@ type Options = {
   t: Texts;
   mark: HTMLImageElement | null;
   photo?: HTMLImageElement | null;
+  colours?: Colours;
+  placeholder?: boolean;
 };
 
 const val = (s: string | undefined) => (s ?? "").trim();
@@ -135,11 +196,11 @@ function fitOne(
 
 function sky(ctx: CanvasRenderingContext2D, w: number, horizon: number) {
   const g = ctx.createLinearGradient(0, 0, 0, horizon);
-  g.addColorStop(0, "#07021c");
-  g.addColorStop(0.35, "#1d0749");
-  g.addColorStop(0.62, "#5a0f6e");
-  g.addColorStop(0.84, "#b51f7c");
-  g.addColorStop(1, "#ff6a5c");
+  g.addColorStop(0, C.sky[0]);
+  g.addColorStop(0.35, C.sky[1]);
+  g.addColorStop(0.62, C.sky[2]);
+  g.addColorStop(0.84, C.sky[3]);
+  g.addColorStop(1, C.sky[4]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, horizon);
 }
@@ -194,9 +255,9 @@ function sun(
 ) {
   // Soft glow behind it.
   const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.1);
-  glow.addColorStop(0, "rgba(255,71,185,0.55)");
-  glow.addColorStop(0.5, "rgba(255,71,185,0.18)");
-  glow.addColorStop(1, "rgba(255,71,185,0)");
+  glow.addColorStop(0, alpha(C.glow, 0.55));
+  glow.addColorStop(0.5, alpha(C.glow, 0.18));
+  glow.addColorStop(1, alpha(C.glow, 0));
   ctx.fillStyle = glow;
   ctx.fillRect(cx - r * 2.2, cy - r * 2.2, r * 4.4, r * 4.4);
 
@@ -205,11 +266,11 @@ function sun(
   c.width = c.height = size;
   const s = c.getContext("2d")!;
   const g = s.createLinearGradient(0, 0, 0, size);
-  g.addColorStop(0, "#fff3a0");
-  g.addColorStop(0.28, YELLOW);
-  g.addColorStop(0.58, "#ff8a3d");
-  g.addColorStop(0.85, PINK);
-  g.addColorStop(1, "#d6249f");
+  g.addColorStop(0, C.sun[0]);
+  g.addColorStop(0.28, C.sun[1]);
+  g.addColorStop(0.58, C.sun[2]);
+  g.addColorStop(0.85, C.sun[3]);
+  g.addColorStop(1, C.sun[4]);
   s.fillStyle = g;
   s.beginPath();
   s.arc(size / 2, size / 2, r, 0, Math.PI * 2);
@@ -280,8 +341,8 @@ function mountains(
   pts.push([w, horizon]);
   ctx.save();
   const g = ctx.createLinearGradient(0, horizon - maxH, 0, horizon);
-  g.addColorStop(0, "#2a0a52");
-  g.addColorStop(1, "#0d0322");
+  g.addColorStop(0, C.mount[0]);
+  g.addColorStop(1, C.mount[1]);
   ctx.fillStyle = g;
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -299,10 +360,10 @@ function mountains(
   }
   ctx.stroke();
   // Rim.
-  ctx.strokeStyle = PINK;
+  ctx.strokeStyle = C.line;
   ctx.globalAlpha = 0.8;
   ctx.lineWidth = Math.max(1.5, 2.4 * u);
-  ctx.shadowColor = PINK;
+  ctx.shadowColor = C.line;
   ctx.shadowBlur = 12 * u;
   ctx.beginPath();
   pts
@@ -322,9 +383,9 @@ function floor(
   u: number,
 ) {
   const g = ctx.createLinearGradient(0, horizon, 0, h);
-  g.addColorStop(0, "#3a0a5c");
-  g.addColorStop(0.4, "#1a0538");
-  g.addColorStop(1, "#08021a");
+  g.addColorStop(0, C.floor[0]);
+  g.addColorStop(0.4, C.floor[1]);
+  g.addColorStop(1, C.floor[2]);
   ctx.fillStyle = g;
   ctx.fillRect(0, horizon, w, h - horizon);
 
@@ -332,8 +393,8 @@ function floor(
   ctx.beginPath();
   ctx.rect(0, horizon, w, h - horizon);
   ctx.clip();
-  ctx.strokeStyle = PINK;
-  ctx.shadowColor = PINK;
+  ctx.strokeStyle = C.line;
+  ctx.shadowColor = C.line;
   ctx.shadowBlur = 14 * u;
   const depth = h - horizon;
   // Lines running away from us.
@@ -364,15 +425,15 @@ function floor(
 
   // A haze along the horizon so the far grid melts into the glow.
   const haze = ctx.createLinearGradient(0, horizon, 0, horizon + depth * 0.22);
-  haze.addColorStop(0, "rgba(255,106,92,0.55)");
-  haze.addColorStop(1, "rgba(255,106,92,0)");
+  haze.addColorStop(0, alpha(C.haze, 0.55));
+  haze.addColorStop(1, alpha(C.haze, 0));
   ctx.fillStyle = haze;
   ctx.fillRect(0, horizon, w, depth * 0.22);
 
   // The horizon itself: a bright line.
   ctx.save();
   ctx.fillStyle = "#ffd6f0";
-  ctx.shadowColor = PINK;
+  ctx.shadowColor = C.line;
   ctx.shadowBlur = 22 * u;
   ctx.fillRect(0, horizon - 1.5 * u, w, 3 * u);
   ctx.restore();
@@ -445,9 +506,9 @@ function neon(
   ctx.textAlign = align;
   ctx.lineJoin = "round";
   // Outer glow, twice for strength.
-  ctx.shadowColor = CYAN;
+  ctx.shadowColor = C.neon;
   ctx.shadowBlur = 30 * u;
-  ctx.strokeStyle = CYAN;
+  ctx.strokeStyle = C.neon;
   ctx.lineWidth = Math.max(2, size * 0.05);
   ctx.strokeText(text, 0, 0);
   ctx.shadowBlur = 12 * u;
@@ -480,6 +541,7 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
   const ctx = canvas.getContext("2d")!;
   const wide = w > h;
   const tall = h > w * 1.5;
+  C = SW[o.colours ?? "pink"];
   const u = Math.min(w, h * 0.8) / 1080;
   const m = Math.round((wide ? 60 : 64) * u);
 
@@ -494,16 +556,35 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
   const horizon = Math.round(h * (wide ? 0.66 : tall ? 0.58 : 0.62));
   const cx = wide ? w * 0.73 : w / 2;
   const photo = o.photo ?? null;
+  // A photo (or the empty box waiting for one) changes the layout.
+  const withPhoto = !!photo || !!o.placeholder;
   const r = wide
     ? h * 0.34
-    : w * (tall ? (photo ? 0.38 : 0.42) : photo ? 0.31 : 0.32);
+    : w * (tall ? (withPhoto ? 0.38 : 0.42) : withPhoto ? 0.31 : 0.32);
   // With a photo the sun sits higher so more of the photo shows.
-  const sunY = horizon - r * (photo && !wide ? 0.05 : 0.18);
+  const sunY = horizon - r * (withPhoto && !wide ? 0.05 : 0.18);
   const sunTop = sunY - r;
 
   sky(ctx, w, horizon);
   stars(ctx, w, horizon - r * 0.4, u);
   sun(ctx, cx, sunY, r, horizon - sunY, photo);
+  if (!photo && o.placeholder) {
+    // The empty photo box, inside the sun.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, sunY, r, 0, Math.PI * 2);
+    ctx.clip();
+    drawPlaceholder(
+      ctx,
+      cx - r,
+      sunY - r,
+      r * 2,
+      horizon - (sunY - r),
+      u,
+      THEMES[o.colours ?? "pink"],
+    );
+    ctx.restore();
+  }
   mountains(
     ctx,
     w,
@@ -511,7 +592,7 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
     cx,
     (wide ? 0.11 : 0.1) * h,
     u,
-    photo ? r * 1.04 : 0,
+    withPhoto ? r * 1.04 : 0,
   );
   floor(ctx, w, h, horizon, cx, u);
 
@@ -550,8 +631,8 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
   if (kicker) {
     ctx.font = `${kickSize}px ${BOLD}`;
     ctx.save();
-    ctx.fillStyle = CYAN;
-    ctx.shadowColor = CYAN;
+    ctx.fillStyle = C.neon;
+    ctx.shadowColor = C.neon;
     ctx.shadowBlur = 12 * u;
     spaced(ctx, wrap(ctx, kicker, textW - 100 * u)[0], tx, kickY, 7 * u);
     ctx.restore();
@@ -564,7 +645,7 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
   // With a photo (portrait) the words sit above the sun, clear of faces.
   const yearBase = wide
     ? horizon - r * 0.78
-    : photo
+    : withPhoto
       ? sunTop - 34 * u
       : Math.min(sunY - r * 0.28, horizon - 120 * u);
   const room = yearBase - stackTop;
@@ -579,7 +660,7 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
         Math.min(
           (wide ? 300 : tall ? 360 : 330) * u,
           // Leave room for the heading above it.
-          photo && !wide ? room * 0.62 : Infinity,
+          withPhoto && !wide ? room * 0.62 : Infinity,
         ),
       ),
       60,
@@ -659,8 +740,8 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
       text: foot,
       size: footSize,
       font: BOLD,
-      colour: CYAN,
-      glow: "rgba(47,217,223,0.55)",
+      colour: C.neon,
+      glow: alpha(C.neon, 0.55),
       track: 2 * u,
     });
   const gaps = lines.map((l, i) => (i === 0 ? 0 : l.size * 0.65 + 6 * u));

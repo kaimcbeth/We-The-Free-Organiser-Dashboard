@@ -6,9 +6,10 @@
 // The photo sits in a box and is cropped to fill it, so tall and wide photos
 // both work. On wide covers the parts sit side by side instead.
 
-import { cover, grain } from "@/components/graphic-poster";
+import { grain } from "@/components/graphic-poster";
 import { fitLines, spaced, wrap } from "@/components/graphic-teaser";
-import { PALETTES, type Colours } from "@/components/graphic-colours";
+import { THEMES, type Colours } from "@/components/graphic-colours";
+import { photoOrBox, type PhotoShape } from "@/components/graphic-photo-box";
 import {
   fmt,
   place,
@@ -91,6 +92,8 @@ type Options = {
   photo: HTMLImageElement | null;
   mark: HTMLImageElement | null;
   colours: Colours;
+  shape?: PhotoShape;
+  placeholder?: boolean;
 };
 
 const up = (s: string | undefined) => (s ?? "").trim().toUpperCase();
@@ -144,33 +147,6 @@ function stripes(
     ctx.fill();
   }
   ctx.restore();
-}
-
-// Black and white, a touch more contrast (the poster's look).
-function greyscale(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-) {
-  try {
-    const d = ctx.getImageData(
-      Math.round(x),
-      Math.round(y),
-      Math.round(w),
-      Math.round(h),
-    );
-    const p = d.data;
-    for (let i = 0; i < p.length; i += 4) {
-      const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
-      const v = Math.max(0, Math.min(255, (g - 128) * 1.08 + 128));
-      p[i] = p[i + 1] = p[i + 2] = v;
-    }
-    ctx.putImageData(d, Math.round(x), Math.round(y));
-  } catch {
-    // A photo without CORS headers: leave it in colour.
-  }
 }
 
 // The heading, rotated to read bottom to top, as big as fits the column.
@@ -271,11 +247,15 @@ export function drawStripes(canvas: HTMLCanvasElement, o: Options) {
   const u = Math.min(w, h * 0.8) / 1080;
   const m = Math.round(26 * u);
   const gap = Math.round(14 * u);
-  const mono = o.colours === "mono" || o.colours === "warm";
-  const pal = PALETTES[o.colours === "warm" ? "mono" : o.colours];
-  const bg = pal.bg;
-  const ink = pal.head;
-  const text = pal.text;
+  const T = THEMES[o.colours];
+  const bg = T.bg;
+  const ink = T.fg;
+  const text = T.fg;
+  const shape = o.shape ?? "portrait";
+  // The photo, or the empty box while one is wanted; none = all stripes.
+  const want = shape !== "none" && (!!o.photo || !!o.placeholder);
+  const put = (x: number, y: number, pw: number, ph: number) =>
+    photoOrBox(ctx, o.photo, x, y, pw, ph, u, T, !!o.placeholder);
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
@@ -329,9 +309,14 @@ export function drawStripes(canvas: HTMLCanvasElement, o: Options) {
   if (wide) {
     const photoX = x0;
     const photoW = panelX - gap - x0;
-    if (o.photo) {
-      cover(ctx, o.photo, photoX, m, photoW, h - 2 * m);
-      if (mono) greyscale(ctx, photoX, m, photoW, h - 2 * m);
+    if (want) {
+      // Portrait: the full height; landscape: a 3:2 box at the bottom with
+      // stripes above it.
+      const ph =
+        shape === "portrait" ? h - 2 * m : Math.min(h - 2 * m, photoW / 1.5);
+      if (ph < h - 2 * m)
+        stripes(ctx, photoX, m, photoW, h - 2 * m - ph - gap, u, ink, bg);
+      put(photoX, h - m - ph, photoW, ph);
     } else stripes(ctx, photoX, m, photoW, h - 2 * m, u, ink, bg);
     const stripeH = Math.max(40 * u, h - 2 * m - blockH - 50 * u);
     stripes(ctx, panelX, m, panelW, stripeH, u, ink, bg);
@@ -339,11 +324,14 @@ export function drawStripes(canvas: HTMLCanvasElement, o: Options) {
     const stripeH = Math.round(h * (h > w * 1.5 ? 0.19 : 0.215));
     const photoTop = m + stripeH + gap;
     const photoBottom = h - m - blockH - 46 * u;
-    if (o.photo) {
-      stripes(ctx, x0, m, right - x0, stripeH, u, ink, bg);
-      cover(ctx, o.photo, x0, photoTop, right - x0, photoBottom - photoTop);
-      if (mono)
-        greyscale(ctx, x0, photoTop, right - x0, photoBottom - photoTop);
+    if (want) {
+      // Landscape: a 3:2 box with more stripes above; portrait: up to 4:5.
+      const pw = right - x0;
+      const room = photoBottom - photoTop;
+      const ph = Math.min(room, shape === "portrait" ? pw * 1.25 : pw / 1.5);
+      const top = photoBottom - ph;
+      stripes(ctx, x0, m, pw, top - gap - m, u, ink, bg);
+      put(x0, top, pw, ph);
     } else stripes(ctx, x0, m, right - x0, photoBottom - m, u, ink, bg);
   }
   grain(ctx, w, h);

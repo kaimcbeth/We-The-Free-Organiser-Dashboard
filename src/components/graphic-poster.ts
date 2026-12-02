@@ -3,9 +3,14 @@
 // staggered, and a ruled footer. Drawn on a grainy navy background in
 // We The Free colours. Based on a template Kai sent (1 Nov 2026).
 
-const NAVY = "#071130";
+import { alpha, THEMES, type Colours } from "@/components/graphic-colours";
+import {
+  drawPlaceholder,
+  shapeIn,
+  type PhotoShape,
+} from "@/components/graphic-photo-box";
+
 const PINK = "#ff47b9";
-const YELLOW = "#ffd90f";
 
 const DISPLAY = '"WTF Display", "Arial Black", sans-serif';
 const SCRIPT = '"WTF Script", "Brush Script MT", cursive';
@@ -244,8 +249,9 @@ function scribble(
   rx: number,
   ry: number,
   lw: number,
+  colour = PINK,
 ) {
-  ctx.strokeStyle = PINK;
+  ctx.strokeStyle = colour;
   ctx.lineWidth = lw;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -272,7 +278,12 @@ function photos(
   h: number,
   r: number,
   gap: number,
+  placeholder?: { u: number; theme: (typeof THEMES)[Colours] },
 ) {
+  if (imgs.length === 0 && placeholder) {
+    drawPlaceholder(ctx, x, y, w, h, placeholder.u, placeholder.theme, r);
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -309,9 +320,15 @@ export function drawPoster(
     logo: HTMLImageElement | null;
     mark: HTMLImageElement | null;
     font: string;
+    shape?: PhotoShape;
+    placeholder?: boolean;
+    colours?: Colours;
   },
 ) {
   const { w, h, text: t, font } = o;
+  const T = THEMES[o.colours ?? "navy"];
+  const shape = o.shape ?? "landscape";
+  const noPhoto = shape === "none";
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
@@ -319,14 +336,14 @@ export function drawPoster(
   const u = wide ? h / 1005 : w / 1080;
   const body = (weight: number) => (s: number) => `${weight} ${s}px ${font}`;
 
-  ctx.fillStyle = NAVY;
+  ctx.fillStyle = T.bg;
   ctx.fillRect(0, 0, w, h);
   grain(ctx, w, h);
 
   // The text column: the whole width (post, story) or the left half (cover).
   const pad = (wide ? 90 : 120) * u;
   const colL = pad;
-  const colR = wide ? w * 0.5 : w - pad;
+  const colR = wide && !noPhoto ? w * 0.5 : w - pad;
   const colW = colR - colL;
 
   // Logo and community name.
@@ -337,7 +354,7 @@ export function drawPoster(
     const lw = (o.logo.width / o.logo.height) * logoH;
     ctx.drawImage(o.logo, colL, y, lw, logoH);
   } else {
-    ctx.fillStyle = PINK;
+    ctx.fillStyle = T.accentText;
     ctx.font = body(800)(30 * u);
     ctx.fillText("WE THE FREE", colL, y + logoH / 2);
   }
@@ -346,21 +363,26 @@ export function drawPoster(
   // Heading: as big as fits in three lines.
   const headMax = colW * 0.86;
   // Leave the photo room: the heading takes at most this much height.
-  const maxBlock = wide ? h * 0.4 : Math.min(h * 0.25, 340 * u);
-  let hs = (wide ? 118 : 150) * u;
+  // With no photo the heading gets much more room.
+  const maxBlock = noPhoto
+    ? h * (wide ? 0.45 : 0.42)
+    : wide
+      ? h * 0.4
+      : Math.min(h * 0.25, 340 * u);
+  let hs = (noPhoto ? (wide ? 170 : 230) : wide ? 118 : 150) * u;
   let heads: string[] = [];
   for (; hs > 60 * u; hs -= 4 * u) {
     ctx.font = `${hs}px ${DISPLAY}`;
     heads = wrap(ctx, t.heading, headMax);
     if (
-      heads.length <= 3 &&
+      heads.length <= (noPhoto ? 4 : 3) &&
       heads.length * hs * 0.9 <= maxBlock &&
       heads.every((l) => ctx.measureText(l).width <= colW)
     )
       break;
   }
   ctx.font = `${hs}px ${DISPLAY}`;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = T.fg;
   ctx.textBaseline = "alphabetic";
   const step = hs * 0.9;
   let base = y + hs * 0.74;
@@ -376,7 +398,7 @@ export function drawPoster(
   const rule2 = h - (wide ? 70 : 95) * u;
   // No footer: the time and place drop down to where the footer was.
   const rule1 = t.footer ? rule2 - 82 * u : rule2 + 10 * u;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = T.fg;
   if (t.footer) {
     ctx.fillRect(colL, rule1, colW, rule);
     ctx.fillRect(colL, rule2, colW, rule);
@@ -423,14 +445,14 @@ export function drawPoster(
   const tagBase = detailTop - (wide ? 48 : 62) * u;
   const tw = ctx.measureText(t.tagline).width;
   const tx = (colL + colR) / 2 - tw / 2;
-  ctx.fillStyle = YELLOW;
+  ctx.fillStyle = T.accentText;
   ctx.fillText(t.tagline, tx, tagBase);
   ctx.fillRect(tx, tagBase + 12 * u, tw, Math.max(2, 4 * u));
   const tagTop = tagBase - ts * 0.85;
 
   // Photo: between the heading and the tagline (or the right half on covers).
   const radius = 26 * u;
-  const box = wide
+  const space = wide
     ? { x: w * 0.54, y: 70 * u, w: w * 0.46 - 70 * u, h: h - 140 * u }
     : {
         x: colL,
@@ -438,7 +460,23 @@ export function drawPoster(
         w: colW,
         h: Math.max(120 * u, tagTop - 40 * u - (headBottom + 40 * u)),
       };
-  photos(ctx, o.imgs, o.mark, box.x, box.y, box.w, box.h, radius, 8 * u);
+  // Landscape ≈ 3:2, portrait ≈ 4:5 inside that space.
+  const box = noPhoto
+    ? space
+    : shapeIn(shape, space.x, space.y, space.w, space.h);
+  if (!noPhoto)
+    photos(
+      ctx,
+      o.imgs,
+      o.mark,
+      box.x,
+      box.y,
+      box.w,
+      box.h,
+      radius,
+      8 * u,
+      o.placeholder ? { u, theme: T } : undefined,
+    );
 
   // The hand-drawn ring around the day: beside the last heading line, or
   // over the photo's corner when the heading leaves no room.
@@ -447,7 +485,7 @@ export function drawPoster(
   const rx =
     Math.max(...t.badge.map((l) => ctx.measureText(l).width)) / 2 + 62 * u;
   const ry = bs * 1.75;
-  const right = wide ? box.x + box.w * 0.3 : w - 30 * u;
+  const right = wide && !noPhoto ? box.x + box.w * 0.3 : w - 30 * u;
   // The lowest heading line with room beside it.
   let cx = Infinity;
   let cy = 0;
@@ -459,7 +497,11 @@ export function drawPoster(
       break;
     }
   }
-  if (cx === Infinity) {
+  if (cx === Infinity && noPhoto) {
+    // No photo: under the heading, on the right.
+    cx = colR - rx;
+    cy = headBottom + ry + 10 * u;
+  } else if (cx === Infinity) {
     if (wide) {
       cx = box.x;
       cy = box.y + box.h - ry * 0.4;
@@ -469,6 +511,7 @@ export function drawPoster(
     }
   }
   const overPhoto =
+    !noPhoto &&
     cx + rx > box.x &&
     cx - rx < box.x + box.w &&
     cy + ry > box.y &&
@@ -478,13 +521,13 @@ export function drawPoster(
   ctx.rotate(-0.16);
   if (overPhoto) {
     // Over a photo: a navy disc behind so the words stay readable.
-    ctx.fillStyle = "rgba(7,17,48,0.82)";
+    ctx.fillStyle = alpha(T.bg, 0.85);
     ctx.beginPath();
     ctx.ellipse(0, 0, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  scribble(ctx, rx, ry, 5 * u);
-  ctx.fillStyle = "#ffffff";
+  scribble(ctx, rx, ry, 5 * u, T.accent);
+  ctx.fillStyle = T.fg;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(t.badge[0], 0, -bs * 0.55);

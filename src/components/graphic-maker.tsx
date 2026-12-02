@@ -29,9 +29,7 @@ import {
 import {
   drawRetro,
   loadRetroFonts,
-  RETRO_LOOKS,
   retroFields,
-  type RetroColours,
 } from "@/components/graphic-retro";
 import {
   drawPark,
@@ -75,7 +73,16 @@ import {
   isNewYear,
   synthwaveFields,
 } from "@/components/graphic-synthwave";
-import { PALETTES, type Colours } from "@/components/graphic-colours";
+import {
+  COLOUR_KEYS,
+  THEMES,
+  alpha,
+  type Colours,
+} from "@/components/graphic-colours";
+import {
+  drawPlaceholder,
+  type PhotoShape,
+} from "@/components/graphic-photo-box";
 
 // Event graphics, drawn in the browser on a canvas from the event's details
 // and the community's own photos, in We The Free colours, downloaded as PNG.
@@ -137,13 +144,21 @@ const STYLE_GROUPS: [string, Style[]][] = [
   ],
   ["Seasonal", ["synthwave", "christmas", "park"]],
 ];
-// Styles with a Warm / WTF colours choice.
-const COLOURED: Style[] = ["teaser", "bigphoto", "details", "stripes"];
-
-const NAVY = "#071130";
-const PINK = "#ff47b9";
-const CYAN = "#2fd9df";
-const YELLOW = "#ffd90f";
+// Every style comes in the four brand colours (Kai, 2 Dec 2026); each starts
+// on the one closest to its original look until a colour is picked.
+const STYLE_COLOURS: Record<Style, Colours> = {
+  retro: "yellow",
+  classic: "navy",
+  poster: "navy",
+  bigphoto: "yellow",
+  details: "navy",
+  stripes: "navy",
+  teaser: "navy",
+  synthwave: "pink",
+  synthphoto: "pink",
+  christmas: "pink",
+  park: "navy",
+};
 
 function lines(ctx: CanvasRenderingContext2D, text: string, max: number) {
   const out: string[] = [];
@@ -196,7 +211,9 @@ function draw(
   imgs: HTMLImageElement[],
   logo: HTMLImageElement | null,
   t: Texts,
+  o: { shape: PhotoShape; placeholder: boolean; colours: Colours },
 ) {
+  const T = THEMES[o.colours];
   const { w, h } = SIZES[size];
   canvas.width = w;
   canvas.height = h;
@@ -207,14 +224,41 @@ function draw(
   const pad = Math.round(w * (wide ? 0.05 : 0.08));
   const u = Math.min(w, h) / 1080;
 
-  ctx.fillStyle = NAVY;
+  ctx.fillStyle = T.bg;
   ctx.fillRect(0, 0, w, h);
 
   // Photo area: top part (post/story) or right part (cover).
+  // Landscape: a wide band (post/story) or the right half (cover);
+  // portrait: taller, or a narrower column on covers.
+  const tall = o.shape === "portrait";
   const hasPhoto = imgs.length > 0;
+  const wantsPhoto = o.shape !== "none";
   const photo = wide
-    ? { x: w * 0.45, y: 0, w: w * 0.55, h }
-    : { x: 0, y: 0, w, h: h * (size === "story" ? 0.55 : 0.5) };
+    ? { x: w * (tall ? 0.64 : 0.45), y: 0, w: w * (tall ? 0.36 : 0.55), h }
+    : {
+        x: 0,
+        y: 0,
+        w,
+        h:
+          h *
+          (tall
+            ? size === "story"
+              ? 0.62
+              : 0.64
+            : size === "story"
+              ? 0.42
+              : 0.5),
+      };
+  if (!hasPhoto && o.placeholder)
+    drawPlaceholder(
+      ctx,
+      photo.x + (wide ? 0 : 0),
+      photo.y,
+      photo.w,
+      photo.h - (wide ? 0 : 60 * u),
+      u,
+      T,
+    );
   if (hasPhoto) {
     if (template === "recap" && imgs.length > 1) {
       // A little grid of the event's photos.
@@ -242,23 +286,23 @@ function draw(
     const g = wide
       ? ctx.createLinearGradient(photo.x, 0, photo.x + photo.w * 0.45, 0)
       : ctx.createLinearGradient(0, photo.h * 0.55, 0, photo.h);
-    g.addColorStop(0, wide ? NAVY : "rgba(7,17,48,0)");
-    g.addColorStop(1, wide ? "rgba(7,17,48,0)" : NAVY);
+    g.addColorStop(0, wide ? T.bg : alpha(T.bg, 0));
+    g.addColorStop(1, wide ? alpha(T.bg, 0) : T.bg);
     ctx.fillStyle = g;
     if (wide) ctx.fillRect(photo.x, 0, photo.w * 0.45, h);
     else ctx.fillRect(0, photo.h * 0.55, w, photo.h * 0.45 + 2);
     // Darken the top a touch for the logo.
     const top = ctx.createLinearGradient(0, 0, 0, 220 * u);
-    top.addColorStop(0, "rgba(7,17,48,0.55)");
-    top.addColorStop(1, "rgba(7,17,48,0)");
+    top.addColorStop(0, alpha(T.bg, 0.55));
+    top.addColorStop(1, alpha(T.bg, 0));
     ctx.fillStyle = top;
     ctx.fillRect(wide ? photo.x : 0, 0, wide ? photo.w : w, 220 * u);
-  } else {
-    ctx.fillStyle = PINK;
+  } else if (!wantsPhoto) {
+    ctx.fillStyle = T.accent;
     ctx.beginPath();
     ctx.arc(w * 0.92, h * 0.08, 260 * u, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = CYAN;
+    ctx.fillStyle = T.accent2;
     ctx.beginPath();
     ctx.arc(w * 0.04, h * 0.98, 200 * u, 0, Math.PI * 2);
     ctx.fill();
@@ -273,13 +317,13 @@ function draw(
     ctx.drawImage(logo, pad, pad, logoW, logoH);
     nameX = pad + logoW + 20 * u;
   } else {
-    ctx.fillStyle = PINK;
+    ctx.fillStyle = T.accentText;
     ctx.font = `800 ${34 * u}px ${font}`;
     ctx.fillText("WE THE FREE", pad, pad);
   }
   const community = t.community?.trim();
   if (community) {
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillStyle = T.fg;
     ctx.font = `600 ${30 * u}px ${font}`;
     if (logo) {
       ctx.textBaseline = "middle";
@@ -290,25 +334,25 @@ function draw(
 
   // Where the text starts.
   let y =
-    hasPhoto && !wide
+    wantsPhoto && !wide
       ? photo.h - 40 * u
       : Math.max(wide ? 0 : h * 0.2, pad + 120 * u);
-  const textW = (wide ? w * 0.45 : w) - pad * 2;
-  ctx.fillStyle = YELLOW;
+  const textW = (wide && wantsPhoto ? photo.x : w) - pad * 2;
+  ctx.fillStyle = T.accentText;
   ctx.fillRect(pad, y, 120 * u, 14 * u);
   y += 50 * u;
 
   const kicker = t.kicker?.trim().toUpperCase();
   const title = t.title?.trim() ?? "";
   if (kicker) {
-    ctx.fillStyle = CYAN;
+    ctx.fillStyle = T.dark ? T.accent2 : T.fg;
     ctx.font = `700 ${36 * u}px ${font}`;
     ctx.fillText(kicker, pad, y);
     y += 60 * u;
   }
 
   const titleSize = (wide ? 96 : size === "story" ? 116 : 100) * u;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = T.fg;
   ctx.font = `800 ${titleSize}px ${font}`;
   for (const l of lines(ctx, title, textW).slice(0, 3)) {
     ctx.fillText(l, pad, y);
@@ -317,12 +361,12 @@ function draw(
 
   y += 24 * u;
   if (t.date?.trim()) {
-    ctx.fillStyle = YELLOW;
+    ctx.fillStyle = T.accentText;
     ctx.font = `700 ${50 * u}px ${font}`;
     ctx.fillText(t.date.trim(), pad, y);
     y += 64 * u;
   }
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = T.fg;
   ctx.font = `500 ${44 * u}px ${font}`;
   if (t.time?.trim()) {
     ctx.fillText(t.time.trim(), pad, y);
@@ -334,7 +378,7 @@ function draw(
       y += 56 * u;
     }
 
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.fillStyle = T.soft;
   ctx.font = `600 ${34 * u}px ${font}`;
   ctx.textBaseline = "bottom";
   const foot = t.footer?.trim() ?? "";
@@ -486,14 +530,18 @@ export function GraphicMaker({
           ? "park"
           : "classic",
   );
-  const [xmasPhoto, setXmasPhoto] = useState<XmasPhoto>("landscape");
+  const [picked, setPicked] = useState<Colours | null>(null);
+  const colours = picked ?? STYLE_COLOURS[style];
+  const setColours = setPicked;
+  // Landscape / Portrait / No photo, for every style but the teaser.
+  const [xmasPhoto, setXmasPhoto] = useState<XmasPhoto>(() =>
+    isNewYear(event.title) ? "none" : "landscape",
+  );
   const [fonts, setFonts] = useState(0); // bumped when a style's fonts load
   // Words the organiser has changed, keyed "style.field" ("" = left off).
   const [edits, setEdits] = useState<Record<string, string>>(
     () => initialEdits ?? {},
   );
-  const [colours, setColours] = useState<Colours>("warm");
-  const [retroLook, setRetroLook] = useState<RetroColours>("yellow");
   const [handle, setHandle] = useState<string | null>(null);
   const [reload, setReload] = useState(0); // bumped after an upload
   // Moving and zooming photos (the frame lives on each image).
@@ -538,13 +586,7 @@ export function GraphicMaker({
   // Which photos the current template uses.
   const all = template === "recap" ? ownPhotos : promoPhotos;
   const pool = all.filter((p) => matchesFilter(p, tag));
-  // Midnight Drive starts without a photo (one only when picked).
-  const pickId =
-    chosen === null
-      ? style === "synthwave"
-        ? ""
-        : (pool[0]?.id ?? "")
-      : chosen;
+  const pickId = chosen === null ? (pool[0]?.id ?? "") : chosen;
   const urls =
     template === "recap"
       ? pickId
@@ -663,63 +705,29 @@ export function GraphicMaker({
   useEffect(() => {
     if (!open || !canvas.current) return;
     const { w, h } = SIZES[size];
+    // The same photo choice and colours for every style.
+    const shape: PhotoShape = style === "teaser" ? "none" : xmasPhoto;
+    const pics = shape === "none" ? [] : imgs;
+    const photo = pics[0] ?? null;
+    const placeholder = shape !== "none" && !photo;
+    const common = { w, h, t: texts, mark, photo, shape, placeholder, colours };
     if (style === "teaser") {
       drawTeaser(canvas.current, { w, h, t: texts, colours, mark });
     } else if (style === "christmas") {
-      drawChristmas(canvas.current, {
-        w,
-        h,
-        t: texts,
-        mark,
-        photo: imgs[0] ?? null,
-        shape: xmasPhoto,
-      });
+      drawChristmas(canvas.current, common);
     } else if (style === "retro") {
-      drawRetro(canvas.current, {
-        w,
-        h,
-        t: texts,
-        mark,
-        photo: imgs[0] ?? null,
-        shape: xmasPhoto,
-        placeholder: !imgs[0],
-        look: retroLook,
-      });
+      drawRetro(canvas.current, { ...common, look: colours });
     } else if (style === "park") {
-      drawPark(canvas.current, {
-        w,
-        h,
-        t: texts,
-        mark,
-        photo: imgs[0] ?? null,
-        shape: xmasPhoto,
-      });
+      drawPark(canvas.current, common);
     } else if (style === "synthwave" || style === "synthphoto") {
-      drawSynthwave(canvas.current, {
-        w,
-        h,
-        t: texts,
-        mark,
-        photo: imgs[0] ?? null,
-      });
+      drawSynthwave(canvas.current, common);
     } else if (style === "stripes") {
-      drawStripes(canvas.current, {
-        w,
-        h,
-        t: texts,
-        photo: imgs[0] ?? null,
-        mark,
-        colours,
-      });
+      drawStripes(canvas.current, common);
     } else if (style === "bigphoto" || style === "details") {
-      (style === "bigphoto" ? drawBigPhoto : drawPhotoDetails)(canvas.current, {
-        w,
-        h,
-        t: texts,
-        photo: imgs[0] ?? null,
-        mark,
-        colours,
-      });
+      (style === "bigphoto" ? drawBigPhoto : drawPhotoDetails)(
+        canvas.current,
+        common,
+      );
     } else if (style === "poster") {
       const o = (k: string) => texts[k]?.trim() ?? "";
       drawPoster(canvas.current, {
@@ -733,13 +741,21 @@ export function GraphicMaker({
           right: o("right").toUpperCase() || null,
           footer: o("footer").toUpperCase() || null,
         },
-        imgs,
+        imgs: pics,
         logo,
         mark,
         font:
           getComputedStyle(document.body).fontFamily || "system-ui, sans-serif",
+        shape,
+        placeholder,
+        colours,
       });
-    } else draw(canvas.current, event, size, tz, template, imgs, logo, texts);
+    } else
+      draw(canvas.current, event, size, tz, template, pics, logo, texts, {
+        shape,
+        placeholder,
+        colours,
+      });
   }, [
     open,
     size,
@@ -755,15 +771,14 @@ export function GraphicMaker({
     colours,
     frameTick,
     xmasPhoto,
-    retroLook,
   ]);
 
-  // Styles with the landscape / portrait / no photo choice ("3 format").
-  const shaped = style === "christmas" || style === "park" || style === "retro";
-  const xmasNoPhoto = shaped && xmasPhoto === "none";
-  // Style 11 with a photo shape but no photo yet: the preview shows a
-  // placeholder you can click, drop on or paste into.
-  const waitingPhoto = style === "retro" && xmasPhoto !== "none" && !imgs[0];
+  // Every style but the teaser has Landscape / Portrait / No photo.
+  const shaped = style !== "teaser";
+  const xmasNoPhoto = !shaped || xmasPhoto === "none";
+  // A photo shape but no photo yet: the preview shows a placeholder you can
+  // click, drop on or paste into.
+  const waitingPhoto = shaped && xmasPhoto !== "none" && !imgs[0];
   // Photos dropped, pasted or picked straight onto the preview (Kai, 2 Dec
   // 2026): used from the device, never uploaded.
   const fileInput = useRef<HTMLInputElement>(null);
@@ -886,9 +901,6 @@ export function GraphicMaker({
                   onChange={(e) => {
                     const s = e.target.value as Style;
                     setStyle(s);
-                    // Stripes is a black-and-white poster at heart.
-                    if (s === "stripes" && colours === "warm")
-                      setColours("mono");
                   }}
                   className="rounded-lg bg-white px-2.5 py-1 text-sm font-medium text-navy ring-1 ring-stone-300"
                 >
@@ -919,56 +931,29 @@ export function GraphicMaker({
                   </button>
                 ))}
               </div>
-              {style === "retro" && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
-                  Colours
-                  {(Object.keys(RETRO_LOOKS) as RetroColours[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setRetroLook(c)}
-                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
-                        retroLook === c
-                          ? "bg-navy text-white ring-navy"
-                          : "bg-white text-stone-500 ring-stone-300"
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                        style={{
-                          background: `linear-gradient(135deg, ${RETRO_LOOKS[c].swatch[0]} 50%, ${RETRO_LOOKS[c].swatch[1]} 50%)`,
-                        }}
-                      />
-                      {RETRO_LOOKS[c].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {COLOURED.includes(style) && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
-                  Colours
-                  {(Object.keys(PALETTES) as Colours[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setColours(c)}
-                      className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
-                        colours === c
-                          ? "bg-navy text-white ring-navy"
-                          : "bg-white text-stone-500 ring-stone-300"
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                        style={{
-                          background: `linear-gradient(135deg, ${PALETTES[c].swatch[0]} 50%, ${PALETTES[c].swatch[1]} 50%)`,
-                        }}
-                      />
-                      {PALETTES[c].label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500">
+                Colours
+                {COLOUR_KEYS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setColours(c)}
+                    className={`flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2.5 text-xs font-medium ring-1 ${
+                      colours === c
+                        ? "bg-navy text-white ring-navy"
+                        : "bg-white text-stone-500 ring-stone-300"
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+                      style={{
+                        background: `linear-gradient(135deg, ${THEMES[c].swatch[0]} 50%, ${THEMES[c].swatch[1]} 50%)`,
+                      }}
+                    />
+                    {THEMES[c].label}
+                  </button>
+                ))}
+              </div>
 
               <div
                 className={`relative mt-3 flex justify-center rounded-2xl p-3 ${dropping ? "bg-pink/20 ring-2 ring-pink" : "bg-stone-100"}`}
