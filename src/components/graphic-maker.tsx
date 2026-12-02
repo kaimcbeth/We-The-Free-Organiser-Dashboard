@@ -115,18 +115,26 @@ type Style =
 // list and give them names instead of the numbers"; on 5 Nov the chip names
 // had been swapped for numbers).
 const STYLES: Record<Style, string> = {
-  classic: "Classic",
-  poster: "Navy poster",
-  teaser: "Coming soon",
-  bigphoto: "Big photo",
-  details: "Photo + details",
-  stripes: "Stripes", // Kai's Kittl poster: heading up the side, stripes, photo
-  synthwave: "Synthwave", // neon sunset + grid (New Year's Eve, 11 Nov 2026)
-  synthphoto: "Synthwave + photo", // the same with a photo in the sun
-  christmas: "Christmas party", // retro Christmas party poster (11 Nov 2026)
-  park: "Dinner in the park", // festoon lights, gingham (13 Nov 2026)
-  retro: "Retro paperback", // retro book cover, WTF colours (2 Dec 2026)
+  classic: "Photo with navy fade at the bottom",
+  poster: "Navy poster with a circled date",
+  teaser: 'Dark "save the date" teaser',
+  bigphoto: "Full-bleed photo, serif heading",
+  details: "Photo on top, details underneath",
+  stripes: "Sideways heading with stripes",
+  synthwave: "Neon sunset and grid",
+  synthphoto: "Neon sunset with a photo",
+  christmas: "Red and cream Christmas party",
+  park: "Evening picnic with festoon lights",
+  retro: "Bold retro book cover",
 };
+// Dropdown groups (Kai, 2 Dec 2026: "make the styles more descriptive").
+const STYLE_GROUPS: [string, Style[]][] = [
+  [
+    "Everyday",
+    ["retro", "classic", "poster", "bigphoto", "details", "stripes", "teaser"],
+  ],
+  ["Seasonal", ["synthwave", "synthphoto", "christmas", "park"]],
+];
 // Styles with a Warm / WTF colours choice.
 const COLOURED: Style[] = ["teaser", "bigphoto", "details", "stripes"];
 
@@ -880,10 +888,14 @@ export function GraphicMaker({
                   }}
                   className="rounded-lg bg-white px-2.5 py-1 text-sm font-medium text-navy ring-1 ring-stone-300"
                 >
-                  {(Object.keys(STYLES) as Style[]).map((s) => (
-                    <option key={s} value={s}>
-                      {STYLES[s]}
-                    </option>
+                  {STYLE_GROUPS.map(([group, list]) => (
+                    <optgroup key={group} label={group}>
+                      {list.map((s) => (
+                        <option key={s} value={s}>
+                          {STYLES[s]}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
