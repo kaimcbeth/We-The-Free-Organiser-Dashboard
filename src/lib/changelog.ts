@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "WhatsApp joining page: tapping Join the group now opens a big pop-up asking people to add their name on WhatsApp first, with the three steps. Its button takes them to the chat.",
+      },
+      {
+        level: "organiser",
         text: "When you lock in your kit in Build Your Kit, We The Free is emailed the list: each item, version, how many, the cost and the total against the $450 grant.",
       },
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { setTeamWhatsapp } from "@/app/actions";
 import { ShareLink } from "@/components/share-link";
 import { inputClass } from "@/components/form";
@@ -101,6 +101,9 @@ export function WhatsAppAgree({
 }) {
   const [agreed, setAgreed] = useState(false);
   const [done, setDone] = useState(false);
+  // Join opens the add-your-name pop-up first; its button opens the chat
+  // (Kai, 3 Dec 2026: "a much more in your face popup").
+  const [nameStep, setNameStep] = useState(false);
   const mark = () => {
     if (preview || guest) return;
     createClient()
@@ -123,20 +126,14 @@ export function WhatsAppAgree({
         </span>
       </label>
       {agreed ? (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            mark();
-            setDone(true);
-          }}
+        <button
+          type="button"
+          onClick={() => setNameStep(true)}
           className={`${look} bg-[#25D366] text-navy hover:brightness-95`}
         >
           <WhatsAppIcon className="h-6 w-6 shrink-0" />
           Join the group
-          <span aria-hidden>↗</span>
-        </a>
+        </button>
       ) : (
         <button
           type="button"
@@ -147,12 +144,16 @@ export function WhatsAppAgree({
           Join the group
         </button>
       )}
-      {agreed && (
-        <p className="mt-3 rounded-2xl bg-cyan/15 px-4 py-3 text-sm text-navy">
-          <span className="font-semibold">Once you&apos;re in:</span> add your
-          name to your WhatsApp profile (Settings, tap your profile, then Name)
-          so people see who you are, not just your number.
-        </p>
+      {nameStep && (
+        <AddYourName
+          url={url}
+          onJoin={() => {
+            mark();
+            setDone(true);
+            setNameStep(false);
+          }}
+          onClose={() => setNameStep(false)}
+        />
       )}
       {done ? (
         <p className="mt-2 text-center text-sm text-stone-500">
@@ -170,6 +171,100 @@ export function WhatsAppAgree({
           Already in the group? Hide the button
         </button>
       )}
+    </div>
+  );
+}
+
+// The big "add your name" pop-up between Join the group and the chat.
+function AddYourName({
+  url,
+  onJoin,
+  onClose,
+}: {
+  url: string;
+  onJoin: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const steps: [string, string][] = [
+    [
+      "Open WhatsApp Settings",
+      "iPhone: Settings at the bottom. Android: ⋮ at the top, then Settings.",
+    ],
+    ["Tap your profile", "Your photo at the top of Settings."],
+    ["Tap Name and type it in", "Your first name is perfect."],
+  ];
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/85 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add your name on WhatsApp"
+    >
+      <div className="wa-name-pop relative w-full max-w-md overflow-hidden rounded-3xl bg-white text-navy shadow-2xl">
+        <div className="bg-[#25D366] px-6 pb-6 pt-7 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-navy/70">
+            One quick thing first
+          </p>
+          <h2 className="mt-2 text-3xl font-black leading-tight">
+            Add your name on WhatsApp
+          </h2>
+          <p className="mt-2 text-base font-medium">
+            Otherwise everyone in the chat just sees your phone number.
+          </p>
+          <div className="mx-auto mt-4 grid max-w-xs gap-2 text-left text-sm">
+            <div className="flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 text-stone-500">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone-300 text-xs font-bold text-white">
+                ?
+              </span>
+              <span className="line-through">~ +61 4•• ••• •••</span>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2 font-semibold shadow">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pink text-xs font-bold text-navy">
+                A
+              </span>
+              Alex
+              <span className="ml-auto text-[#128C7E]">✓</span>
+            </div>
+          </div>
+        </div>
+        <ol className="space-y-3 px-6 py-5">
+          {steps.map(([title, line], n) => (
+            <li key={title} className="flex gap-3">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white">
+                {n + 1}
+              </span>
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="block text-sm text-stone-600">{line}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="px-6 pb-6">
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onJoin}
+            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#25D366] px-4 py-4 text-lg font-bold text-navy shadow-sm hover:brightness-95"
+          >
+            <WhatsAppIcon className="h-6 w-6 shrink-0" />
+            Got it, take me to the chat
+          </a>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mx-auto mt-3 block text-sm text-stone-500 hover:text-navy hover:underline"
+          >
+            Back
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
