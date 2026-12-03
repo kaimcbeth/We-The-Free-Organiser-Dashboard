@@ -660,7 +660,12 @@ export function Equipment({
                           if (teamId) setAgreementTick((t) => t + 1);
                           else setDemoSigned(a);
                         }}
-                        onClose={() => setAgreementOpen(false)}
+                        onClose={() => {
+                          setAgreementOpen(false);
+                          // Reload the step so bank details saved in the
+                          // sheet show under the kit.
+                          if (teamId) setAgreementTick((t) => t + 1);
+                        }}
                       />
                     )}
                   </KitTotal>

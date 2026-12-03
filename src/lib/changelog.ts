@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Signing the grant agreement now takes you straight to the bank details form, right under your signature. The public Build Your Kit demo shows it too, but saves nothing.",
+      },
+      {
+        level: "organiser",
         text: "Team Grant Agreement: tick each clause as you read it, and signing opens once they're all ticked. US dollar amounts now show today's Australian dollar amount beside them as a guide.",
       },
       {

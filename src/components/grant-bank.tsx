@@ -46,13 +46,27 @@ const money = (n: number) =>
 export const maskedLine = (b: BankStatus) =>
   `${b.account_name} · BSB ${b.bsb_start}-••• · account ending ${b.account_end}`;
 
-// Under the signed grant agreement in the Build Your Kit box (navy).
-export function GrantBankDetails({ teamId }: { teamId: string }) {
+// Under the signed grant agreement in the Build Your Kit box (navy), and in
+// the agreement sheet straight after signing (Kai, 3 Dec 2026: "see it after
+// the grant agreement is signed (on the demo as well)"). `demo` = the public
+// demo: the same form, but nothing is sent or saved.
+export function GrantBankDetails({
+  teamId,
+  demo = false,
+  startEditing = false,
+  bare = false,
+}: {
+  teamId: string | null;
+  demo?: boolean;
+  startEditing?: boolean;
+  bare?: boolean; // no top rule (when it sits in its own box)
+}) {
   const [status, setStatus] = useState<BankStatus | null>(null);
-  const [ready, setReady] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [ready, setReady] = useState(demo);
+  const [editing, setEditing] = useState(startEditing);
 
   useEffect(() => {
+    if (demo || !teamId) return;
     let live = true;
     createClient()
       .rpc("grant_bank_status", { p_team: teamId })
@@ -64,15 +78,22 @@ export function GrantBankDetails({ teamId }: { teamId: string }) {
     return () => {
       live = false;
     };
-  }, [teamId]);
+  }, [teamId, demo]);
 
   if (!ready) return null;
 
   return (
-    <div className="mt-2.5 border-t border-white/15 pt-2.5 text-sm leading-snug">
+    <div
+      className={
+        bare
+          ? "text-sm leading-snug"
+          : "mt-2.5 border-t border-white/15 pt-2.5 text-sm leading-snug"
+      }
+    >
       {editing ? (
         <BankForm
           teamId={teamId}
+          demo={demo}
           changing={!!status}
           onSaved={(s) => {
             setStatus(s);
@@ -89,9 +110,11 @@ export function GrantBankDetails({ teamId }: { teamId: string }) {
           <p className="text-white/70 text-xs">
             {status.paid_at
               ? `Paid${status.paid_amount != null ? ` ${money(status.paid_amount)}` : ""} on ${day(status.paid_at)}. The full account details have been deleted.`
-              : status.checked_at
-                ? "Checked with you. Payment is on its way."
-                : "We'll check these with you before we pay."}
+              : demo
+                ? "Demo: nothing was saved or sent. For a real community, We The Free checks these with you before paying."
+                : status.checked_at
+                  ? "Checked with you. Payment is on its way."
+                  : "We'll check these with you before we pay."}
             {!status.paid_at && (
               <>
                 {" "}
@@ -127,11 +150,13 @@ export function GrantBankDetails({ teamId }: { teamId: string }) {
 
 function BankForm({
   teamId,
+  demo,
   changing,
   onSaved,
   onCancel,
 }: {
-  teamId: string;
+  teamId: string | null;
+  demo: boolean;
   changing: boolean;
   onSaved: (s: BankStatus) => void;
   onCancel: () => void;
@@ -150,6 +175,26 @@ function BankForm({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!ok || busy) return;
+    if (demo || !teamId) {
+      // Demo: show what an organiser would see after saving; nothing leaves
+      // the page.
+      const b = digits(bsb);
+      const a = digits(account);
+      setBsb("");
+      setAccount("");
+      return onSaved({
+        account_name: name.trim(),
+        bsb_start: b.slice(0, 3),
+        account_end: a.slice(-3),
+        saved_at: new Date().toISOString(),
+        saved_by_name: null,
+        changes: changing ? 1 : 0,
+        checked_at: null,
+        paid_at: null,
+        paid_amount: null,
+        wiped: false,
+      });
+    }
     setBusy(true);
     setError(null);
     const { data, error } = await createClient().rpc(
@@ -212,6 +257,12 @@ function BankForm({
           />
         </label>
       </div>
+      {demo && (
+        <p className="rounded-lg bg-yellow/15 px-2.5 py-1.5 text-xs text-yellow">
+          This is the demo: nothing you type here is saved or sent. Use made-up
+          numbers if you like.
+        </p>
+      )}
       <ul className="space-y-1 text-xs text-white/70">
         <li>
           Only We The Free&apos;s finance team can see these. After saving,

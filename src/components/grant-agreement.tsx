@@ -135,13 +135,7 @@ export function GrantAgreementStep({
           </button>
         </div>
       )}
-      {signed && teamId && <GrantBankDetails teamId={teamId} />}
-      {signed && !teamId && (
-        <p className="mt-2.5 border-t border-white/15 pt-2.5 text-xs leading-snug text-white/65">
-          Next, organisers add the bank details for the grant. On the demo that
-          step is skipped, so no real bank details are asked for.
-        </p>
-      )}
+      {signed && <GrantBankDetails teamId={teamId ?? null} demo={!teamId} />}
       {open && (
         <GrantAgreementSheet
           teamId={teamId ?? null}
@@ -185,6 +179,13 @@ export function GrantAgreementSheet({
   onClose: () => void;
 }) {
   const [signed, setSignedState] = useState(initial);
+  // Signed in this sheet just now: show the bank details step under it.
+  const [justSigned, setJustSigned] = useState(false);
+  const bankRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (justSigned)
+      bankRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [justSigned]);
   const [email, setEmail] = useState("");
   const [community, setCommunity] = useState("");
   // Set once beforeSign has run, so a retry doesn't lock in twice.
@@ -251,6 +252,7 @@ export function GrantAgreementSheet({
       setBusy(false);
       if (error) return setError(error.message || "Couldn't sign just now.");
       setSigned(data as SignedAgreement);
+      setJustSigned(true);
     } else {
       const { error } = await db.rpc("sign_demo_agreement", {
         p_demo: demoId,
@@ -267,6 +269,7 @@ export function GrantAgreementSheet({
         rep_signature: null,
         rep_signed_at: null,
       });
+      setJustSigned(true);
     }
   }
 
@@ -444,6 +447,14 @@ export function GrantAgreementSheet({
         <p className="mt-4 text-sm text-stone-600">
           Signed copy kept in the Hub. We The Free has been sent a copy.
         </p>
+      )}
+      {justSigned && (
+        <div
+          ref={bankRef}
+          className="mt-4 rounded-2xl bg-navy p-4 text-white shadow-sm"
+        >
+          <GrantBankDetails teamId={teamId} demo={!teamId} startEditing bare />
+        </div>
       )}
     </Sheet>
   );
