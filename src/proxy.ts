@@ -65,6 +65,25 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // My desk (0273): a fresh visit to the Hub's front page (typed, bookmark,
+  // login link) opens Kai's desk instead; clicking Events inside the Hub
+  // (same-origin) still goes to Events. The desk sets the cookie itself.
+  if (
+    user &&
+    path === "/" &&
+    !request.nextUrl.search &&
+    request.cookies.get("wtf-desk")?.value === "1" &&
+    request.headers.get("sec-fetch-site") !== "same-origin" &&
+    !request.headers.get("rsc") &&
+    !request.headers.get("next-router-state-tree")
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/desk";
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
   return response;
 }
 

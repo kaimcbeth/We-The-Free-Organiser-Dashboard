@@ -50,6 +50,10 @@ export const CHANGELOG: Release[] = [
     title: "Locked-in kits go to We The Free",
     changes: [
       {
+        level: "god",
+        text: "My desk (link in the staff bar): your unread email, today's calendar, actions due and unread chats on one page, with the pressing ones flagged at the top. Email and calendar come from a Google Apps Script you paste in once (Setup on the page). It opens first when you come to the Hub.",
+      },
+      {
         level: "organiser",
         text: "The Build Your Kit demo shows the spare gear really on offer in Australia, with postage priced to any postcode. Picks go in the demo kit email; nothing is held.",
       },

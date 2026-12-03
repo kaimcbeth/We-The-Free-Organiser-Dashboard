@@ -1,0 +1,176 @@
+import Link from "next/link";
+import { requireOrganiser } from "@/lib/organiser";
+import { loadRslTeams } from "@/lib/rsl-teams";
+import { loadMyTasks, loadRegionTasks, loadTeamTasks } from "@/lib/tasks";
+import type { TaskRow } from "@/components/task-card";
+import {
+  Desk,
+  type DeskAction,
+  type DeskChat,
+  type DeskEmail,
+  type DeskEvent,
+} from "./desk";
+
+// My desk (Kai, 27 Nov 2026; plan in Project doc claude/my_desk_plan.md;
+// 0273): Kai's own page, his landing page in the Hub. Pressing strip, then
+// Today's calendar · Actions due · Inbox · Chats.
+export default async function DeskPage() {
+  const { supabase, user, organiser } = await requireOrganiser();
+  if (organiser.access !== "god")
+    return (
+      <div className="space-y-3">
+        <h1 className="text-2xl font-bold">My desk</h1>
+        <p className="text-sm text-stone-600">
+          This page is just for Kai.{" "}
+          <Link href="/" className="underline">
+            Back to Events
+          </Link>
+        </p>
+      </div>
+    );
+
+  // eslint-disable-next-line react-hooks/purity -- server render time
+  const now = Date.now();
+  const weekAhead = new Date(now + 7 * 864e5).toISOString();
+  const home =
+    organiser.teams.find((t) => t.id === organiser.homeTeamId) ??
+    organiser.team;
+  const tz = home.timezone || "Australia/Sydney";
+
+  const [
+    { data: link },
+    { data: emails },
+    { data: events },
+    { data: chats },
+    { data: flags },
+    { data: beeper },
+    { data: me },
+  ] = await Promise.all([
+    supabase
+      .from("desk_links")
+      .select("token, last_seen_at, script_version, account, last_error")
+      .maybeSingle(),
+    supabase
+      .from("desk_emails")
+      .select(
+        "msg_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason",
+      )
+      .order("received_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("desk_events")
+      .select("event_id, title, starts_at, ends_at, all_day, location, url")
+      .gte("ends_at", new Date(now - 864e5).toISOString())
+      .order("starts_at")
+      .limit(300),
+    supabase
+      .from("beeper_chats")
+      .select(
+        "chat_id, title, network, unread, tag, last_activity, preview, preview_mine",
+      )
+      .gt("unread", 0)
+      .order("last_activity", { ascending: false, nullsFirst: false })
+      .limit(200),
+    supabase
+      .from("desk_chat_flags")
+      .select("chat_id, activity, flag, flag_reason"),
+    supabase
+      .from("beeper_links")
+      .select("last_seen_at, beeper_ok")
+      .maybeSingle(),
+    supabase.from("people").select("id").eq("user_id", user.id).maybeSingle(),
+  ]);
+
+  // Actions: overdue first, then due in the next 7 days, across Sydney, RSL
+  // and anything assigned to Kai.
+  const rslTeams = organiser.leadRegionIds.length
+    ? await loadRslTeams(supabase, organiser.leadRegionIds)
+    : [];
+  const [local, rsl, region, mine] = await Promise.all([
+    loadTeamTasks(supabase, organiser.homeTeamId),
+    rslTeams.length
+      ? loadTeamTasks(
+          supabase,
+          rslTeams.map((t) => t.id),
+          { regional: true },
+        )
+      : Promise.resolve(null),
+    loadRegionTasks(supabase, organiser.leadRegionIds),
+    me ? loadMyTasks(supabase, me.id) : Promise.resolve([] as TaskRow[]),
+  ]);
+  const teamName = Object.fromEntries(
+    [...rslTeams, ...organiser.teams].map((t) => [
+      t.id,
+      t.name.replace(/, .*$/, ""),
+    ]),
+  );
+  const seen = new Set<string>();
+  const actions: DeskAction[] = [
+    ...(local?.open ?? []).filter((t) => !t.regional),
+    ...(rsl?.open ?? []).filter((t) => t.regional),
+    ...region.open,
+    ...mine,
+  ]
+    .filter((t) => {
+      if (seen.has(t.id)) return false;
+      seen.add(t.id);
+      return t.dueAt <= weekAhead;
+    })
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+    .map((t) => ({
+      id: t.id,
+      title: t.title,
+      dueAt: t.dueAt,
+      where: t.regionId
+        ? "RSL"
+        : t.regional
+          ? `RSL · ${teamName[t.teamId] ?? ""}`
+          : (teamName[t.teamId] ?? ""),
+      minutes: t.estimateLabel,
+    }));
+
+  const flagBy = new Map((flags ?? []).map((f) => [f.chat_id, f]));
+  const deskChats: DeskChat[] = (chats ?? []).map((c) => {
+    const f = flagBy.get(c.chat_id);
+    // A flag only counts for the activity Claude looked at.
+    const current = f && f.activity === c.last_activity;
+    return {
+      id: c.chat_id,
+      title: c.title || "Chat",
+      network: c.network,
+      unread: c.unread,
+      tag: c.tag,
+      at: c.last_activity,
+      preview: c.preview_mine ? null : c.preview,
+      flag: current ? f.flag : null,
+      reason: current ? f.flag_reason : null,
+    };
+  });
+
+  return (
+    <Desk
+      now={now}
+      tz={tz}
+      link={
+        link
+          ? {
+              token: link.token,
+              lastSeenAt: link.last_seen_at,
+              version: link.script_version,
+              account: link.account,
+              error: link.last_error,
+            }
+          : null
+      }
+      beeper={
+        beeper
+          ? { lastSeenAt: beeper.last_seen_at, ok: beeper.beeper_ok }
+          : null
+      }
+      emails={(emails ?? []) as DeskEmail[]}
+      events={(events ?? []) as DeskEvent[]}
+      chats={deskChats}
+      actions={actions}
+    />
+  );
+}
