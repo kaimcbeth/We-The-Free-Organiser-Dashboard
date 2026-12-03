@@ -795,10 +795,9 @@ export function Equipment({
                           version={opt?.label ?? null}
                           name={i.name}
                           have={owned.quantity}
-                          listing={
-                            mySpare.find((l) => l.inv_key === invKey(i, opt)) ??
-                            null
-                          }
+                          listings={mySpare.filter(
+                            (l) => l.inv_key === invKey(i, opt),
+                          )}
                           onChanged={() => setSpareTick((t) => t + 1)}
                         />
                       )

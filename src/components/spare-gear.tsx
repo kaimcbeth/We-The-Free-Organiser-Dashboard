@@ -20,6 +20,8 @@ import {
   conditionLabel,
   money,
   parcelFor,
+  SIZES,
+  sizeOf,
   SPARE_CONDITIONS,
   type MyClaim,
   type MyListing,
@@ -46,7 +48,7 @@ export function OfferSpare({
   version,
   name,
   have,
-  listing,
+  listings,
   onChanged,
 }: {
   teamId: string;
@@ -55,56 +57,67 @@ export function OfferSpare({
   version: string | null;
   name: string;
   have: number; // how many the community has
-  listing: MyListing | null;
+  listings: MyListing[]; // already on offer (one per size)
   onChanged: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const held = listing?.claims.filter((c) => c.status === "held") ?? [];
+  // undefined = closed, null = a new offer, else the listing being changed
+  const [open, setOpen] = useState<MyListing | null | undefined>(undefined);
+  const sized = !!SIZES[itemKey];
+  const offered = listings.reduce((n, l) => n + l.quantity, 0);
   return (
     <>
-      {listing ? (
-        <span className="text-sm">
-          <span className="rounded-full bg-cyan/25 px-2 py-0.5 text-xs font-semibold text-navy">
-            Spare: {listing.available} on offer
-          </span>
-          {held.map((c) => (
-            <span key={c.id} className="ml-2 text-xs text-stone-600">
-              {c.quantity} picked by {c.to}, post by{" "}
-              {day(
-                new Date(Date.parse(c.claimed_at) + 7 * 864e5).toISOString(),
-              )}
+      {listings.map((l) => {
+        const held = l.claims.filter((c) => c.status === "held");
+        return (
+          <span key={l.id} className="text-sm">
+            <span className="rounded-full bg-cyan/25 px-2 py-0.5 text-xs font-semibold text-navy">
+              Spare: {l.available} on offer
+              {sizeOf(l.name) ? ` (${sizeOf(l.name)})` : ""}
             </span>
-          ))}{" "}
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="ml-1 text-xs font-medium text-stone-500 hover:text-navy hover:underline"
-          >
-            Change
-          </button>
-        </span>
-      ) : (
+            {held.map((c) => (
+              <span key={c.id} className="ml-2 text-xs text-stone-600">
+                {c.quantity} picked by {c.to}, post by{" "}
+                {day(
+                  new Date(Date.parse(c.claimed_at) + 7 * 864e5).toISOString(),
+                )}
+              </span>
+            ))}{" "}
+            <button
+              type="button"
+              onClick={() => setOpen(l)}
+              className="ml-1 text-xs font-medium text-stone-500 hover:text-navy hover:underline"
+            >
+              Change
+            </button>
+          </span>
+        );
+      })}
+      {(!listings.length || (sized && offered < have)) && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => setOpen(null)}
           className="text-xs font-medium text-stone-500 hover:text-navy hover:underline"
           title="Offer it to another community: they pay only the postage from their grant"
         >
-          Not using this
+          {listings.length ? "+ Another size" : "Not using this"}
         </button>
       )}
-      {open && (
+      {open !== undefined && (
         <OfferSheet
           teamId={teamId}
           itemKey={itemKey}
           invKey={invKey}
           version={version}
           name={name}
-          have={have}
-          listing={listing}
-          onClose={() => setOpen(false)}
+          have={have - (offered - (open?.quantity ?? 0))}
+          listing={open}
+          taken={listings
+            .filter((l) => l.id !== open?.id)
+            .map((l) => sizeOf(l.name))
+            .filter((x): x is string => !!x)}
+          onClose={() => setOpen(undefined)}
           onSaved={() => {
-            setOpen(false);
+            setOpen(undefined);
             onChanged();
           }}
         />
@@ -121,6 +134,7 @@ function OfferSheet({
   name,
   have,
   listing,
+  taken,
   onClose,
   onSaved,
 }: {
@@ -129,12 +143,24 @@ function OfferSheet({
   invKey: string;
   version: string | null;
   name: string;
-  have: number;
+  have: number; // how many can go in this offer
   listing: MyListing | null;
+  taken: string[]; // sizes already offered separately
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const start = parcelFor(invKey, itemKey);
+  const sizes = SIZES[itemKey] ?? null;
+  const [size, setSize] = useState<string | null>(() => {
+    if (!sizes) return null;
+    const own = listing ? sizeOf(listing.name) : null;
+    if (own) return own;
+    // A1 for the bought signs, A2 for DIY ones, else the first free size.
+    const want = invKey.endsWith(":diy") ? "A2" : "A1";
+    const free = sizes.filter((x) => !taken.includes(x.label));
+    return (free.find((x) => x.label === want) ?? free[0] ?? sizes[0]).label;
+  });
+  const start =
+    sizes?.find((x) => x.label === size)?.parcel ?? parcelFor(invKey, itemKey);
   const [qty, setQty] = useState(listing?.quantity ?? have);
   const [condition, setCondition] = useState<SpareCondition>(
     listing?.condition ?? "good",
@@ -186,7 +212,7 @@ function OfferSheet({
       p_inv_key: invKey,
       p_item_key: itemKey,
       p_version: version ?? "",
-      p_name: name,
+      p_name: size ? `${name} (${size})` : name,
       p_quantity: qty,
       p_condition: condition,
       p_note: note,
@@ -227,17 +253,51 @@ function OfferSheet({
   );
 
   return (
-    <Sheet title={`Offer ${name.toLowerCase()} as spare`} onClose={onClose}>
+    <Sheet
+      title={`Offer ${name.toLowerCase()}${size ? ` (${size})` : ""} as spare`}
+      onClose={onClose}
+    >
       <p className="text-sm text-stone-600">
         Other communities in Australia see it in Build Your Kit. They pay only
         the postage, from their equipment grant. When one picks it you get an
         action to post it, and We The Free pays the postage back.
       </p>
       <div className="mt-4 space-y-4">
+        {sizes && (
+          <div>
+            <p className="text-sm font-medium text-navy">Size</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {sizes.map((x) => (
+                <button
+                  key={x.label}
+                  type="button"
+                  disabled={!!listing || taken.includes(x.label)}
+                  title={
+                    taken.includes(x.label)
+                      ? "Already on offer: change that one"
+                      : undefined
+                  }
+                  onClick={() => {
+                    setSize(x.label);
+                    setDims(x.parcel);
+                  }}
+                  className={`rounded-full px-3 py-1 text-sm font-medium ring-1 disabled:cursor-not-allowed disabled:opacity-50 ${size === x.label ? "bg-navy text-white ring-navy" : "bg-white text-stone-600 ring-stone-300"}`}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            {listing && (
+              <p className="mt-1 text-xs text-stone-500">
+                To offer another size, close this and use + Another size.
+              </p>
+            )}
+          </div>
+        )}
         <label className="block text-sm font-medium text-navy">
           How many to offer
           <span className="ml-1 font-normal text-stone-500">
-            (you have {have})
+            ({sizes ? "up to" : "you have"} {have})
           </span>
           <input
             type="number"
@@ -403,7 +463,8 @@ export function SpareChips({
             <span className="font-semibold text-navy">
               {on ? "✓ " : ""}Spare from {l.from}
             </span>{" "}
-            · {l.version ? `${l.version} · ` : ""}
+            · {sizeOf(l.name) ? `${sizeOf(l.name)} · ` : ""}
+            {l.version ? `${l.version} · ` : ""}
             {conditionLabel(l.condition)} · {l.available} available ·{" "}
             <span className="font-semibold">{price}</span>
           </button>

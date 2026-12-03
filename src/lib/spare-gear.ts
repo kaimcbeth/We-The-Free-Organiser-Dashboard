@@ -41,6 +41,18 @@ export const PARCELS: Record<string, Parcel> = {
 };
 const FALLBACK: Parcel = { l: 30, w: 20, h: 10, kg: 1 };
 
+// Sizes a community can offer separately (Kai, 3 Dec 2026: "both a1, a2 and
+// a0 signs"). The size goes in the listing's name: "Handheld Signs (A1)".
+// 5 mm corflute / foam board. A0 is longer than Australia Post takes.
+export const SIZES: Record<string, { label: string; parcel: Parcel }[]> = {
+  signs: [
+    { label: "A2", parcel: { l: 60, w: 43, h: 0.6, kg: 0.35 } },
+    { label: "A1", parcel: { l: 85, w: 60, h: 0.6, kg: 0.7 } },
+    { label: "A0", parcel: { l: 119, w: 85, h: 0.6, kg: 1.4 } },
+  ],
+};
+export const sizeOf = (name: string) => name.match(/\(([^)]+)\)$/)?.[1] ?? null;
+
 export const parcelFor = (invKey: string, itemKey: string): Parcel =>
   PARCELS[invKey] ?? PARCELS[itemKey] ?? FALLBACK;
 
