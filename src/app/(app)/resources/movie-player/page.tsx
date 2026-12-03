@@ -55,7 +55,7 @@ export default async function MoviePlayerPage() {
           <li>
             Download the Movie Challenge videos from the{" "}
             <a
-              href="https://drive.google.com/drive/folders/1gzYY00Al3T6AOfjW2D5owmyibkqX-3LZ?usp=sharing"
+              href="https://drive.google.com/drive/folders/1XKwApsIoqmOamyTL4nG-OrFw2mi_FQtR?usp=share_link"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-pink-ink underline"
