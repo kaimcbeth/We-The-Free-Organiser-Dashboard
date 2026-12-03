@@ -2137,6 +2137,26 @@ function SparePostcodeLine({
 }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState("");
+  // No postcode yet: the button first, the explanation beside it (Kai, 3 Dec
+  // 2026: "button on the left and text on the right").
+  if (!postcode && !editing)
+    return (
+      <div className="mt-2 flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            setV("");
+            setEditing(true);
+          }}
+          className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-navy hover:bg-cyan"
+        >
+          Add your postcode
+        </button>
+        <p className="text-[11px] leading-snug text-white/60">
+          Spare gear from other communities costs only the postage.
+        </p>
+      </div>
+    );
   return (
     <p className="mt-2 text-[11px] leading-snug text-white/60">
       Spare gear from other communities costs only the postage.{" "}
@@ -2179,13 +2199,9 @@ function SparePostcodeLine({
               setV(postcode ?? "");
               setEditing(true);
             }}
-            className={
-              postcode
-                ? "font-semibold text-white/80 hover:text-white hover:underline"
-                : "rounded-md bg-white px-2 py-0.5 font-semibold text-navy hover:bg-cyan"
-            }
+            className="font-semibold text-white/80 hover:text-white hover:underline"
           >
-            {postcode ? "Change" : "Add your postcode to see postage"}
+            Change
           </button>
         </>
       )}
