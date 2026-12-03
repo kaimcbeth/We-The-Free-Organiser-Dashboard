@@ -50,6 +50,7 @@ import {
   NOT_POSTABLE,
   quote,
   savePostcode,
+  savedPostcode,
   type MyClaim,
   type MyListing,
   type Quote,
@@ -177,6 +178,25 @@ export function Equipment({
       live = false;
     };
   }, [teamId, spareTick]);
+  // The public demo lists what's really on offer in Australia (0272) and
+  // prices postage to a postcode the visitor types in; it never holds
+  // anything (Kai, 3 Dec 2026: "I want to be able to use this with the
+  // demo").
+  useEffect(() => {
+    if (teamId || !demo) return;
+    let live = true;
+    createClient()
+      .rpc("spare_gear_on_offer", { p_country: "Australia" })
+      .then(({ data, error }) => {
+        if (!live || error) return;
+        setAvail((data as SpareListing[]) ?? []);
+        const pc = savedPostcode("demo");
+        if (pc) setToPc(pc);
+      });
+    return () => {
+      live = false;
+    };
+  }, [teamId, demo]);
   useEffect(() => {
     if (!teamId || !avail.length || toPc) return;
     let live = true;
@@ -743,7 +763,7 @@ export function Equipment({
                   : `Postage ~$${c.toFixed(2)} (spare)`;
               })()}
               spareChips={(() => {
-                if (!building || !teamId) return undefined;
+                if (!building || (!teamId && !demo)) return undefined;
                 const claim = claimOf(i);
                 if (kitLocked && claim && spares[i.key])
                   return (
@@ -939,12 +959,12 @@ export function Equipment({
                         onUnlock={unlockKit}
                       />
                     )}
-                    {teamId && !kitLocked && avail.length > 0 && (
+                    {(teamId || demo) && !kitLocked && avail.length > 0 && (
                       <SparePostcodeLine
                         postcode={toPc}
                         onChange={(pc) => {
                           setToPc(pc);
-                          if (teamId) savePostcode(teamId, pc);
+                          savePostcode(teamId ?? "demo", pc);
                         }}
                       />
                     )}
@@ -2152,16 +2172,20 @@ function SparePostcodeLine({
         </>
       ) : (
         <>
-          Priced to {postcode ?? "your postcode"}.{" "}
+          {postcode ? `Priced to ${postcode}. ` : ""}
           <button
             type="button"
             onClick={() => {
               setV(postcode ?? "");
               setEditing(true);
             }}
-            className="font-semibold text-white/80 hover:text-white hover:underline"
+            className={
+              postcode
+                ? "font-semibold text-white/80 hover:text-white hover:underline"
+                : "rounded-md bg-white px-2 py-0.5 font-semibold text-navy hover:bg-cyan"
+            }
           >
-            Change
+            {postcode ? "Change" : "Add your postcode to see postage"}
           </button>
         </>
       )}

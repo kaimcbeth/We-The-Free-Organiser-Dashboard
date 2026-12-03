@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "The Build Your Kit demo shows the spare gear really on offer in Australia, with postage priced to any postcode. Picks go in the demo kit email; nothing is held.",
+      },
+      {
+        level: "organiser",
         text: 'Spare gear: tap "Not using this" on anything in your equipment inventory to offer it to other communities in Australia. They see it in Build Your Kit and pay only the Australia Post postage from their grant. When one locks it in, you get an action to post it; add the postage receipt and We The Free pays you back.',
       },
       {

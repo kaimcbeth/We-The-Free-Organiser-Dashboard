@@ -440,7 +440,9 @@ export function SpareChips({
             ? `~${money(q.cost)} postage`
             : q?.error
               ? "can't be posted"
-              : "postage…";
+              : to
+                ? "postage…"
+                : "add your postcode for postage";
         return (
           <button
             key={l.id}

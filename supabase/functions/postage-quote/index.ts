@@ -3,7 +3,7 @@
 // Post). Uses the Postage Assessment Calculator (retail prices) with the
 // Edge Function secret AUSPOST_PAC_KEY.
 //
-// POST (signed in):
+// POST (signed in; signed out only a listing's quote or a place-name postcode):
 //   { action: "postcode", team: <team id> } or { action: "postcode", q: "Parramatta" }
 //     → { postcode, place } (Australia Post's place search, exact name first)
 //   { action: "quote", to: "4215", listing: <spare_gear id>, qty: 2 }
@@ -79,9 +79,16 @@ Deno.serve(async (req) => {
       },
     });
     const { data: me } = await asUser.auth.getUser();
-    if (!me?.user) return json({ error: "Sign in first." }, 401);
-
     const input = await req.json().catch(() => ({}));
+    // The public Build Your Kit demo (Kai, 3 Dec 2026): signed-out visitors
+    // can price real listings and look up a postcode by place name, nothing
+    // else.
+    if (
+      !me?.user &&
+      !(input.action === "quote" && input.listing && !input.dims) &&
+      !(input.action === "postcode" && input.q && !input.team)
+    )
+      return json({ error: "Sign in first." }, 401);
 
     if (input.action === "postcode") {
       // Australia Post's place search (the app tries the community's map
