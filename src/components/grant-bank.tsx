@@ -269,12 +269,11 @@ function BankForm({
           you&apos;ll only see the last 3 digits.
         </li>
         <li>
-          We&apos;ll check them with you by phone or in person before we pay,
-          and delete them once the grant is paid.
+          We&apos;ll confirm them with you by direct message before we pay, and
+          delete them once the grant is paid.
         </li>
         <li className="text-yellow">
-          We&apos;ll never ask you to change these by email or message. If
-          someone does, tell us.
+          We&apos;ll never ask you to change these. If someone does, tell us.
         </li>
       </ul>
       {error && <p className="text-xs font-medium text-pink">{error}</p>}
@@ -350,9 +349,9 @@ export function GrantPayments() {
         <h1 className="text-2xl font-bold">Grant payments</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Communities that signed the Team Grant Agreement. Before paying,
-          confirm the account with the organiser by phone or in person,
-          especially if the details were changed. Marking a grant paid deletes
-          the BSB and account number.
+          confirm the account with the organiser by direct message, especially
+          if the details were changed. Marking a grant paid deletes the BSB and
+          account number.
         </p>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
