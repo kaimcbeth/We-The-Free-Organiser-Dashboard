@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: 'Spare gear: tap "Not using this" on anything in your equipment inventory to offer it to other communities in Australia. They see it in Build Your Kit and pay only the Australia Post postage from their grant. When one locks it in, you get an action to post it; add the postage receipt and We The Free pays you back.',
+      },
+      {
+        level: "organiser",
         text: "Event graphics: add a partner organisation's logo. It sits right beside the We The Free logo in every style, with a line or × between them, and a white or navy box if it needs one. Logos stay on your device, and the last few are kept for next time.",
       },
       {

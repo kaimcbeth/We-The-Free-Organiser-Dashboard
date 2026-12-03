@@ -9,6 +9,7 @@ type Raw = {
   team_id: string | null; // null: a region-wide action (region_id)
   region_id?: string | null;
   note?: string | null;
+  spare_claim_id?: string | null;
   hangout?: {
     id: string;
     title: string;
@@ -60,7 +61,7 @@ type Raw = {
 };
 
 const SELECT =
-  "id, team_id, due_at, show_from, done_at, assigned_to, checked, skipped, note, kind:task_kinds(kind, sort_order, title, description, estimate_minutes, estimate_max_minutes, audience, schedule, checklist), event:events(id, title, starts_at, ends_at, venue, address, description, source_url, facebook_url, rain_chance, rain_mm, max_temp, event_type_id, event_type:event_types(name), team:teams(name)), assignee:people!tasks_assigned_to_fkey(first_name, last_name), person:people!tasks_person_id_fkey(id, first_name, last_name), pod_post:pod_posts(url, note, shared_by_name, team:teams(pod_whatsapp_url))";
+  "id, team_id, due_at, show_from, done_at, assigned_to, checked, skipped, note, spare_claim_id, kind:task_kinds(kind, sort_order, title, description, estimate_minutes, estimate_max_minutes, audience, schedule, checklist), event:events(id, title, starts_at, ends_at, venue, address, description, source_url, facebook_url, rain_chance, rain_mm, max_temp, event_type_id, event_type:event_types(name), team:teams(name)), assignee:people!tasks_assigned_to_fkey(first_name, last_name), person:people!tasks_person_id_fkey(id, first_name, last_name), pod_post:pod_posts(url, note, shared_by_name, team:teams(pod_whatsapp_url))";
 
 // Promo actions that get a "Get graphic" button, and the size they need.
 const GRAPHIC_SIZE: Record<string, GraphicSize | undefined> = {
@@ -179,6 +180,9 @@ function toRow(t: Raw): TaskRow {
           }
         : null,
     // Movie Challenge sign-up list (Kai, 25 Nov 2026): opens the maker.
+    spareClaim: t.kind?.kind.startsWith("spare_gear")
+      ? (t.spare_claim_id ?? null)
+      : null,
     signup:
       t.kind?.kind === "mmc_signup_list" && t.event && t.team_id
         ? {

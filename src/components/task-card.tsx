@@ -1,5 +1,6 @@
 "use client";
 
+import { SpareTaskButton } from "@/components/spare-gear";
 import { WeatherUpdateMaker, type Forecast } from "@/components/weather-update";
 import { SignupListMaker } from "@/components/signup-list";
 import { ListCarouselMaker, LIST_KINDS } from "@/components/what-to-bring";
@@ -168,6 +169,8 @@ export type TaskRow = {
   graphic?: { size: GraphicSize; event: GraphicEvent } | null; // promo actions
   // "Sign-up list posted" (Movie Challenges): the event for the maker.
   signup?: (GraphicEvent & { teamId: string; eventId: string }) | null;
+  // Spare gear between communities (0270): post it / it arrived.
+  spareClaim?: string | null;
   // Special event list carousels (What to bring, Animal-friendly NYE).
   bring?: (GraphicEvent & { teamId: string; eventId: string }) | null;
   // "Weather backup plan made": still on / cancelled / moved post.
@@ -849,6 +852,15 @@ export function TaskCard({
                     />
                   );
                 })()}
+              {task.spareClaim &&
+                (task.kind === "spare_gear_post" ||
+                  task.kind === "spare_gear_arrived") && (
+                  <SpareTaskButton
+                    claimId={task.spareClaim}
+                    kind={task.kind}
+                    className="rounded-xl bg-pink px-3 py-1.5 text-sm font-semibold text-navy hover:bg-pink-strong"
+                  />
+                )}
               {task.signup && (
                 <SignupListMaker
                   event={task.signup}

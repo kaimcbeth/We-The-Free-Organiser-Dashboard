@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EQUIPMENT_GRANT } from "@/lib/resources";
+import { SpareRefunds } from "@/components/spare-gear";
 import {
   GrantAgreementSheet,
   type SignedAgreement,
@@ -371,6 +372,7 @@ export function GrantPayments() {
         onRow={update}
       />
       <Group title="Paid" rows={paid} onBank={setBank} onRow={update} />
+      <SpareRefunds />
     </div>
   );
 }

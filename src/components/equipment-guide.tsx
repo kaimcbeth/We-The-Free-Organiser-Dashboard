@@ -37,6 +37,24 @@ import {
   GrantAgreementStep,
   type SignedAgreement,
 } from "@/components/grant-agreement";
+import {
+  OfferSpare,
+  quoteKey,
+  ShipAddressSheet,
+  SpareChips,
+  SpareClaimsStatus,
+  type Ship,
+} from "@/components/spare-gear";
+import {
+  communityPostcode,
+  NOT_POSTABLE,
+  quote,
+  savePostcode,
+  type MyClaim,
+  type MyListing,
+  type Quote,
+  type SpareListing,
+} from "@/lib/spare-gear";
 
 // Equipment: the recommended kit (base kit, then upgrades) with where to buy
 // it, which of it the community already has, and the community's gear list
@@ -126,6 +144,99 @@ export function Equipment({
   const [demoSigned, setDemoSigned] = useState<SignedAgreement | null>(null);
   const [agreementTick, setAgreementTick] = useState(0);
   const locked = !!kit?.locked_at;
+
+  // Spare gear between communities (Kai, 3 Dec 2026; 0270). Offers: this
+  // community's own (inventory rows). Building a kit: other communities'
+  // offers in the same country, picked per item (spares = item key →
+  // listing), priced at Australia Post postage to `toPc`.
+  const [mySpare, setMySpare] = useState<MyListing[]>([]);
+  const [avail, setAvail] = useState<SpareListing[]>([]);
+  const [myClaims, setMyClaims] = useState<MyClaim[]>([]);
+  const [spares, setSpares] = useState<Record<string, string>>({});
+  const [toPc, setToPc] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [ship, setShip] = useState<Ship | null>(null);
+  const [shipOpen, setShipOpen] = useState(false);
+  const [spareTick, setSpareTick] = useState(0);
+  useEffect(() => {
+    if (!teamId) return;
+    let live = true;
+    const db = createClient();
+    db.rpc("my_spare_gear", { p_team: teamId }).then(({ data, error }) => {
+      if (live && !error) setMySpare((data as MyListing[]) ?? []);
+    });
+    db.rpc("spare_gear_available", { p_team: teamId }).then(
+      ({ data, error }) => {
+        if (live && !error) setAvail((data as SpareListing[]) ?? []);
+      },
+    );
+    db.rpc("my_spare_claims", { p_team: teamId }).then(({ data, error }) => {
+      if (live && !error) setMyClaims((data as MyClaim[]) ?? []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [teamId, spareTick]);
+  useEffect(() => {
+    if (!teamId || !avail.length || toPc) return;
+    let live = true;
+    communityPostcode(teamId).then((pc) => live && pc && setToPc(pc));
+    return () => {
+      live = false;
+    };
+  }, [teamId, avail.length, toPc]);
+  // A saved (not locked) pick whose offer has gone: drop it.
+  const [sparesChecked, setSparesChecked] = useState(false);
+  if (!sparesChecked && !locked && avail.length + myClaims.length > 0) {
+    setSparesChecked(true);
+    const gone = Object.entries(spares).filter(
+      ([, id]) =>
+        !avail.some((l) => l.id === id) &&
+        !myClaims.some((c) => c.listing === id),
+    );
+    if (gone.length)
+      setSpares((m) =>
+        Object.fromEntries(
+          Object.entries(m).filter(([k]) => !gone.some(([g]) => g === k)),
+        ),
+      );
+  }
+  const spareOf = (i: EquipmentItem) =>
+    avail.find((l) => l.id === spares[i.key]) ?? null;
+  const claimOf = (i: EquipmentItem) =>
+    myClaims.find((c) => c.item_key === i.key && c.status !== "arrived") ??
+    null;
+  const guideItem = (key: string) =>
+    EQUIPMENT_GUIDE.flatMap((g) => [...g.items, ...g.upgrades]).find(
+      (i) => i.key === key,
+    );
+  // How many a spare chip is priced for: the number in the kit (at least 1),
+  // up to how many are on offer.
+  const spareQty = (l: SpareListing) => {
+    const i = guideItem(l.item_key);
+    return Math.max(1, Math.min(l.available, i ? qtyOf(i) || 1 : 1));
+  };
+  const wanted = toPc
+    ? avail
+        .filter((l) => !NOT_POSTABLE.has(l.item_key))
+        .map((l) => quoteKey(l.id, spareQty(l), toPc))
+    : [];
+  const missingQuotes = wanted.filter((k) => !(k in quotes)).join(",");
+  useEffect(() => {
+    if (!missingQuotes) return;
+    let live = true;
+    (async () => {
+      for (const k of missingQuotes.split(",")) {
+        const [listing, qty, to] = k.split(":");
+        const q = await quote({ listing, qty: Number(qty), to });
+        if (!live) return;
+        setQuotes((m) => ({ ...m, [k]: q }));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [missingQuotes]);
   useEffect(() => {
     if (!teamId) return;
     let live = true;
@@ -149,6 +260,13 @@ export function Equipment({
           ),
         );
         setQtys(Object.fromEntries(k.items.map((x) => [x.key, x.qty])));
+        setSpares(
+          Object.fromEntries(
+            k.items
+              .filter((x) => x.spare?.listing)
+              .map((x) => [x.key, x.spare!.listing]),
+          ),
+        );
       });
     return () => {
       live = false;
@@ -156,11 +274,42 @@ export function Equipment({
   }, [teamId]);
   // Name, version and cost go along too, so the locked-in email to WTF
   // (0265, `kit-locked-email`) can list the kit without the app's code.
-  const kitRows = (items: EquipmentItem[]) =>
+  // Spare gear: the postage, for the number picked (null = no price yet).
+  const spareCost = (
+    i: EquipmentItem,
+    map: Record<string, string> = spares,
+  ): number | null | undefined => {
+    const id = map[i.key];
+    if (!id) return undefined;
+    const claim = myClaims.find((c) => c.listing === id);
+    if (locked && claim?.postage != null) return Number(claim.postage);
+    const q = toPc ? quotes[quoteKey(id, Math.max(1, qtyOf(i)), toPc)] : null;
+    return q?.cost ?? null;
+  };
+  const kitRows = (
+    items: EquipmentItem[],
+    map: Record<string, string> = spares,
+  ) =>
     items.map((i) => {
       const pick = i.options ? (picks[i.key] ?? startPick(i)) : null;
       const opt = pick != null ? i.options?.[pick] : undefined;
       const qty = qtyOf(i);
+      const id = map[i.key];
+      const l = id ? avail.find((x) => x.id === id) : null;
+      if (id && qty > 0) {
+        const from =
+          l?.from ?? myClaims.find((c) => c.listing === id)?.from ?? "";
+        return {
+          key: i.key,
+          pick,
+          qty,
+          name: i.name,
+          version: opt?.label ?? null,
+          price: `Spare from ${from}: postage only`,
+          cost: spareCost(i, map) ?? 0,
+          spare: { listing: id, from },
+        };
+      }
       return {
         key: i.key,
         pick,
@@ -184,6 +333,7 @@ export function Equipment({
       items,
       (i) => picks[i.key] ?? startPick(i),
       qtyOf,
+      (i) => spareCost(i),
     );
     const { data, error } = await createClient().rpc("save_team_kit", {
       p_team: teamId,
@@ -214,6 +364,7 @@ export function Equipment({
       items,
       (i) => picks[i.key] ?? startPick(i),
       qtyOf,
+      (i) => spareCost(i),
     );
     const { data: demoId, error } = await createClient().rpc("lock_demo_kit", {
       p_name: who.name,
@@ -453,6 +604,78 @@ export function Equipment({
   // never hidden while building a kit (Kai, 11 Nov 2026).
   const hidden = !!teamId && stored && !buildingAny;
 
+  // Spare gear picked in the kit, for lock-in.
+  const pickedSpares = (items: EquipmentItem[]) =>
+    items.filter((i) => spares[i.key] && qtyOf(i) > 0);
+  // Lock in: with spare gear, ask where to send it first (then the grant
+  // agreement, whose signing locks the kit and holds the spare gear).
+  function startLock(items: EquipmentItem[]) {
+    if (teamId && pickedSpares(items).length) setShipOpen(true);
+    else setAgreementOpen(true);
+  }
+  // The address's postcode prices the postage from here on.
+  async function shipTo(s: Ship, items: EquipmentItem[]) {
+    setShip(s);
+    setShipOpen(false);
+    setToPc(s.postcode);
+    const got: Record<string, Quote> = {};
+    for (const i of pickedSpares(items)) {
+      const k = quoteKey(spares[i.key], Math.max(1, qtyOf(i)), s.postcode);
+      if (quotes[k]) continue;
+      got[k] = await quote({
+        listing: spares[i.key],
+        qty: Math.max(1, qtyOf(i)),
+        to: s.postcode,
+      });
+    }
+    setQuotes((m) => ({ ...m, ...got }));
+    setAgreementOpen(true);
+  }
+  async function claimSpares(items: EquipmentItem[]): Promise<string | null> {
+    if (!teamId) return null;
+    const list = pickedSpares(items).map((i) => ({
+      listing: spares[i.key],
+      qty: qtyOf(i),
+      postage: spareCost(i),
+    }));
+    if (!list.length) return null;
+    const { error } = await createClient().rpc("claim_spare_gear", {
+      p_team: teamId,
+      p_claims: list,
+      p_ship: ship,
+    });
+    setSpareTick((t) => t + 1);
+    if (error) {
+      await unlockKit();
+      return error.message;
+    }
+    return null;
+  }
+  // Not posted after 14 days: swap it for a new one in the locked kit.
+  async function swapSpare(c: MyClaim, items: EquipmentItem[]) {
+    if (!teamId) return null;
+    const i = items.find((x) => x.key === c.item_key);
+    if (!i) return "That item isn't in the kit.";
+    const map = { ...spares };
+    delete map[i.key];
+    const [row] = kitRows([i], map);
+    const { total } = kitTotal(
+      items,
+      (x) => picks[x.key] ?? startPick(x),
+      qtyOf,
+      (x) => spareCost(x, map),
+    );
+    const { error } = await createClient().rpc("swap_spare_claim", {
+      p_claim: c.id,
+      p_item: row,
+      p_total: Math.round(total),
+    });
+    if (error) return error.message;
+    setSpares(map);
+    setSpareTick((t) => t + 1);
+    return null;
+  }
+
   return (
     <div className="space-y-6">
       {teamId && !buildingAny && (
@@ -498,8 +721,89 @@ export function Equipment({
                 building || base ? (picks[i.key] ?? startPick(i)) : undefined
               }
               kitQty={building && priced(i) ? qtyOf(i) : undefined}
-              onKitQty={(n) => setQtys((q) => ({ ...q, [i.key]: n }))}
-              onPick={(n) => setPicks((p) => ({ ...p, [i.key]: n }))}
+              onKitQty={(n) => {
+                const l = spareOf(i);
+                setQtys((q) => ({
+                  ...q,
+                  [i.key]: l ? Math.min(n, l.available) : n,
+                }));
+              }}
+              onPick={(n) => {
+                setPicks((p) => ({ ...p, [i.key]: n }));
+                // Another version: not the spare one any more.
+                const l = spareOf(i);
+                if (l && l.version !== (i.options?.[n]?.label ?? null))
+                  setSpares((m) => withoutKey(m, i.key));
+              }}
+              priceOverride={(() => {
+                if (!building || !spares[i.key]) return undefined;
+                const c = spareCost(i);
+                return c == null
+                  ? "Postage: working it out…"
+                  : `Postage ~$${c.toFixed(2)} (spare)`;
+              })()}
+              spareChips={(() => {
+                if (!building || !teamId) return undefined;
+                const claim = claimOf(i);
+                if (kitLocked && claim && spares[i.key])
+                  return (
+                    <p className="mt-1.5 text-xs font-semibold text-navy">
+                      ✓ Spare from {claim.from}
+                    </p>
+                  );
+                const list = avail.filter(
+                  (l) => l.item_key === i.key && !NOT_POSTABLE.has(l.item_key),
+                );
+                if (!list.length) return undefined;
+                return (
+                  <SpareChips
+                    listings={list}
+                    qtyFor={spareQty}
+                    to={toPc}
+                    quotes={quotes}
+                    chosen={spares[i.key] ?? null}
+                    locked={kitLocked}
+                    onChoose={(l) => {
+                      if (!l) {
+                        setSpares((m) => withoutKey(m, i.key));
+                        return;
+                      }
+                      setSpares((m) => ({ ...m, [i.key]: l.id }));
+                      const v = (i.options ?? []).findIndex(
+                        (o) => o.label === l.version,
+                      );
+                      if (v >= 0) setPicks((p) => ({ ...p, [i.key]: v }));
+                      setQtys((q) => ({
+                        ...q,
+                        [i.key]: Math.max(
+                          1,
+                          Math.min(l.available, qtyOf(i) || 1),
+                        ),
+                      }));
+                    }}
+                  />
+                );
+              })()}
+              offer={
+                teamId && !building
+                  ? (opt, owned) =>
+                      NOT_POSTABLE.has(i.key) ? null : (
+                        <OfferSpare
+                          teamId={teamId}
+                          itemKey={i.key}
+                          invKey={invKey(i, opt)}
+                          version={opt?.label ?? null}
+                          name={i.name}
+                          have={owned.quantity}
+                          listing={
+                            mySpare.find((l) => l.inv_key === invKey(i, opt)) ??
+                            null
+                          }
+                          onChanged={() => setSpareTick((t) => t + 1)}
+                        />
+                      )
+                  : undefined
+              }
               kitLocked={kitLocked}
               blockedBy={
                 building && !essential(i) && !essentialsDone
@@ -591,6 +895,7 @@ export function Equipment({
                     items={kitItems}
                     pickOf={(i) => picks[i.key] ?? startPick(i)}
                     qtyOf={qtyOf}
+                    spareCostOf={(i) => spareCost(i)}
                   >
                     {!essentialsDone && !kitLocked && (
                       <p className="mt-2 rounded-lg bg-pink/15 px-2.5 py-1.5 text-xs leading-snug text-white">
@@ -630,9 +935,35 @@ export function Equipment({
                         canLock={essentialsDone}
                         confirming={false}
                         onSave={() => saveKit(kitItems, false)}
-                        onLock={() => setAgreementOpen(true)}
+                        onLock={() => startLock(kitItems)}
                         onCancel={() => setConfirmLock(false)}
                         onUnlock={unlockKit}
+                      />
+                    )}
+                    {teamId && !kitLocked && avail.length > 0 && (
+                      <SparePostcodeLine
+                        postcode={toPc}
+                        onChange={(pc) => {
+                          setToPc(pc);
+                          if (teamId) savePostcode(teamId, pc);
+                        }}
+                      />
+                    )}
+                    {teamId && kitLocked && (
+                      <SpareClaimsStatus
+                        claims={myClaims}
+                        onSwap={(c) => swapSpare(c, kitItems)}
+                      />
+                    )}
+                    {shipOpen && (
+                      <ShipAddressSheet
+                        items={pickedSpares(kitItems).map(
+                          (i) =>
+                            `${qtyOf(i)} ${i.name.toLowerCase()} from ${spareOf(i)?.from ?? "another community"}`,
+                        )}
+                        start={ship}
+                        onDone={(s) => shipTo(s, kitItems)}
+                        onClose={() => setShipOpen(false)}
                       />
                     )}
                     {teamId && kitReady && kitLocked && (
@@ -651,7 +982,9 @@ export function Equipment({
                         askEmail={!teamId}
                         beforeSign={async (who) => {
                           if (teamId) {
-                            const error = await saveKit(kitItems, true);
+                            const error =
+                              (await saveKit(kitItems, true)) ??
+                              (await claimSpares(kitItems));
                             return error ? { error } : {};
                           }
                           return sendDemoKit(kitItems, who);
@@ -735,6 +1068,9 @@ function kitTotal(
   items: EquipmentItem[],
   pickOf: (i: EquipmentItem) => number,
   qtyOf: (i: EquipmentItem) => number,
+  // Spare gear from another community: its postage (null = no price yet,
+  // undefined = not spare).
+  spareCostOf?: (i: EquipmentItem) => number | null | undefined,
 ) {
   let total = 0;
   const unpriced: string[] = [];
@@ -742,6 +1078,13 @@ function kitTotal(
     const opt = i.options?.[pickOf(i)];
     const n = qtyOf(i);
     if (n === 0) continue;
+    const sc = spareCostOf?.(i);
+    if (sc !== undefined) {
+      if (sc === null)
+        unpriced.push(`postage for the spare ${i.name.toLowerCase()}`);
+      else total += sc;
+      continue;
+    }
     const c = kitCost(i, opt, n);
     if (c === null)
       unpriced.push(
@@ -756,7 +1099,12 @@ function kitTotal(
 
 type SavedKit = {
   team_id: string;
-  items: { key: string; pick: number | null; qty: number }[];
+  items: {
+    key: string;
+    pick: number | null;
+    qty: number;
+    spare?: { listing: string; from: string };
+  }[];
   portable: boolean;
   total: number | null;
   saved_at: string;
@@ -935,14 +1283,16 @@ function KitTotal({
   items,
   pickOf,
   qtyOf,
+  spareCostOf,
   children,
 }: {
   items: EquipmentItem[];
   pickOf: (i: EquipmentItem) => number;
   qtyOf: (i: EquipmentItem) => number;
+  spareCostOf?: (i: EquipmentItem) => number | null | undefined;
   children?: ReactNode; // save bar, essentials note
 }) {
-  const { total, unpriced } = kitTotal(items, pickOf, qtyOf);
+  const { total, unpriced } = kitTotal(items, pickOf, qtyOf, spareCostOf);
 
   const money = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
   const gap = total - EQUIPMENT_GRANT; // > 0: to cover; < 0: left over
@@ -1072,7 +1422,15 @@ function EquipmentRow({
   portable = false,
   kitLocked = false,
   blockedBy,
+  offer,
+  spareChips,
+  priceOverride,
 }: {
+  // "Not using this" (offer it to another community), on inventory rows.
+  offer?: (opt: Option | undefined, owned: Owned) => ReactNode;
+  // Building a kit: spare gear on offer from other communities.
+  spareChips?: ReactNode;
+  priceOverride?: string; // a spare is picked: its postage instead of the price
   kitLocked?: boolean; // the community locked its kit in: read-only
   // Essentials still at 0: + on an extra explains why it can't be added yet
   // (Kai, 23 Nov 2026), else undefined.
@@ -1182,10 +1540,11 @@ function EquipmentRow({
             {!noAbout && !hoverAbout && (
               <span className="block text-sm text-stone-600">{item.about}</span>
             )}
-            {((opt ? opt.price : item.price) ||
+            {(priceOverride ||
+              (opt ? opt.price : item.price) ||
               (kitQty !== undefined && onKitQty)) && (
               <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-navy">
-                {opt ? opt.price : item.price}
+                {priceOverride ?? (opt ? opt.price : item.price)}
                 {matched && (
                   <span
                     className="text-pink-ink"
@@ -1259,6 +1618,7 @@ function EquipmentRow({
                 .
               </span>
             )}
+            {spareChips}
             {item.parts && (
               <ul className="mt-1 space-y-0.5">
                 {item.parts.map((part) => (
@@ -1601,6 +1961,7 @@ function EquipmentRow({
             >
               Location
             </button>
+            {offer?.(opt, owned)}
           </p>
         )}
         {locating && onOwned && (
@@ -1745,3 +2106,69 @@ function StepText({
     </>
   );
 }
+
+// Where spare gear postage is priced to (the community's postcode until the
+// delivery address is given at lock-in).
+function SparePostcodeLine({
+  postcode,
+  onChange,
+}: {
+  postcode: string | null;
+  onChange: (pc: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState("");
+  return (
+    <p className="mt-2 text-[11px] leading-snug text-white/60">
+      Spare gear from other communities costs only the postage.{" "}
+      {editing ? (
+        <>
+          Your postcode:{" "}
+          <input
+            autoFocus
+            value={v}
+            inputMode="numeric"
+            maxLength={4}
+            onChange={(e) => setV(e.target.value.replace(/\D/g, ""))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && /^\d{4}$/.test(v)) {
+                onChange(v);
+                setEditing(false);
+              }
+              if (e.key === "Escape") setEditing(false);
+            }}
+            className="w-14 rounded bg-white/15 px-1 text-white"
+          />{" "}
+          <button
+            type="button"
+            disabled={!/^\d{4}$/.test(v)}
+            onClick={() => {
+              onChange(v);
+              setEditing(false);
+            }}
+            className="font-semibold text-white hover:underline disabled:opacity-50"
+          >
+            Save
+          </button>
+        </>
+      ) : (
+        <>
+          Priced to {postcode ?? "your postcode"}.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setV(postcode ?? "");
+              setEditing(true);
+            }}
+            className="font-semibold text-white/80 hover:text-white hover:underline"
+          >
+            Change
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+const withoutKey = <T,>(m: Record<string, T>, key: string) =>
+  Object.fromEntries(Object.entries(m).filter(([k]) => k !== key));
