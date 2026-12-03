@@ -6,7 +6,7 @@ export type Parcel = { l: number; w: number; h: number; kg: number };
 
 // One item's parcel (cm, kg) for each piece of equipment (Kai: "I set a
 // standard size and weight for every equipment item … the giving team can
-// change it"). Keys are inventory keys ("signs:best") or item keys; several
+// change it"). Soft things (bags, covers) are sized folded up. Keys are inventory keys ("signs:best") or item keys; several
 // of one item stack (height and weight × how many).
 export const PARCELS: Record<string, Parcel> = {
   "table:budget": { l: 95, w: 76, h: 9, kg: 14 }, // 6ft trestle, folded in half
@@ -17,15 +17,15 @@ export const PARCELS: Record<string, Parcel> = {
   viewing_devices: { l: 40, w: 30, h: 6, kg: 2.2 }, // laptop, padded
   "table_banner:best": { l: 40, w: 30, h: 5, kg: 0.6 }, // folded fabric
   "table_banner:diy": { l: 60, w: 43, h: 3, kg: 0.8 },
-  sign_carry_bag: { l: 60, w: 45, h: 2, kg: 0.4 },
+  sign_carry_bag: { l: 35, w: 25, h: 4, kg: 0.4 }, // soft: folded
   headphone_splitters: { l: 10, w: 8, h: 2, kg: 0.05 },
-  kit_bag: { l: 45, w: 30, h: 20, kg: 1.5 },
+  kit_bag: { l: 40, w: 30, h: 10, kg: 1.2 }, // soft: squashed flat
   "a_frame:budget": { l: 92, w: 62, h: 6, kg: 6 },
   "a_frame:best": { l: 92, w: 62, h: 6, kg: 7 },
   "standup_banner:budget": { l: 88, w: 12, h: 12, kg: 3.5 },
   "standup_banner:best": { l: 90, w: 15, h: 15, kg: 4 },
   hand_trolley: { l: 75, w: 45, h: 12, kg: 7 },
-  sign_pole_bag: { l: 82, w: 12, h: 6, kg: 0.3 },
+  sign_pole_bag: { l: 25, w: 15, h: 3, kg: 0.2 }, // soft: folded (Kai, 3 Dec 2026)
   video_player_box: { l: 33, w: 33, h: 6, kg: 0.6 },
   reaction_tv: { l: 82, w: 52, h: 12, kg: 5.5 },
   spring_clamps: { l: 18, w: 10, h: 4, kg: 0.15 },
@@ -34,7 +34,7 @@ export const PARCELS: Record<string, Parcel> = {
   lanyards: { l: 15, w: 10, h: 0.3, kg: 0.03 },
   vr_headset: { l: 25, w: 20, h: 15, kg: 0.7 },
   lav_mic: { l: 12, w: 8, h: 4, kg: 0.1 },
-  video_station_covers: { l: 40, w: 30, h: 3, kg: 0.4 },
+  video_station_covers: { l: 30, w: 25, h: 3, kg: 0.4 }, // soft: folded
   media_wall: { l: 95, w: 22, h: 22, kg: 7 },
   sign_poles: { l: 120, w: 8, h: 8, kg: 1.2 }, // too long for Australia Post
   bell: { l: 12, w: 12, h: 10, kg: 0.3 },
