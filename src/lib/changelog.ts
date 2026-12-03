@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Event graphics: add a partner organisation's logo. It sits right beside the We The Free logo in every style, with a line or × between them, and a white or navy box if it needs one. Logos stay on your device, and the last few are kept for next time.",
+      },
+      {
+        level: "organiser",
         text: "Signing the grant agreement now takes you straight to the bank details form, right under your signature. The public Build Your Kit demo shows it too, but saves nothing.",
       },
       {

@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Two photo-led styles for the graphic maker, rebuilt from templates Kai
 // sent (5 Nov 2026):
 // - "Big photo": the photo fills the page, a huge serif heading across the
@@ -385,6 +386,7 @@ export function drawBigPhoto(canvas: HTMLCanvasElement, o: Common) {
   if (o.mark) {
     const m = Math.round(78 * u);
     ctx.drawImage(o.mark, w - pad - m, h - pad - m, m, m);
+    noteBrand(ctx, w - pad - m, h - pad - m, m, m);
   }
 }
 
@@ -460,6 +462,7 @@ export function drawPhotoDetails(canvas: HTMLCanvasElement, o: Common) {
   if (o.mark) {
     const m = Math.round(84 * u);
     ctx.drawImage(o.mark, w - pad - m, 80 * u, m, m);
+    noteBrand(ctx, w - pad - m, 80 * u, m, m);
   }
 
   ctx.textBaseline = "alphabetic";

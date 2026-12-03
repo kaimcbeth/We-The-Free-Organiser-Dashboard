@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Style 10 in the graphic maker (Kai, 13 Nov 2026: "a 3 format graphic
 // generator template for vegan dinner in the park"; 3 format = landscape
 // photo, portrait photo or no photo, like style 9). A warm evening in the
@@ -531,6 +532,7 @@ function logo(
   t2.fillStyle = CREAM;
   t2.fillRect(0, 0, m, m);
   ctx.drawImage(tint, x, y);
+  noteBrand(ctx, x, y, m, m);
 }
 
 export function drawPark(canvas: HTMLCanvasElement, o: Options) {

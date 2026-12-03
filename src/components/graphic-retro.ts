@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Style 11 in the graphic maker (Kai, 2 Dec 2026: book covers as design
 // inspiration, first a retro paperback; "should have wtf branding though").
 // WTF yellow with grain, a chunky soft serif heading in navy with a thick
@@ -465,6 +466,7 @@ export function drawRetro(canvas: HTMLCanvasElement, o: Options) {
     ctx.stroke();
     const m = markSize * 0.72;
     ctx.drawImage(o.mark, cx - m / 2, cy - m / 2, m, m);
+    noteBrand(ctx, cx - markSize / 2, cy - markSize / 2, markSize, markSize);
     ctx.restore();
   };
   badge();

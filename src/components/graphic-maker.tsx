@@ -1,6 +1,11 @@
 "use client";
 
-import { drawLogoBadge } from "./logo-badge";
+import { clearBrand, drawLogoBadge, noteBrand } from "./logo-badge";
+import {
+  drawPartnerLogo,
+  PartnerLogoControls,
+  type PartnerLogo,
+} from "@/components/partner-logo";
 import { SaveToPlanner } from "@/components/save-to-planner";
 import { StockPhotoSearch } from "@/components/stock-photo-search";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -323,6 +328,14 @@ function draw(
     if (logo) {
       ctx.textBaseline = "middle";
       ctx.fillText(community, nameX, pad + logoH / 2);
+      // The name is part of the brand block: a partner logo goes after it.
+      noteBrand(
+        ctx,
+        pad,
+        pad,
+        nameX - pad + ctx.measureText(community).width,
+        logoH,
+      );
       ctx.textBaseline = "top";
     } else ctx.fillText(community, pad, pad + 44 * u);
   }
@@ -541,6 +554,8 @@ export function GraphicMaker({
   const [reload, setReload] = useState(0); // bumped after an upload
   // Moving and zooming photos (the frame lives on each image).
   const [frameTick, setFrameTick] = useState(0);
+  // Another organisation's logo drawn over any style (from the device).
+  const [partner, setPartner] = useState<PartnerLogo | null>(null);
   const [active, setActive] = useState(0); // photo the zoom slider works on
   const dragRef = useRef<{
     img: HTMLImageElement;
@@ -701,6 +716,7 @@ export function GraphicMaker({
     const pics = shape === "none" ? [] : imgs;
     const photo = pics[0] ?? null;
     const placeholder = shape !== "none" && !photo;
+    clearBrand(canvas.current);
     const common = { w, h, t: texts, mark, photo, shape, placeholder, colours };
     if (style === "christmas") {
       drawChristmas(canvas.current, common);
@@ -745,8 +761,10 @@ export function GraphicMaker({
         placeholder,
         colours,
       });
+    if (partner) drawPartnerLogo(canvas.current, partner);
   }, [
     open,
+    partner,
     size,
     event,
     tz,
@@ -956,6 +974,11 @@ export function GraphicMaker({
                   ))}
                 </div>
               )}
+              <PartnerLogoControls
+                teamId={event.teamId}
+                value={partner}
+                onChange={setPartner}
+              />
 
               <div
                 className={`relative mt-3 flex justify-center rounded-2xl p-3 ${dropping ? "bg-pink/20 ring-2 ring-pink" : "bg-stone-100"}`}

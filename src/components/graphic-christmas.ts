@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Style 9 in the graphic maker (Kai, 11 Nov 2026: a retro "Christmas Party"
 // poster he liked, "should be able to use a photo inside", then "make an
 // option for landscape photo, portrait photo or no photo"): flat Christmas
@@ -558,5 +559,6 @@ export function drawChristmas(canvas: HTMLCanvasElement, o: Options) {
     t2.fillStyle = CREAM;
     t2.fillRect(0, 0, m, m);
     ctx.drawImage(tint, 36 * u, 36 * u);
+    noteBrand(ctx, 36 * u, 36 * u, m, m);
   }
 }

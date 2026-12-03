@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Style 7 in the graphic maker (Kai, 11 Nov 2026: "a very synthwave New
 // Year's Eve graphic"): a neon sunset sky with stars, a striped retro sun
 // sinking behind dark mountains, a glowing pink grid floor running to the
@@ -615,6 +616,7 @@ export function drawSynthwave(canvas: HTMLCanvasElement, o: Options) {
     ctx.shadowColor = "rgba(255,71,185,0.7)";
     ctx.shadowBlur = 18 * u;
     ctx.drawImage(o.mark, w - m - s, m - 8 * u, s, s);
+    noteBrand(ctx, w - m - s, m - 8 * u, s, s, true);
     ctx.restore();
   }
 

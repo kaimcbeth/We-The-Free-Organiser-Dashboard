@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // Style 6 in the graphic maker, rebuilt from a Kittl poster Kai picked
 // (6 Nov 2026): huge heading running up the left side, a block of rough
 // diagonal stripes, the photo under it, a bold line under the photo, then a
@@ -343,6 +344,7 @@ export function drawStripes(canvas: HTMLCanvasElement, o: Options) {
     ctx.fillStyle = bg;
     ctx.fillRect(right - s - pad * 2, m, s + pad * 2, s + pad * 2);
     ctx.drawImage(o.mark, right - s - pad, m + pad, s, s);
+    noteBrand(ctx, right - s - pad, m + pad, s, s);
   }
 
   // Bold line, then the list and the date/place, all sitting on the bottom.

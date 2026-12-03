@@ -1,3 +1,4 @@
+import { noteBrand } from "./logo-badge";
 // The "Coming soon" style for the graphic maker: a huge condensed heading
 // top-left, the site name running down the right edge, three loose rings
 // bottom-left and the event name, a small line and the date bottom-right,
@@ -178,6 +179,7 @@ export function drawTeaser(
   if (o.mark) {
     const m = Math.round(64 * u);
     ctx.drawImage(o.mark, sx - m / 2, sy, m, m);
+    noteBrand(ctx, sx - m / 2, sy, m, m);
     sy += m + 22 * u;
   }
   ctx.save();
