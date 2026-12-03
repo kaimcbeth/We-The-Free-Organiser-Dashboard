@@ -302,7 +302,15 @@ function OfferSheet({
           </div>
           {qty > 1 && (
             <p className="mt-1 text-xs text-stone-500">
-              Several go in one parcel, stacked.
+              All {qty} stacked in one parcel:{" "}
+              <b className="font-semibold text-navy">
+                {Math.round(Math.max(dims.l, dims.w))} ×{" "}
+                {Math.round(Math.min(dims.l, dims.w))} ×{" "}
+                {Math.round(dims.h * qty * 10) / 10} cm,{" "}
+                {Math.round(dims.kg * qty * 100) / 100} kg
+              </b>
+              . Another community can take fewer; the postage is worked out for
+              the number they pick.
             </p>
           )}
           {tooBig && (
