@@ -660,7 +660,11 @@ export async function setPreviewRegion(regionId: string): Promise<void> {
 // God Mode: preview the app as another role (null = back to God Mode).
 export async function setViewAs(
   role:
-    ViewRole | "new_organiser" | "new_organiser_new" | "new_core_team" | null,
+    | ViewRole
+    | "new_organiser"
+    | "new_organiser_new"
+    | "new_core_team"
+    | null,
 ): Promise<void> {
   const { supabase, organiser } = await getStaff();
   if (organiser?.access !== "god") return;

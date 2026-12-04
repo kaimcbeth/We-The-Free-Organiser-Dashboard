@@ -5,7 +5,11 @@
 //   attendee   has been to events but has no account
 //   new_member only for God Mode's "View as": a member seeing the tutorial
 export type Access =
-  "god" | "community_manager" | "regional_lead" | "organiser" | "core_team";
+  | "god"
+  | "community_manager"
+  | "regional_lead"
+  | "organiser"
+  | "core_team";
 export type ViewRole = Access | "member" | "new_member" | "attendee";
 
 export const ROLE_LABEL: Record<ViewRole, string> = {

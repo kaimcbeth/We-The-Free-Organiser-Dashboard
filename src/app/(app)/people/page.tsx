@@ -282,7 +282,8 @@ export default async function PeoplePage({
             title: t.title,
             people: (
               (trainedRows as
-                { person_id: string; training_key: string }[] | null) ?? []
+                | { person_id: string; training_key: string }[]
+                | null) ?? []
             )
               .filter((r) => r.training_key === t.key)
               .flatMap((r) => {

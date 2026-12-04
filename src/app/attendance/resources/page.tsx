@@ -9,9 +9,7 @@ export default async function CoreResourcesPage() {
       ? null
       : organiser.team_id;
   const { data: team } = teamId
-    ? await (
-        await createClient()
-      )
+    ? await (await createClient())
         .from("teams")
         .select("slug")
         .eq("id", teamId)

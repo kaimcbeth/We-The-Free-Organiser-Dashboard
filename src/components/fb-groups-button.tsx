@@ -116,7 +116,13 @@ export function FbGroupsButton({
 }
 
 type Browser =
-  "chrome" | "brave" | "edge" | "firefox" | "safari" | "ios" | "android";
+  | "chrome"
+  | "brave"
+  | "edge"
+  | "firefox"
+  | "safari"
+  | "ios"
+  | "android";
 
 const BROWSERS: { id: Browser; label: string; steps: string[] }[] = [
   {

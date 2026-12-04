@@ -14,9 +14,7 @@ export default async function ResourcesPage() {
       ? null
       : organiser.team_id;
   const { data: team } = teamId
-    ? await (
-        await createClient()
-      )
+    ? await (await createClient())
         .from("teams")
         .select("slug, name, whatsapp_url")
         .eq("id", teamId)

@@ -6,7 +6,8 @@ import { setViewAs } from "@/app/actions";
 // Shown on member pages while God Mode is previewing as a member.
 export async function PreviewBanner() {
   const as = (await cookies()).get(VIEW_AS_COOKIE)?.value as
-    ViewRole | undefined;
+    | ViewRole
+    | undefined;
   if (as !== "member" && as !== "new_member") return null;
   return (
     <form

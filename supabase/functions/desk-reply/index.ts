@@ -5,6 +5,13 @@
 // shows it as grey text, Kai accepts it with Tab, then sends it himself.
 // God accounts only (the desk is God only). verify_jwt on.
 // Needs ANTHROPIC_API_KEY; optional DESK_REPLY_MODEL (default Sonnet).
+//
+// v2 (Kai, 4 Dec 2026: "upload lots of examples of my voice to tune the
+// auto-replies … show how much it changes depending on how many examples"):
+// reads Kai's own examples from desk_voice (own rows), picks the ones most
+// like the message being answered plus the most recent, and shows them to
+// the model. {preview: {message}} answers a made-up message with 0, 10, 50
+// and all the examples, for the My voice menu.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -20,6 +27,94 @@ const json = (body: unknown, status = 200) =>
   });
 const clip = (s: string | null | undefined, n: number) =>
   (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+type Example = {
+  prompt: string | null;
+  body: string;
+  sent_at: string | null;
+  hash: string;
+};
+
+const words = (s: string) =>
+  new Set(
+    (s.toLowerCase().match(/[a-z\u00c0-\u024f']{3,}/g) ?? []).filter(
+      (w) => !STOP.has(w),
+    ),
+  );
+const STOP = new Set(
+  "the and for you are but not all can her was one our out has have this that with what when your from they will just about there their would could should been were them then than into its it's i'm don't".split(
+    " ",
+  ),
+);
+
+// Up to `max` examples: the closest to what's being answered, then the
+// most recent.
+function pick(pool: Example[], about: string, max = 80): Example[] {
+  if (pool.length <= max) return pool;
+  const want = words(about);
+  const scored = pool
+    .map((e, i) => {
+      const have = words(`${e.prompt ?? ""} ${e.body}`);
+      let hit = 0;
+      for (const w of want) if (have.has(w)) hit++;
+      return { e, i, score: want.size ? hit / Math.sqrt(have.size + 4) : 0 };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.round(max * 0.6));
+  const chosen = new Set(scored.map((x) => x.e.hash));
+  const recent = [...pool]
+    .sort((a, b) => (b.sent_at ?? "").localeCompare(a.sent_at ?? ""))
+    .filter((e) => !chosen.has(e.hash))
+    .slice(0, max - chosen.size);
+  return [...scored.map((x) => x.e), ...recent];
+}
+
+function examplesText(list: Example[]) {
+  if (!list.length) return "";
+  return `Real examples of how Kai writes (the message he was answering, then his reply):
+
+${list
+  .map(
+    (e) =>
+      `${e.prompt ? `Them: ${clip(e.prompt, 300)}\n` : ""}Kai: ${e.body.slice(0, 500)}`,
+  )
+  .join("\n---\n")}
+
+Copy Kai's style from these examples: length, capitals, punctuation, emoji, greetings, sign-offs, the words he uses. They beat any general guidance below about style.
+
+`;
+}
+
+async function ask(key: string, prompt: string) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: Deno.env.get("DESK_REPLY_MODEL") ?? "claude-sonnet-5-5",
+      max_tokens: 300,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) {
+    console.error(res.status, await res.text());
+    return null;
+  }
+  const out = await res.json();
+  const text = (out.content ?? [])
+    .filter((c: { type: string }) => c.type === "text")
+    .map((c: { text: string }) => c.text)
+    .join("")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+  return text === "NONE" ? "" : text.slice(0, 1000);
+}
+
+const RULES = `Usually one or two short sentences, like a real text. Australian spelling. No em dashes. Don't promise things, dates or money Kai hasn't already agreed to; if it needs his decision, acknowledge and say he'll get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -45,6 +140,47 @@ Deno.serve(async (req) => {
     if (me?.access !== "god") return json({ error: "Not allowed." }, 403);
 
     const body = await req.json();
+
+    // Kai's own examples (RLS: own rows), newest 3,000.
+    const examples: Example[] = [];
+    for (let page = 0; page < 3; page++) {
+      const { data, error } = await asUser
+        .from("desk_voice")
+        .select("prompt, body, sent_at, hash")
+        .order("sent_at", { ascending: false, nullsFirst: false })
+        .range(page * 1000, page * 1000 + 999);
+      if (error || !data?.length) break; // table not there yet = no examples
+      examples.push(...(data as Example[]));
+      if (data.length < 1000) break;
+    }
+
+    if (body?.preview) {
+      const message = clip(body.preview.message, 600);
+      if (!message) return json({ error: "No message." }, 400);
+      // A fixed shuffle (by hash), so "10 examples" is a fair sample.
+      const shuffled = [...examples].sort((a, b) =>
+        a.hash.localeCompare(b.hash),
+      );
+      const counts = [...new Set([0, 10, 50, examples.length])].filter(
+        (n) => n <= examples.length,
+      );
+      const replies = await Promise.all(
+        counts.map(async (n) => {
+          const used = pick(shuffled.slice(0, n), message);
+          const reply = await ask(
+            key,
+            `${examplesText(used)}You're writing a suggested reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). Someone has just sent him this:
+
+Them: ${message}
+
+Write the reply Kai would send. ${RULES}`,
+          );
+          return { n, used: used.length, reply: reply ?? "" };
+        }),
+      );
+      return json({ total: examples.length, replies });
+    }
+
     const chatId = typeof body?.chat === "string" ? body.chat : "";
     if (!chatId) return json({ error: "No chat." }, 400);
 
@@ -79,37 +215,20 @@ Deno.serve(async (req) => {
       )
       .join("\n");
 
-    const prompt = `You're writing a suggested reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). This is his ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && who[chat.tag] ? ` with ${who[chat.tag]}` : ""}.
+    const about = msgs
+      .filter((m) => !m.is_mine)
+      .slice(-3)
+      .map((m) => m.body ?? "")
+      .join(" ");
+    const prompt = `${examplesText(pick(examples, about))}You're writing a suggested reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). This is his ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && who[chat.tag] ? ` with ${who[chat.tag]}` : ""}.
 
 ${lines}
 
-Write the next message Kai would send. Match how Kai writes in this chat (length, casualness, emoji or not, capitals). Usually one or two short sentences, like a real text. Australian spelling. No dashes. Don't promise things, dates or money Kai hasn't already agreed to; if it needs his decision, acknowledge and say he'll get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
+Write the next message Kai would send. Match how Kai writes. ${RULES}`;
 
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: Deno.env.get("DESK_REPLY_MODEL") ?? "claude-sonnet-5-5",
-        max_tokens: 300,
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-    if (!res.ok) {
-      console.error(res.status, await res.text());
-      return json({ error: "No suggestion right now." }, 502);
-    }
-    const out = await res.json();
-    const text = (out.content ?? [])
-      .filter((c: { type: string }) => c.type === "text")
-      .map((c: { text: string }) => c.text)
-      .join("")
-      .trim()
-      .replace(/^["']|["']$/g, "");
-    return json({ reply: text === "NONE" ? "" : text.slice(0, 1000) });
+    const reply = await ask(key, prompt);
+    if (reply === null) return json({ error: "No suggestion right now." }, 502);
+    return json({ reply });
   } catch (e) {
     console.error(e);
     return json({ error: "No suggestion right now." }, 500);

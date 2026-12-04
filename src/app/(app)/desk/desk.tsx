@@ -8,6 +8,7 @@ import { TaskDoneBox } from "@/components/task-done-box";
 import { ago, chatHref } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
+import { VoiceMenu } from "./desk-voice";
 
 export type DeskEmail = {
   msg_id: string;
@@ -127,6 +128,7 @@ export function Desk({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [done, setDone] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState(!link?.lastSeenAt);
+  const [voice, setVoice] = useState(false);
   // Kai, 4 Dec 2026: read emails and chats in full on the desk.
   const [reading, setReading] = useState<
     { kind: "email"; id: string } | { kind: "chat"; id: string } | null
@@ -264,6 +266,13 @@ export function Desk({
             className="hover:text-white"
           >
             Setup
+          </button>
+          <button
+            type="button"
+            onClick={() => setVoice(true)}
+            className="hover:text-white"
+          >
+            My voice
           </button>
           <Link href="/" className="font-semibold text-white hover:text-yellow">
             Hub →
@@ -582,6 +591,26 @@ export function Desk({
               : undefined
           }
         />
+      )}
+
+      {voice && (
+        <div
+          className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setVoice(false);
+          }}
+        >
+          <div className="relative w-full max-w-2xl">
+            <button
+              type="button"
+              onClick={() => setVoice(false)}
+              className="absolute right-3 top-3 text-sm text-stone-500 hover:text-navy"
+            >
+              Close
+            </button>
+            <VoiceMenu />
+          </div>
+        </div>
       )}
 
       {setup && (

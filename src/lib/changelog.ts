@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "god",
+        text: "My desk → My voice: add your WhatsApp, Messenger or Instagram chat exports (or paste messages) so suggested replies sound like you. See the difference side by side with 0, 10, 50 and all your examples, plus how to export your chats.",
+      },
+      {
+        level: "god",
         text: "My desk: tap a letter or a chat to read it in full right on the desk. Chats show a suggested reply in grey; press Tab or Space to use it, then Enter to send. Whole emails need the updated desk script (Setup).",
       },
       {

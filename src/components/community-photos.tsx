@@ -419,7 +419,6 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
             droppable
             dropLabel="Drop photos to add them to the Photo Hub"
             dropHint="Photos or a .zip of photos. They'll get the event, date, type and tags picked above."
-
             extra={
               uploadEvent
                 ? // Dated and typed by the event.

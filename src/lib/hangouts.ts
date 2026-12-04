@@ -4,7 +4,11 @@
 // speaker notes. Tables hangout_blocks + hangout_plans (0234).
 
 export type Section =
-  "welcome" | "icebreaker" | "exercise" | "announcements" | "closing";
+  | "welcome"
+  | "icebreaker"
+  | "exercise"
+  | "announcements"
+  | "closing";
 
 export type Layout = "title" | "question" | "points" | "agenda";
 
