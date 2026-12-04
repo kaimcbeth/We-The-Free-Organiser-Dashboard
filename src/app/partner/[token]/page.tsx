@@ -12,6 +12,7 @@ type Info = {
   customer_found: boolean;
   domain_prefix: string | null;
   error: string | null;
+  debit_label?: string | null;
 };
 
 export default async function PartnerPage({
@@ -39,6 +40,7 @@ export default async function PartnerPage({
 
   const connectUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/vcard-lightspeed?start=${encodeURIComponent(token)}`;
   const pct = Number(info.percent).toString();
+  const debitUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/vcard-lightspeed?debit=${encodeURIComponent(token)}`;
   const problem =
     sp.error === "declined"
       ? "Lightspeed wasn't connected (the request was cancelled). You can try again below."
@@ -46,7 +48,9 @@ export default async function PartnerPage({
         ? "Something went wrong connecting to Lightspeed. Please try again, or let us know."
         : sp.error === "not_ready"
           ? "We're still finishing the Lightspeed setup on our side. We'll let you know when it's ready."
-          : null;
+          : sp.error === "debit_not_ready"
+            ? "Direct debit isn't switched on yet. We'll let you know when it is."
+            : null;
 
   return (
     <AttendeeShell>
@@ -64,8 +68,8 @@ export default async function PartnerPage({
               ? `${info.domain_prefix}.retail.lightspeed.app`
               : "Your store"}{" "}
             is linked. On the 1st of each month we&apos;ll email you what V-Card
-            members spent last month and the {pct}% donation, with a link to
-            pay. There&apos;s nothing else to do.
+            members spent last month and the {pct}% donation, with a link to pay
+            (or it&apos;s taken by direct debit, if you set that up below).
           </p>
           {!info.customer_found && (
             <p className="mt-3 rounded-xl bg-yellow/90 px-3 py-2 text-sm text-navy">
@@ -76,7 +80,52 @@ export default async function PartnerPage({
             </p>
           )}
         </div>
-      ) : (
+      ) : null}
+
+      {info.connected && (
+        <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-5">
+          <p className="font-semibold text-navy">
+            Pay automatically (optional)
+          </p>
+          {problem && (
+            <p className="mt-2 rounded-xl bg-pink/10 px-3 py-2 text-sm text-navy">
+              {problem}
+            </p>
+          )}
+          {info.debit_label ? (
+            <p className="mt-1 text-sm text-stone-600">
+              Direct debit is set up from <b>{info.debit_label}</b>{" "}
+              <span className="text-cyan-700">✓</span>. Each month&apos;s
+              donation is taken a few days after your statement email. You can
+              cancel any time by letting us know.
+            </p>
+          ) : sp.debit === "done" ? (
+            <p className="mt-1 text-sm text-stone-600">
+              Thanks! Your direct debit is being set up. It&apos;ll show here in
+              a minute or two.
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-stone-600">
+                Rather not pay each month&apos;s invoice? Set up a direct debit
+                once and we&apos;ll take the {pct}% donation automatically after
+                each statement. You still get the email first, with the figures.
+              </p>
+              <a
+                href={debitUrl}
+                className="mt-3 inline-block rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white"
+              >
+                Set up direct debit
+              </a>
+              <p className="mt-2 text-xs text-stone-500">
+                Secured by Stripe. You&apos;ll need your BSB and account number.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
+      {info.connected ? null : (
         <>
           <p className="mt-2 text-stone-600">
             Thank you for supporting grassroots animal advocacy. Connecting your

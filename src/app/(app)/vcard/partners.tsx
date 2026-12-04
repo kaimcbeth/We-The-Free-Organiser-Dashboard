@@ -28,6 +28,10 @@ type Statement = {
   paid_via: string | null;
   paid_by_name: string | null;
   error: string | null;
+  stripe_invoice_id?: string | null;
+  invoice_pdf?: string | null;
+  pay_status?: string | null;
+  pay_error?: string | null;
 };
 
 type Partner = {
@@ -44,6 +48,8 @@ type Partner = {
   customer_found: boolean;
   connected_at: string | null;
   connection_error: string | null;
+  debit_label?: string | null;
+  debit_set_at?: string | null;
   statements: Statement[];
 };
 
@@ -207,8 +213,21 @@ function PartnerCard({
       p_statement: s.id,
       p_paid: paid,
     });
+    if (!error && paid && s.stripe_invoice_id)
+      await callFunction({ action: "settle", statementId: s.id });
     setBusy(null);
     if (error) setNote(error.message);
+    reload();
+  }
+
+  async function stopDebit() {
+    if (
+      !confirm(
+        `Stop direct debit for ${p.name}? Next month's statement will have a Pay now link instead.`,
+      )
+    )
+      return;
+    await createClient().rpc("vcard_stop_debit", { p_id: p.id });
     reload();
   }
 
@@ -252,6 +271,18 @@ function PartnerCard({
               : " · no email yet"}
             {p.auto_send && " · emails automatically"}
           </p>
+          {p.debit_label && (
+            <p className="text-sm text-navy">
+              Direct debit · {p.debit_label}{" "}
+              <button
+                type="button"
+                onClick={stopDebit}
+                className="text-xs text-muted-foreground underline"
+              >
+                Stop
+              </button>
+            </p>
+          )}
         </div>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}
@@ -339,10 +370,37 @@ function PartnerCard({
                       : ""}
                     {" · "}
                     {s.paid_at
-                      ? `paid ${day(s.paid_at)}${s.paid_via === "stripe" ? " online" : ""}`
-                      : s.emailed_at
-                        ? `sent ${day(s.emailed_at)}`
-                        : "not sent"}
+                      ? `paid ${day(s.paid_at)}${
+                          s.paid_via === "stripe"
+                            ? " online"
+                            : s.paid_via === "direct_debit"
+                              ? " by direct debit"
+                              : ""
+                        }`
+                      : s.pay_status === "debit"
+                        ? "direct debit under way"
+                        : s.emailed_at
+                          ? `sent ${day(s.emailed_at)}`
+                          : "not sent"}
+                    {(s.pay_url || s.invoice_pdf) && (
+                      <>
+                        {" · "}
+                        <a
+                          href={s.invoice_pdf ?? s.pay_url!}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline"
+                        >
+                          Invoice
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
+                {!s.paid_at && s.pay_status === "failed" && (
+                  <div className="text-sm text-red-600">
+                    Payment didn&apos;t go through
+                    {s.pay_error ? `: ${s.pay_error}` : "."}
                   </div>
                 )}
               </div>

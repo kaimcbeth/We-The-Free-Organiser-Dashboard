@@ -57,6 +57,10 @@ export const CHANGELOG: Release[] = [
         level: "god",
         text: "V-Card partner shops (Resources, God and Community Managers): add a shop, send it a connect link, and it connects its Lightspeed till once (read-only). From 9 am on the 1st, the Hub adds up last month's sales on the shop's V-Card customer (excluding GST, refunds taken off), works out the 10% and can email the shop a statement with a link to pay.",
       },
+      {
+        level: "god",
+        text: "V-Card payments through Stripe: each statement comes with a proper invoice and a Pay now page (card or bank account), and shops can set up direct debit once from their partner page so the donation comes out automatically every month. Paid shows up by itself when the money comes in.",
+      },
     ],
   },
   {
