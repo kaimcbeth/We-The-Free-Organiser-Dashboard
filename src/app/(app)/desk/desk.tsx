@@ -130,15 +130,22 @@ export function Desk({
   // Landing page cookie + fresh data every minute while the tab is open.
   useEffect(() => {
     document.cookie = DESK_COOKIE;
+    // The desk covers the whole window, so the page behind mustn't scroll.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const id = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, 60_000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      document.body.style.overflow = prev;
+    };
   }, [router]);
 
   function dismiss(kind: "email" | "chat", id: string) {
     setHidden((h) => new Set(h).add(`${kind}:${id}`));
-    void supabase.rpc("desk_dismiss", { p_kind: kind, p_id: id });
+    // Supabase requests are lazy: .then() makes it run.
+    supabase.rpc("desk_dismiss", { p_kind: kind, p_id: id }).then(() => {});
   }
 
   const pressing = [
@@ -193,22 +200,39 @@ export function Desk({
   const chatsLive =
     beeper?.lastSeenAt && now - Date.parse(beeper.lastSeenAt) < 10 * 60_000;
 
+  const dayNum = new Intl.DateTimeFormat("en-AU", {
+    timeZone: tz,
+    day: "numeric",
+  }).format(new Date(now));
+  const monthName = new Intl.DateTimeFormat("en-AU", {
+    timeZone: tz,
+    month: "long",
+  }).format(new Date(now));
+  const weekday = new Intl.DateTimeFormat("en-AU", {
+    timeZone: tz,
+    weekday: "long",
+  }).format(new Date(now));
+
+  // Kai, 4 Dec 2026: "make the my desk ui look like a desk" and "show
+  // everything on one screen". The desk covers the whole window (its own
+  // slim bar replaces the Hub's header); on a computer the four things on
+  // it scroll inside themselves, on a phone they stack and the desk scrolls.
   return (
-    <div className="relative left-1/2 w-[calc(100vw-2rem)] max-w-7xl -translate-x-1/2 space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">My desk</h1>
-          <p className="text-sm text-stone-500">
+    <div className="desk-wood fixed inset-0 z-[60] flex flex-col text-navy">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-navy px-4 py-2 text-white shadow-lg">
+        <h1 className="text-base font-bold">
+          My desk
+          <span className="ml-2 font-normal text-white/60">
             {dayName(new Date(now).toISOString(), tz)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
+          </span>
+        </h1>
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/70">
           <Status
             live={!!emailLive}
             label="Email + calendar"
             detail={
               link?.error
-                ? "Script hit a problem"
+                ? "script hit a problem"
                 : link?.lastSeenAt
                   ? ago(link.lastSeenAt, now)
                   : "not set up"
@@ -223,240 +247,329 @@ export function Desk({
           />
           <button
             type="button"
-            onClick={() => setSetup((s) => !s)}
-            className="underline decoration-stone-300 hover:text-navy"
+            onClick={() => setSetup(true)}
+            className="hover:text-white"
           >
-            {setup ? "Hide setup" : "Setup"}
+            Setup
           </button>
+          <Link href="/" className="font-semibold text-white hover:text-yellow">
+            Hub →
+          </Link>
         </div>
-      </header>
+      </div>
 
-      {setup && <Setup link={link} now={now} />}
-
-      <section
-        aria-label="Pressing"
-        className="rounded-2xl bg-navy p-4 text-white"
-      >
-        <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-pink">
-          Pressing
-        </h2>
-        {pressing.length === 0 ? (
-          <p className="text-sm text-white/70">Nothing pressing right now.</p>
-        ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {pressing.map((p) => (
-              <li
-                key={p.key}
-                className="flex items-start gap-3 rounded-xl bg-white/10 p-3"
-              >
-                <span className="mt-0.5 shrink-0 rounded-full bg-pink px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                  {p.kind}
-                </span>
-                <a
-                  href={p.href ?? "#"}
-                  target={p.kind === "email" ? "_blank" : undefined}
-                  rel="noreferrer"
-                  className="min-w-0 flex-1"
-                >
-                  <span className="block truncate text-sm font-semibold">
-                    {p.who}
-                  </span>
-                  <span className="block truncate text-xs text-white/70">
-                    {p.what}
-                  </span>
-                  {p.reason && (
-                    <span className="mt-1 block text-sm text-yellow">
-                      {p.reason}
-                    </span>
-                  )}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => dismiss(p.kind, p.id)}
-                  title="Not pressing"
-                  className="shrink-0 text-xs text-white/50 hover:text-white"
-                >
-                  Not pressing
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Column title="Today" count={todays.length}>
-          {todays.length === 0 && (
-            <Empty>Nothing in your calendar today.</Empty>
-          )}
-          <ul className="space-y-1.5">
-            {todays.map((e) => (
-              <EventRow key={e.event_id} e={e} tz={tz} now={now} />
-            ))}
-          </ul>
-          {later.length > 0 && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-stone-500">
-                Rest of the week ({later.length})
-              </summary>
-              <div className="mt-2 space-y-3">
-                {[...laterByDay.entries()].map(([k, list]) => (
-                  <div key={k}>
-                    <p className="text-xs font-semibold text-stone-500">
-                      {dayName(list[0].starts_at, tz)}
-                    </p>
-                    <ul className="mt-1 space-y-1.5">
-                      {list.map((e) => (
-                        <EventRow key={e.event_id} e={e} tz={tz} now={now} />
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
+        {/* Pressing: sticky notes stuck along the top of the desk. */}
+        <section
+          aria-label="Pressing"
+          className="flex shrink-0 items-start gap-4"
+        >
+          <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 pt-3">
+            {pressing.length === 0 ? (
+              <div className="desk-sticky desk-tilt-a w-56 shrink-0 p-3 pt-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-pink-ink">
+                  Pressing
+                </p>
+                <p className="mt-1 text-sm">Nothing pressing right now.</p>
               </div>
-            </details>
-          )}
-        </Column>
-
-        <Column
-          title="Actions due"
-          count={openActions.length}
-          note={overdue ? `${overdue} overdue` : undefined}
-          more={{ href: "/tasks", label: "All actions" }}
-        >
-          {actions.length === 0 && <Empty>Nothing due this week.</Empty>}
-          <ul className="space-y-1.5">
-            {actions.map((a) => {
-              const chip = dueChip(a.dueAt, now);
-              const isDone = done.has(a.id);
-              return (
-                <li
-                  key={a.id}
-                  className={`flex items-start gap-2.5 rounded-lg bg-white p-2 ring-1 ring-stone-200 ${isDone ? "opacity-50" : ""}`}
+            ) : (
+              pressing.map((p, i) => (
+                <div
+                  key={p.key}
+                  className={`desk-sticky w-60 shrink-0 p-3 pt-4 ${i % 2 ? "desk-tilt-b" : "desk-tilt-a"}`}
                 >
-                  <TaskDoneBox
-                    taskId={a.id}
-                    initialDone={false}
-                    onChange={(d) =>
-                      setDone((s) => {
-                        const n = new Set(s);
-                        if (d) n.add(a.id);
-                        else n.delete(a.id);
-                        return n;
-                      })
-                    }
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-sm leading-snug ${isDone ? "line-through" : ""}`}
-                    >
-                      {a.title}
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
-                      <span
-                        className={`rounded px-1.5 py-px font-semibold ${chip.cls}`}
-                      >
-                        {chip.text}
-                      </span>
-                      {a.where && <span>{a.where}</span>}
-                      {a.minutes && <span>· ~{a.minutes} min</span>}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Column>
-
-        <Column
-          title="Inbox"
-          count={emails.length}
-          more={{
-            href: "https://mail.google.com/mail/u/0/#inbox",
-            label: "Gmail",
-            external: true,
-          }}
-        >
-          {!link?.lastSeenAt && (
-            <Empty>Set up the email script to see your inbox here.</Empty>
-          )}
-          {link?.lastSeenAt && emails.length === 0 && (
-            <Empty>Inbox zero. Nice.</Empty>
-          )}
-          <ul className="space-y-1.5">
-            {emails.map((e) => {
-              const flagged =
-                e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
-              return (
-                <li key={e.msg_id}>
                   <a
-                    href={e.url ?? "#"}
-                    target="_blank"
+                    href={p.href ?? "#"}
+                    target={p.kind === "email" ? "_blank" : undefined}
                     rel="noreferrer"
-                    className={`block rounded-lg bg-white p-2 ring-1 hover:ring-navy ${flagged ? "ring-pink" : "ring-stone-200"}`}
+                    className="block"
                   >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-sm font-semibold">
-                        {e.from_name || e.from_email}
-                        {e.unread > 1 && (
-                          <span className="ml-1 font-normal text-stone-400">
-                            {e.unread}
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-stone-400">
-                        {ago(e.received_at, now)}
-                      </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-pink-ink">
+                      {p.kind} · {p.at ? ago(p.at, now) : ""}
                     </span>
-                    <span className="block truncate text-sm">
-                      {e.subject || "(no subject)"}
+                    <span className="block truncate text-sm font-bold">
+                      {p.who}
                     </span>
-                    {flagged && e.flag_reason ? (
-                      <span className="block text-xs font-medium text-pink">
-                        {e.flag_reason}
-                      </span>
-                    ) : (
-                      <span className="line-clamp-1 text-xs text-stone-500">
-                        {e.snippet}
+                    <span className="block truncate text-xs text-navy/70">
+                      {p.what}
+                    </span>
+                    {p.reason && (
+                      <span className="mt-1 line-clamp-2 block text-sm">
+                        {p.reason}
                       </span>
                     )}
                   </a>
-                </li>
-              );
-            })}
-          </ul>
-        </Column>
+                  <button
+                    type="button"
+                    onClick={() => dismiss(p.kind, p.id)}
+                    className="mt-1 text-[11px] text-navy/50 hover:text-navy"
+                  >
+                    Not pressing
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+          <Mug />
+        </section>
 
-        <Column
-          title="Chats"
-          count={keptChats.length}
-          more={{ href: "/chats", label: "Chats" }}
-        >
-          {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
-          {beeper && keptChats.length === 0 && <Empty>No unread chats.</Empty>}
-          <ul className="space-y-1.5">
-            {keptChats.map((c) => (
-              <ChatRow
-                key={c.id}
-                c={c}
-                now={now}
-                flagged={c.flag === "pressing" && !hidden.has(`chat:${c.id}`)}
-              />
-            ))}
-          </ul>
-          {otherChats.length > 0 && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-stone-500">
-                Not relevant ({otherChats.length})
-              </summary>
-              <ul className="mt-2 space-y-1.5">
-                {otherChats.map((c) => (
-                  <ChatRow key={c.id} c={c} now={now} flagged={false} />
+        <div className="grid shrink-0 gap-5 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
+          {/* Today: a tear-off desk calendar. */}
+          <section className="desk-object flex min-h-0 flex-col overflow-hidden rounded-md bg-white">
+            <div className="shrink-0 bg-[#d94a4a] px-3 py-1.5 text-center text-xs font-bold uppercase tracking-[0.2em] text-white">
+              {monthName}
+            </div>
+            <div className="shrink-0 border-b border-dashed border-stone-300 pb-2 pt-1 text-center">
+              <p className="text-4xl font-black leading-none">{dayNum}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                {weekday}
+              </p>
+            </div>
+            <Scroll>
+              {todays.length === 0 && (
+                <Empty>Nothing in your calendar today.</Empty>
+              )}
+              <ul className="divide-y divide-stone-100">
+                {todays.map((e) => (
+                  <EventRow key={e.event_id} e={e} tz={tz} now={now} />
                 ))}
               </ul>
-            </details>
-          )}
-        </Column>
+              {later.length > 0 && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+                    Rest of the week ({later.length})
+                  </summary>
+                  <div className="mt-2 space-y-3">
+                    {[...laterByDay.entries()].map(([k, list]) => (
+                      <div key={k}>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#d94a4a]">
+                          {dayName(list[0].starts_at, tz)}
+                        </p>
+                        <ul className="divide-y divide-stone-100">
+                          {list.map((e) => (
+                            <EventRow
+                              key={e.event_id}
+                              e={e}
+                              tz={tz}
+                              now={now}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </Scroll>
+          </section>
+
+          {/* Actions due: a yellow legal pad. */}
+          <section className="desk-object desk-notepad flex min-h-0 flex-col overflow-hidden rounded-b-md">
+            <div className="desk-pad-top shrink-0" />
+            <Heading
+              title="Actions due"
+              count={openActions.length}
+              note={overdue ? `${overdue} overdue` : undefined}
+              more={{ href: "/tasks", label: "All actions" }}
+            />
+            <Scroll>
+              {actions.length === 0 && <Empty>Nothing due this week.</Empty>}
+              <ul>
+                {actions.map((a) => {
+                  const chip = dueChip(a.dueAt, now);
+                  const isDone = done.has(a.id);
+                  return (
+                    <li
+                      key={a.id}
+                      className={`flex items-start gap-2.5 border-b border-sky-300/70 py-2 ${isDone ? "opacity-50" : ""}`}
+                    >
+                      <TaskDoneBox
+                        taskId={a.id}
+                        initialDone={false}
+                        onChange={(d) =>
+                          setDone((s) => {
+                            const n = new Set(s);
+                            if (d) n.add(a.id);
+                            else n.delete(a.id);
+                            return n;
+                          })
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-sm leading-snug ${isDone ? "line-through" : ""}`}
+                        >
+                          {a.title}
+                        </p>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-600">
+                          <span
+                            className={`rounded px-1.5 py-px font-semibold ${chip.cls}`}
+                          >
+                            {chip.text}
+                          </span>
+                          {a.where && <span>{a.where}</span>}
+                          {a.minutes && <span>· ~{a.minutes} min</span>}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Scroll>
+          </section>
+
+          {/* Inbox: a letter tray. */}
+          <section className="desk-object desk-tray flex min-h-0 flex-col overflow-hidden rounded-xl p-2">
+            <div className="px-1">
+              <Heading
+                title="Inbox"
+                count={emails.length}
+                tag="IN"
+                more={{
+                  href: "https://mail.google.com/mail/u/0/#inbox",
+                  label: "Gmail",
+                  external: true,
+                }}
+              />
+            </div>
+            <Scroll>
+              {!link?.lastSeenAt && (
+                <Empty>Set up the email script to see your inbox here.</Empty>
+              )}
+              {link?.lastSeenAt && emails.length === 0 && (
+                <Empty>Inbox zero. Nice.</Empty>
+              )}
+              <ul className="space-y-1.5">
+                {emails.map((e) => {
+                  const flagged =
+                    e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
+                  return (
+                    <li key={e.msg_id}>
+                      <a
+                        href={e.url ?? "#"}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`desk-letter block p-2 ${flagged ? "ring-2 ring-pink" : ""}`}
+                      >
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-sm font-semibold">
+                            {e.from_name || e.from_email}
+                            {e.unread > 1 && (
+                              <span className="ml-1 font-normal text-stone-400">
+                                {e.unread}
+                              </span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-stone-400">
+                            {ago(e.received_at, now)}
+                          </span>
+                        </span>
+                        <span className="block truncate text-sm">
+                          {e.subject || "(no subject)"}
+                        </span>
+                        {flagged && e.flag_reason ? (
+                          <span className="block text-xs font-medium text-pink-ink">
+                            {e.flag_reason}
+                          </span>
+                        ) : (
+                          <span className="line-clamp-1 text-xs text-stone-500">
+                            {e.snippet}
+                          </span>
+                        )}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Scroll>
+          </section>
+
+          {/* Chats: a phone lying on the desk. */}
+          <section className="desk-object flex min-h-0 flex-col rounded-[2rem] bg-stone-900 p-2 md:mx-auto md:w-full md:max-w-sm lg:max-w-none">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.6rem] bg-white">
+              <div className="mx-auto mt-1.5 h-4 w-20 shrink-0 rounded-full bg-stone-900" />
+              <div className="px-3">
+                <Heading
+                  title="Chats"
+                  count={keptChats.length}
+                  more={{ href: "/chats", label: "Open" }}
+                />
+              </div>
+              <Scroll>
+                {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
+                {beeper && keptChats.length === 0 && (
+                  <Empty>No unread chats.</Empty>
+                )}
+                <ul className="divide-y divide-stone-100">
+                  {keptChats.map((c) => (
+                    <ChatRow
+                      key={c.id}
+                      c={c}
+                      now={now}
+                      flagged={
+                        c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
+                      }
+                    />
+                  ))}
+                </ul>
+                {otherChats.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+                      Not relevant ({otherChats.length})
+                    </summary>
+                    <ul className="mt-1 divide-y divide-stone-100">
+                      {otherChats.map((c) => (
+                        <ChatRow key={c.id} c={c} now={now} flagged={false} />
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </Scroll>
+              <div className="mx-auto mb-1.5 mt-1 h-1 w-24 shrink-0 rounded-full bg-stone-300" />
+            </div>
+          </section>
+        </div>
       </div>
+
+      {setup && (
+        <div
+          className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSetup(false);
+          }}
+        >
+          <div className="relative w-full max-w-2xl">
+            <button
+              type="button"
+              onClick={() => setSetup(false)}
+              className="absolute right-3 top-3 text-sm text-stone-500 hover:text-navy"
+            >
+              Close
+            </button>
+            <Setup link={link} now={now} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A coffee mug seen from above, for the corner of the desk.
+function Mug() {
+  return (
+    <div aria-hidden className="relative mr-6 mt-2 hidden shrink-0 lg:block">
+      <div className="absolute -right-5 top-1/2 h-6 w-8 -translate-y-1/2 rounded-r-full border-[6px] border-l-0 border-white/90" />
+      <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/95 shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
+        <div className="h-14 w-14 rounded-full bg-[radial-gradient(circle_at_40%_35%,#8a5634,#4a2a14_70%)]" />
+      </div>
+    </div>
+  );
+}
+
+function Scroll({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="max-h-[60vh] min-h-0 flex-1 overflow-y-auto px-3 pb-3 lg:max-h-none">
+      {children}
     </div>
   );
 }
@@ -473,68 +586,68 @@ function Status({
   return (
     <span className="flex items-center gap-1.5">
       <span
-        className={`h-2 w-2 rounded-full ${live ? "bg-green-500" : "bg-amber-400"}`}
+        className={`h-2 w-2 rounded-full ${live ? "bg-green-400" : "bg-amber-400"}`}
       />
       {label} · {detail}
     </span>
   );
 }
 
-function Column({
+function Heading({
   title,
   count,
   note,
+  tag,
   more,
-  children,
 }: {
   title: string;
   count: number;
   note?: string;
+  tag?: string;
   more?: { href: string; label: string; external?: boolean };
-  children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold">
-          {title}
-          {count > 0 && (
-            <span className="ml-1.5 font-normal text-stone-400">{count}</span>
-          )}
-          {note && (
-            <span className="ml-2 text-xs font-semibold text-red-600">
-              {note}
-            </span>
-          )}
-        </h2>
-        {more &&
-          (more.external ? (
-            <a
-              href={more.href}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs text-stone-400 hover:text-navy"
-            >
-              {more.label} ↗
-            </a>
-          ) : (
-            <Link
-              href={more.href}
-              className="text-xs text-stone-400 hover:text-navy"
-            >
-              {more.label}
-            </Link>
-          ))}
-      </div>
-      <div className="-m-0.5 max-h-[70vh] overflow-y-auto p-0.5 md:max-h-[34rem]">
-        {children}
-      </div>
-    </section>
+    <div className="flex shrink-0 items-baseline justify-between gap-2 px-3 pb-1 pt-2">
+      <h2 className="text-sm font-bold">
+        {tag && (
+          <span className="mr-1.5 rounded-sm bg-navy px-1.5 py-px text-[10px] tracking-widest text-white">
+            {tag}
+          </span>
+        )}
+        {title}
+        {count > 0 && (
+          <span className="ml-1.5 font-normal text-stone-500">{count}</span>
+        )}
+        {note && (
+          <span className="ml-2 text-xs font-semibold text-red-700">
+            {note}
+          </span>
+        )}
+      </h2>
+      {more &&
+        (more.external ? (
+          <a
+            href={more.href}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-stone-500 hover:text-navy"
+          >
+            {more.label} ↗
+          </a>
+        ) : (
+          <Link
+            href={more.href}
+            className="text-xs text-stone-500 hover:text-navy"
+          >
+            {more.label}
+          </Link>
+        ))}
+    </div>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="py-2 text-sm text-stone-500">{children}</p>;
+  return <p className="desk-empty py-2 text-sm text-stone-500">{children}</p>;
 }
 
 function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
@@ -549,7 +662,7 @@ function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
         href={e.url ?? "#"}
         target="_blank"
         rel="noreferrer"
-        className={`flex gap-2.5 rounded-lg bg-white p-2 ring-1 hover:ring-navy ${on ? "ring-cyan" : "ring-stone-200"} ${past ? "opacity-50" : ""}`}
+        className={`flex gap-2.5 rounded py-2 hover:bg-stone-50 ${on ? "bg-cyan/10" : ""} ${past ? "opacity-50" : ""}`}
       >
         <span className="w-14 shrink-0 text-xs font-semibold text-stone-500">
           {e.all_day ? "All day" : time(e.starts_at, tz)}
@@ -587,11 +700,11 @@ function ChatRow({
     <li>
       <Link
         href={chatHref(c.id)}
-        className={`block rounded-lg bg-white p-2 ring-1 hover:ring-navy ${flagged ? "ring-pink" : "ring-stone-200"}`}
+        className={`block rounded py-2 hover:bg-stone-50 ${flagged ? "bg-pink/10" : ""}`}
       >
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-semibold">{c.title}</span>
-          <span className="shrink-0 rounded-full bg-navy px-1.5 text-[11px] font-bold text-white">
+          <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
             {c.unread}
           </span>
         </span>
@@ -604,7 +717,7 @@ function ChatRow({
           <span className="shrink-0">{c.at ? ago(c.at, now) : ""}</span>
         </span>
         {flagged && c.reason ? (
-          <span className="block text-xs font-medium text-pink">
+          <span className="block text-xs font-medium text-pink-ink">
             {c.reason}
           </span>
         ) : (

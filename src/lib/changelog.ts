@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "god",
+        text: "My desk now looks like a desk and fits on one screen: pressing things are sticky notes along the top, today is a desk calendar, actions are a notepad, email sits in a letter tray and chats are on a phone. Each one scrolls on its own; Hub → takes you back.",
+      },
+      {
+        level: "god",
         text: "V-Card partner shops (Resources, God and Community Managers): add a shop, send it a connect link, and it connects its Lightspeed till once (read-only). From 9 am on the 1st, the Hub adds up last month's sales on the shop's V-Card customer (excluding GST, refunds taken off), works out the 10% and can email the shop a statement with a link to pay.",
       },
     ],
