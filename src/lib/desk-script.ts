@@ -3,7 +3,7 @@
 // inbox (newest unread message per thread) and the next 7 days of his
 // calendar to desk_sync. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-03a";
+export const DESK_SCRIPT_VERSION = "2026-12-04a";
 
 export function deskScript({
   url,
@@ -66,6 +66,15 @@ function emails() {
       unread: unread.length,
       at: m.getDate().toISOString(),
       url: "https://mail.google.com/mail/u/0/#inbox/" + t.getId(),
+      // The whole of each unread message (up to 5), so you can read them on
+      // your desk.
+      messages: unread.slice(-5).map(function (u) {
+        return {
+          from: u.getFrom(),
+          at: u.getDate().toISOString(),
+          body: u.getPlainBody().replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").slice(0, 20000),
+        };
+      }),
     });
   });
   return out;

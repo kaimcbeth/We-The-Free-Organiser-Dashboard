@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "god",
+        text: "My desk: tap a letter or a chat to read it in full right on the desk. Chats show a suggested reply in grey; press Tab or Space to use it, then Enter to send. Whole emails need the updated desk script (Setup).",
+      },
+      {
+        level: "god",
         text: "My desk now looks like a desk and fits on one screen: pressing things are sticky notes along the top, today is a desk calendar, actions are a notepad, email sits in a letter tray and chats are on a phone. Each one scrolls on its own; Hub → takes you back.",
       },
       {

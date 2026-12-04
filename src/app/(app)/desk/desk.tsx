@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
 import { ago, chatHref } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
+import { ChatReader, EmailReader } from "./desk-reader";
 
 export type DeskEmail = {
   msg_id: string;
@@ -126,6 +127,18 @@ export function Desk({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [done, setDone] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState(!link?.lastSeenAt);
+  // Kai, 4 Dec 2026: read emails and chats in full on the desk.
+  const [reading, setReading] = useState<
+    { kind: "email"; id: string } | { kind: "chat"; id: string } | null
+  >(null);
+  const readingEmail =
+    reading?.kind === "email"
+      ? emails.find((e) => e.msg_id === reading.id)
+      : undefined;
+  const readingChat =
+    reading?.kind === "chat"
+      ? chats.find((c) => c.id === reading.id)
+      : undefined;
 
   // Landing page cookie + fresh data every minute while the tab is open.
   useEffect(() => {
@@ -279,11 +292,10 @@ export function Desk({
                   key={p.key}
                   className={`desk-sticky w-60 shrink-0 p-3 pt-4 ${i % 2 ? "desk-tilt-b" : "desk-tilt-a"}`}
                 >
-                  <a
-                    href={p.href ?? "#"}
-                    target={p.kind === "email" ? "_blank" : undefined}
-                    rel="noreferrer"
-                    className="block"
+                  <button
+                    type="button"
+                    onClick={() => setReading({ kind: p.kind, id: p.id })}
+                    className="block w-full text-left"
                   >
                     <span className="text-[10px] font-bold uppercase tracking-wider text-pink-ink">
                       {p.kind} · {p.at ? ago(p.at, now) : ""}
@@ -299,7 +311,7 @@ export function Desk({
                         {p.reason}
                       </span>
                     )}
-                  </a>
+                  </button>
                   <button
                     type="button"
                     onClick={() => dismiss(p.kind, p.id)}
@@ -445,11 +457,12 @@ export function Desk({
                     e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
                   return (
                     <li key={e.msg_id}>
-                      <a
-                        href={e.url ?? "#"}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`desk-letter block p-2 ${flagged ? "ring-2 ring-pink" : ""}`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReading({ kind: "email", id: e.msg_id })
+                        }
+                        className={`desk-letter block w-full p-2 text-left ${flagged ? "ring-2 ring-pink" : ""}`}
                       >
                         <span className="flex items-baseline justify-between gap-2">
                           <span className="truncate text-sm font-semibold">
@@ -476,7 +489,7 @@ export function Desk({
                             {e.snippet}
                           </span>
                         )}
-                      </a>
+                      </button>
                     </li>
                   );
                 })}
@@ -509,6 +522,7 @@ export function Desk({
                       flagged={
                         c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
                       }
+                      onOpen={() => setReading({ kind: "chat", id: c.id })}
                     />
                   ))}
                 </ul>
@@ -519,7 +533,13 @@ export function Desk({
                     </summary>
                     <ul className="mt-1 divide-y divide-stone-100">
                       {otherChats.map((c) => (
-                        <ChatRow key={c.id} c={c} now={now} flagged={false} />
+                        <ChatRow
+                          key={c.id}
+                          c={c}
+                          now={now}
+                          flagged={false}
+                          onOpen={() => setReading({ kind: "chat", id: c.id })}
+                        />
                       ))}
                     </ul>
                   </details>
@@ -530,6 +550,39 @@ export function Desk({
           </section>
         </div>
       </div>
+
+      {readingEmail && (
+        <EmailReader
+          email={readingEmail}
+          now={now}
+          onClose={() => setReading(null)}
+          onNotPressing={
+            readingEmail.flag === "pressing" &&
+            !hidden.has(`email:${readingEmail.msg_id}`)
+              ? () => {
+                  dismiss("email", readingEmail.msg_id);
+                  setReading(null);
+                }
+              : undefined
+          }
+        />
+      )}
+      {readingChat && (
+        <ChatReader
+          chat={readingChat}
+          now={now}
+          onClose={() => setReading(null)}
+          onNotPressing={
+            readingChat.flag === "pressing" &&
+            !hidden.has(`chat:${readingChat.id}`)
+              ? () => {
+                  dismiss("chat", readingChat.id);
+                  setReading(null);
+                }
+              : undefined
+          }
+        />
+      )}
 
       {setup && (
         <div
@@ -697,16 +750,19 @@ function ChatRow({
   c,
   now,
   flagged,
+  onOpen,
 }: {
   c: DeskChat;
   now: number;
   flagged: boolean;
+  onOpen: () => void;
 }) {
   return (
     <li>
-      <Link
-        href={chatHref(c.id)}
-        className={`block rounded py-2 hover:bg-stone-50 ${flagged ? "bg-pink/10" : ""}`}
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`block w-full rounded py-2 text-left hover:bg-stone-50 ${flagged ? "bg-pink/10" : ""}`}
       >
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-semibold">{c.title}</span>
@@ -733,7 +789,7 @@ function ChatRow({
             </span>
           )
         )}
-      </Link>
+      </button>
     </li>
   );
 }
