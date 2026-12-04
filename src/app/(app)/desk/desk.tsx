@@ -258,13 +258,14 @@ export function Desk({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
+        <Mug />
         {/* Pressing: sticky notes stuck along the top of the desk. */}
         <section
           aria-label="Pressing"
           className="flex shrink-0 items-start gap-4"
         >
-          <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 pt-3">
+          <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 pt-3 lg:pr-40">
             {pressing.length === 0 ? (
               <div className="desk-sticky desk-tilt-a w-56 shrink-0 p-3 pt-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-pink-ink">
@@ -310,7 +311,6 @@ export function Desk({
               ))
             )}
           </div>
-          <Mug />
         </section>
 
         <div className="grid shrink-0 gap-5 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
@@ -556,11 +556,17 @@ export function Desk({
 
 // A coffee mug seen from above, for the corner of the desk.
 function Mug() {
+  // Kai, 4 Dec 2026: "maybe just have the edge of a coffee in". A big mug
+  // seen from above, mostly off the top-right corner of the desk.
   return (
-    <div aria-hidden className="relative mr-6 mt-2 hidden shrink-0 lg:block">
-      <div className="absolute -right-5 top-1/2 h-6 w-8 -translate-y-1/2 rounded-r-full border-[6px] border-l-0 border-white/90" />
-      <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/95 shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
-        <div className="h-14 w-14 rounded-full bg-[radial-gradient(circle_at_40%_35%,#8a5634,#4a2a14_70%)]" />
+    <div
+      aria-hidden
+      className="pointer-events-none absolute -right-28 -top-24 z-10 hidden lg:block"
+    >
+      <div className="absolute -left-16 top-1/2 h-24 w-28 -translate-y-1/2 rounded-l-full border-[14px] border-r-0 border-white/95 shadow-[0_10px_20px_rgba(0,0,0,0.3)]" />
+      <div className="relative flex h-72 w-72 items-center justify-center rounded-full bg-white shadow-[0_14px_34px_rgba(0,0,0,0.4)]">
+        <div className="h-[15.5rem] w-[15.5rem] rounded-full bg-[radial-gradient(circle_at_40%_35%,#a06a42,#6b3d1e_45%,#3a2010_75%)] shadow-[inset_0_6px_14px_rgba(0,0,0,0.45)]" />
+        <div className="absolute left-16 top-20 h-10 w-16 rotate-[-25deg] rounded-full bg-white/15 blur-sm" />
       </div>
     </div>
   );
