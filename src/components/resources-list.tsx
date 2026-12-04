@@ -167,6 +167,25 @@ export function ResourcesList({
                 />
               </Link>
             )}
+          {manager &&
+            !core &&
+            has(
+              q,
+              "v-card vcard partner shops lightspeed donations loyalty card pos till",
+            ) && (
+              <Link
+                href="/vcard"
+                data-resource="vcard"
+                className={RESOURCE_CARD}
+              >
+                <ResourceCardBody
+                  emoji="💳"
+                  title="V-Card partner shops"
+                  newKey="vcard"
+                  about="Shops' Lightspeed connections and monthly donations."
+                />
+              </Link>
+            )}
           {pdrs &&
             !core &&
             has(

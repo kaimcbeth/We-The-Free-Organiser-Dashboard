@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-04",
+    title: "V-Card partner shops",
+    changes: [
+      {
+        level: "god",
+        text: "V-Card partner shops (Resources, God and Community Managers): add a shop, send it a connect link, and it connects its Lightspeed till once (read-only). From 9 am on the 1st, the Hub adds up last month's sales on the shop's V-Card customer (excluding GST, refunds taken off), works out the 10% and can email the shop a statement with a link to pay.",
+      },
+    ],
+  },
+  {
     date: "2026-12-03",
     title: "Locked-in kits go to We The Free",
     changes: [

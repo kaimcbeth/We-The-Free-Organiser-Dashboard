@@ -18,6 +18,7 @@ const PUBLIC_PATHS = [
   "/calendar", // calendar feeds (secret link per community; apps can't log in)
   "/upcoming", // a community's upcoming events, to share with anyone
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
+  "/partner", // V-Card partner shop connect page (0274; the link is the secret)
   "/share", // a community's resources for anyone, link or QR (2 Dec 2026)
   "/stock-photos", // stock photo search + image for the graphic maker (2 Dec 2026)
   "/fx", // USD → local currency rate for the grant agreement (3 Dec 2026)
