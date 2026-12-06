@@ -57,6 +57,10 @@ export const CHANGELOG: Release[] = [
         level: "god",
         text: "My desk has a cleaner, modern look, and actions on it can be moved to another day or removed with ×.",
       },
+      {
+        level: "organiser",
+        text: "Fewer surprise log-outs: the old wtf-organiser.vercel.app address now takes you to wtf-movement-hub.vercel.app, so you stay signed in on one address. You may need to log in once more.",
+      },
     ],
   },
   {

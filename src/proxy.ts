@@ -26,7 +26,33 @@ const PUBLIC_PATHS = [
   "/resources/movie-player.html", // blank offline player; the Hub's download adds the community link
 ];
 
+// The Hub's home address. The old one still answers, but a browser keeps a
+// separate login for each address, so being signed in on one looked like
+// being logged out on the other (Kai, 7 Dec 2026). Login emails also land on
+// the old address while it is Supabase's Site URL. So page visits to the old
+// address move to the new one; the #fragment a login link carries survives
+// the redirect and AuthFromLink signs them in there.
+const OLD_HOST = "wtf-organiser.vercel.app";
+const HOME_HOST = "wtf-movement-hub.vercel.app";
+// Fetched by apps and downloaded players, which can't follow a cross-site
+// redirect (no CORS on it) or don't need a login: leave them where they are.
+const STAY_ON_OLD_HOST = ["/resources/movie-player.html", "/calendar"];
+
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (
+    (request.headers.get("host") ?? request.nextUrl.hostname).split(":")[0] ===
+      OLD_HOST &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !STAY_ON_OLD_HOST.some((p) => path === p || path.startsWith(p + "/"))
+  ) {
+    const url = request.nextUrl.clone();
+    url.protocol = "https:";
+    url.hostname = HOME_HOST;
+    url.port = "";
+    return NextResponse.redirect(url, 308);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -54,7 +80,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some(
     (p) => path === p || path.startsWith(p + "/"),
   );
