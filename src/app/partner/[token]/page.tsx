@@ -58,6 +58,14 @@ export default async function PartnerPage({
         V-Card partner: {info.name}
       </h1>
 
+      {sp.debit === "done" && (
+        <p className="mt-4 rounded-2xl bg-cyan/20 px-4 py-3 font-semibold text-navy">
+          {info.debit_label
+            ? `Direct debit set up from ${info.debit_label} ✓`
+            : "Thanks! Your direct debit is being set up."}
+        </p>
+      )}
+
       {info.connected ? (
         <div className="mt-5 rounded-2xl bg-navy p-5 text-white">
           <p className="text-lg font-semibold">
@@ -82,7 +90,7 @@ export default async function PartnerPage({
         </div>
       ) : null}
 
-      {info.connected && (
+      {(info.connected || info.debit_label || sp.debit === "done") && (
         <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-5">
           <p className="font-semibold text-navy">
             Pay automatically (optional)
