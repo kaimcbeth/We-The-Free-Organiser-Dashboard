@@ -64,6 +64,10 @@ export const CHANGELOG: Release[] = [
     title: "V-Card partner shops",
     changes: [
       {
+        level: "organiser",
+        text: "Resources: Add your V-Card to Google Wallet, so it's on your phone when you pay at a partner shop.",
+      },
+      {
         level: "god",
         text: "My desk → My voice: add your WhatsApp, Messenger or Instagram chat exports (or paste messages) so suggested replies sound like you. See the difference side by side with 0, 10, 50 and all your examples, plus how to export your chats.",
       },

@@ -2,6 +2,7 @@ import { requireOrganiser } from "@/lib/organiser";
 import { createClient } from "@/lib/supabase/server";
 import { ResourcesList } from "@/components/resources-list";
 import { isGlobal } from "@/lib/roles";
+import { VCardWallet } from "@/components/vcard-wallet";
 
 export default async function ResourcesPage() {
   const { supabase, organiser } = await requireOrganiser();
@@ -25,15 +26,18 @@ export default async function ResourcesPage() {
         }>()
     : { data: null };
   return (
-    <ResourcesList
-      teamId={teamId}
-      teamSlug={team?.slug ?? null}
-      isGod={isGlobal(organiser.role)}
-      rsl={isGlobal(organiser.role) || organiser.role === "regional_lead"}
-      pdrs={!!reviewers}
-      manager={isGlobal(organiser.role)}
-      whatsappUrl={team?.whatsapp_url ?? null}
-      community={team?.name.split(",")[0].trim() ?? null}
-    />
+    <>
+      <ResourcesList
+        teamId={teamId}
+        teamSlug={team?.slug ?? null}
+        isGod={isGlobal(organiser.role)}
+        rsl={isGlobal(organiser.role) || organiser.role === "regional_lead"}
+        pdrs={!!reviewers}
+        manager={isGlobal(organiser.role)}
+        whatsappUrl={team?.whatsapp_url ?? null}
+        community={team?.name.split(",")[0].trim() ?? null}
+      />
+      <VCardWallet className="mt-6" />
+    </>
   );
 }

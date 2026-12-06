@@ -1,6 +1,7 @@
 import { RESOURCE_SECTIONS } from "@/lib/resources";
 import { createClient } from "@/lib/supabase/server";
 import { ResourcesShare } from "@/components/resources-share";
+import { VCardWallet } from "@/components/vcard-wallet";
 
 // Resources for members. Starts with the legal resources.
 export default async function MemberResourcesPage() {
@@ -31,9 +32,10 @@ export default async function MemberResourcesPage() {
           <ResourcesShare slug={slug} label="Share these with a friend" />
         </p>
       )}
+      <VCardWallet className="mt-6" />
       <a
         href="/me/welcome"
-        className="mt-6 block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:ring-pink"
+        className="mt-3 block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:ring-pink"
       >
         <p className="font-semibold">
           <span className="mr-1.5">👋</span>Welcome to We The Free
