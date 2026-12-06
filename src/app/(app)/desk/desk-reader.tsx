@@ -45,7 +45,7 @@ function Frame({
   }, [onClose]);
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-3 sm:p-6"
+      className="absolute inset-0 z-20 flex items-center justify-center bg-navy/40 p-3 backdrop-blur-sm sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -55,16 +55,22 @@ function Frame({
   );
 }
 
-// A letter pulled out of the tray.
+// An email, opened on the desk. Reply (Kai, 6 Dec 2026): say what you want
+// in a few words ("tell Neil I'll forward his email to our EU RSL"), the
+// desk writes the email (desk-reply), you check it, then Send or Save as a
+// Gmail draft. It goes into desk_outbox and the desk script sends it from
+// your Gmail within a minute (needs email_replies.sql + script 2026-12-07a).
 export function EmailReader({
   email,
   now,
   onClose,
+  onTidy,
   onNotPressing,
 }: {
   email: DeskEmail;
   now: number;
   onClose: () => void;
+  onTidy: (mode: "read" | "archive") => void;
   onNotPressing?: () => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -85,11 +91,11 @@ export function EmailReader({
 
   return (
     <Frame onClose={onClose}>
-      <article className="desk-letter flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-md shadow-2xl">
-        <header className="shrink-0 border-b border-stone-200 px-5 pb-3 pt-4">
+      <article className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+        <header className="shrink-0 border-b border-stone-100 px-5 pb-3 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold leading-snug">
+              <h2 className="text-lg font-semibold leading-snug tracking-tight">
                 {email.subject || "(no subject)"}
               </h2>
               <p className="mt-0.5 text-sm text-stone-600">
@@ -97,21 +103,59 @@ export function EmailReader({
                 {email.from_name && email.from_email && (
                   <span className="text-stone-400"> · {email.from_email}</span>
                 )}
+                <span className="text-stone-400">
+                  {" "}
+                  · {ago(email.received_at, now)}
+                </span>
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="shrink-0 text-sm text-stone-500 hover:text-navy"
+              aria-label="Close"
+              className="shrink-0 rounded-md px-2 py-1 text-sm text-stone-500 hover:bg-stone-100 hover:text-navy"
             >
               Close
             </button>
           </div>
           {email.flag === "pressing" && email.flag_reason && (
-            <p className="mt-2 text-sm font-medium text-pink-ink">
+            <p className="mt-2 rounded-lg bg-pink/10 px-3 py-1.5 text-sm font-medium text-pink-ink">
               {email.flag_reason}
             </p>
           )}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => onTidy("read")}
+              className="rounded-full px-2.5 py-1 font-medium text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50 hover:text-navy"
+            >
+              Mark as read
+            </button>
+            <button
+              type="button"
+              onClick={() => onTidy("archive")}
+              className="rounded-full px-2.5 py-1 font-medium text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50 hover:text-navy"
+            >
+              Archive
+            </button>
+            {onNotPressing && (
+              <button
+                type="button"
+                onClick={onNotPressing}
+                className="rounded-full px-2.5 py-1 font-medium text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50 hover:text-navy"
+              >
+                Not pressing
+              </button>
+            )}
+            <a
+              href={email.url ?? "https://mail.google.com"}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto text-stone-400 hover:text-navy"
+            >
+              Open in Gmail ↗
+            </a>
+          </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {messages === null ? (
@@ -121,7 +165,7 @@ export function EmailReader({
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {email.snippet}
               </p>
-              <p className="mt-4 rounded bg-yellow/40 px-3 py-2 text-xs text-navy">
+              <p className="mt-4 rounded-lg bg-yellow/40 px-3 py-2 text-xs text-navy">
                 This is the start of the email. To read whole emails here,
                 update your desk script (Setup at the top of the desk).
               </p>
@@ -144,36 +188,283 @@ export function EmailReader({
             </div>
           )}
         </div>
-        <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-stone-200 px-5 py-3 text-sm">
-          <a
-            href={email.url ?? "https://mail.google.com"}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-lg bg-navy px-3 py-1.5 font-semibold text-white hover:bg-navy/90"
-          >
-            Reply in Gmail ↗
-          </a>
-          {onNotPressing && (
-            <button
-              type="button"
-              onClick={onNotPressing}
-              className="text-stone-500 hover:text-navy"
-            >
-              Not pressing
-            </button>
-          )}
-          <span className="ml-auto text-xs text-stone-400">
-            {ago(email.received_at, now)}
-          </span>
-        </footer>
+        <EmailReply email={email} />
       </article>
     </Frame>
   );
 }
 
+type Sent = { id: number; mode: "send" | "draft"; started: number };
+
+function EmailReply({ email }: { email: DeskEmail }) {
+  const supabase = useMemo(() => createClient(), []);
+  const first = (email.from_name || "").split(/\s+/)[0] || "them";
+  const [ask, setAsk] = useState("");
+  const [draft, setDraft] = useState("");
+  const [change, setChange] = useState("");
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [state, setState] = useState<{
+    done: boolean;
+    error: string | null;
+    taken: boolean;
+  } | null>(null);
+  const [nowMs, setNowMs] = useState(0);
+
+  async function write(how: "new" | "change") {
+    const instruction = (how === "new" ? ask : change).trim();
+    if (!instruction) return;
+    setBusy(true);
+    setError("");
+    const { data, error } = await supabase.functions.invoke("desk-reply", {
+      body: {
+        email: {
+          msg: email.msg_id,
+          instruction,
+          ...(how === "change" ? { draft } : {}),
+        },
+      },
+    });
+    setBusy(false);
+    const reply = typeof data?.reply === "string" ? data.reply : "";
+    if (error || !reply)
+      return setError("Couldn't write that just now. Try again.");
+    setDraft(reply);
+    setChange("");
+  }
+
+  async function queue(mode: "send" | "draft") {
+    if (!draft.trim()) return;
+    setBusy(true);
+    setError("");
+    const { data, error } = await supabase.rpc("desk_queue_reply", {
+      p_msg: email.msg_id,
+      p_body: draft,
+      p_mode: mode,
+      p_all: all,
+    });
+    setBusy(false);
+    if (error)
+      return setError(
+        /function|schema cache/i.test(error.message)
+          ? "Sending from the desk needs email_replies.sql pasted into Supabase first."
+          : error.message.replace(/^.*?: /, "") ||
+              "Couldn't send that. Try again.",
+      );
+    setSent({ id: data as number, mode, started: Date.now() });
+    setState(null);
+  }
+
+  // Follow it until the desk script has sent it.
+  const sentId = sent?.id;
+  useEffect(() => {
+    if (!sentId) return;
+    let live = true;
+    const check = () =>
+      supabase
+        .from("desk_outbox")
+        .select("done_at, error, taken_at")
+        .eq("id", sentId)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!live) return;
+          setNowMs(Date.now());
+          if (data)
+            setState({
+              done: !!data.done_at,
+              error: data.error,
+              taken: !!data.taken_at,
+            });
+        });
+    check();
+    const t = setInterval(check, 4000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [supabase, sentId]);
+
+  async function cancel() {
+    if (!sent) return;
+    const { data } = await supabase.rpc("desk_cancel_reply", {
+      p_id: sent.id,
+    });
+    if (data) {
+      setSent(null);
+      setState(null);
+    } else setError("Too late: it's already on its way.");
+  }
+
+  async function copy() {
+    await navigator.clipboard.writeText(draft);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (sent) {
+    const slow = !state?.done && nowMs - sent.started > 3 * 60_000;
+    return (
+      <footer className="shrink-0 border-t border-stone-100 bg-stone-50 px-5 py-3 text-sm">
+        {state?.error ? (
+          <p className="text-red-700">
+            Gmail couldn&apos;t send it: {state.error}{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setSent(null);
+                setState(null);
+              }}
+              className="underline"
+            >
+              Back to the reply
+            </button>
+          </p>
+        ) : state?.done ? (
+          <p className="font-medium text-green-700">
+            {sent.mode === "draft"
+              ? "Saved in your Gmail drafts."
+              : `Sent to ${first}.`}
+          </p>
+        ) : (
+          <p className="flex flex-wrap items-center gap-2 text-stone-600">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-pink" />
+            {sent.mode === "draft"
+              ? "Saving it in your Gmail drafts (within a minute)…"
+              : "Sending from your Gmail (within a minute)…"}
+            {!state?.taken && (
+              <button
+                type="button"
+                onClick={cancel}
+                className="text-stone-400 underline hover:text-navy"
+              >
+                Cancel
+              </button>
+            )}
+          </p>
+        )}
+        {slow && (
+          <p className="mt-1 text-xs text-amber-700">
+            Still waiting. Your desk script may need updating: Setup at the top
+            of the desk, copy the script again, paste it over the old one, then
+            run start.
+          </p>
+        )}
+        {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
+      </footer>
+    );
+  }
+
+  return (
+    <footer className="shrink-0 space-y-2 border-t border-stone-100 bg-stone-50 px-5 py-3">
+      {!draft ? (
+        <div className="flex items-end gap-2">
+          <textarea
+            value={ask}
+            onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                write("new");
+              }
+            }}
+            rows={2}
+            placeholder={`What do you want to tell ${first}? e.g. "I'll forward this to our EU RSL"`}
+            className="min-w-0 flex-1 resize-none rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={busy || !ask.trim()}
+            onClick={() => write("new")}
+            className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            {busy ? "Writing…" : "Write it"}
+          </button>
+        </div>
+      ) : (
+        <>
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={8}
+            aria-label="Your reply"
+            className="block max-h-[40vh] w-full resize-y rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-navy/40 focus:outline-none"
+          />
+          <div className="flex items-center gap-2">
+            <input
+              value={change}
+              onChange={(e) => setChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  write("change");
+                }
+              }}
+              placeholder="Change it: e.g. shorter, warmer, add that I'm away next week"
+              className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={busy || !change.trim()}
+              onClick={() => write("change")}
+              className="rounded-xl px-3 py-1.5 text-sm font-medium text-navy ring-1 ring-stone-200 hover:bg-white disabled:opacity-40"
+            >
+              {busy ? "Writing…" : "Redo"}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              disabled={busy || !draft.trim()}
+              onClick={() => queue("send")}
+              className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              Send
+            </button>
+            <button
+              type="button"
+              disabled={busy || !draft.trim()}
+              onClick={() => queue("draft")}
+              className="rounded-xl px-3 py-2 text-sm font-medium text-navy ring-1 ring-stone-200 hover:bg-white disabled:opacity-40"
+            >
+              Save as Gmail draft
+            </button>
+            <label className="flex items-center gap-1.5 text-xs text-stone-600">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={(e) => setAll(e.target.checked)}
+              />
+              Reply all
+            </label>
+            <span className="ml-auto flex gap-3 text-xs text-stone-400">
+              <button type="button" onClick={copy} className="hover:text-navy">
+                {copied ? "Copied" : "Copy"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft("");
+                  setChange("");
+                }}
+                className="hover:text-navy"
+              >
+                Start over
+              </button>
+            </span>
+          </div>
+        </>
+      )}
+      {error && <p className="text-xs text-red-700">{error}</p>}
+    </footer>
+  );
+}
+
 const KEPT = new Set(["organiser", "local", "team"]);
 
-// The phone picked up off the desk.
+// A chat, opened on the desk.
 export function ChatReader({
   chat,
   now,
@@ -259,10 +550,9 @@ export function ChatReader({
 
   return (
     <Frame onClose={onClose}>
-      <div className="flex h-full max-h-[52rem] w-full max-w-md flex-col rounded-[2.2rem] bg-stone-900 p-2.5 shadow-2xl">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.8rem] bg-white">
-          <div className="mx-auto mt-2 h-4 w-20 shrink-0 rounded-full bg-stone-900" />
-          <header className="flex shrink-0 items-center gap-2 border-b border-stone-100 px-4 py-2">
+      <div className="flex h-full max-h-[52rem] w-full max-w-lg flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+          <header className="flex shrink-0 items-center gap-2 border-b border-stone-100 px-4 py-3">
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-bold">{chat.title}</h2>
               <p className="truncate text-[11px] text-stone-500">
@@ -393,7 +683,6 @@ export function ChatReader({
               </button>
             )
           )}
-          <div className="mx-auto mb-1.5 mt-1 h-1 w-24 shrink-0 rounded-full bg-stone-300" />
         </div>
       </div>
     </Frame>

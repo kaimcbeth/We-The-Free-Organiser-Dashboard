@@ -46,6 +46,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-07",
+    title: "Reply to emails from My desk",
+    changes: [
+      {
+        level: "god",
+        text: 'My desk: reply to emails right on the desk. Say what you want in a few words ("tell Neil I\'ll forward this to our EU RSL"), it writes the email, then Send or Save as a Gmail draft. Mark as read and Archive too.',
+      },
+      {
+        level: "god",
+        text: "My desk has a cleaner, modern look, and actions on it can be moved to another day or removed with ×.",
+      },
+    ],
+  },
+  {
     date: "2026-12-04",
     title: "V-Card partner shops",
     changes: [

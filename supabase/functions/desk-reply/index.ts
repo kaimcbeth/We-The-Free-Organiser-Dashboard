@@ -12,6 +12,13 @@
 // like the message being answered plus the most recent, and shows them to
 // the model. {preview: {message}} answers a made-up message with 0, 10, 50
 // and all the examples, for the My voice menu.
+//
+// v3 (Kai, 6 Dec 2026: "reply to emails in my desk … write what I want like
+// 'tell neil I'll forward his email to our eu rsl' and then it actually
+// writes out a polished response like it does in gmail"): {email: {msg,
+// instruction, draft?}} writes the email reply from Kai's note (or changes
+// `draft` as the note asks). Nothing is sent from here either: the desk
+// queues it in desk_outbox and Kai's desk script sends it from Gmail.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -86,7 +93,7 @@ Copy Kai's style from these examples: length, capitals, punctuation, emoji, gree
 `;
 }
 
-async function ask(key: string, prompt: string) {
+async function ask(key: string, prompt: string, maxTokens = 300) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -96,7 +103,7 @@ async function ask(key: string, prompt: string) {
     },
     body: JSON.stringify({
       model: Deno.env.get("DESK_REPLY_MODEL") ?? "claude-sonnet-5-5",
-      max_tokens: 300,
+      max_tokens: maxTokens,
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -111,7 +118,7 @@ async function ask(key: string, prompt: string) {
     .join("")
     .trim()
     .replace(/^["']|["']$/g, "");
-  return text === "NONE" ? "" : text.slice(0, 1000);
+  return text === "NONE" ? "" : text.slice(0, maxTokens > 300 ? 8000 : 1000);
 }
 
 const RULES = `Usually one or two short sentences, like a real text. Australian spelling. No em dashes. Don't promise things, dates or money Kai hasn't already agreed to; if it needs his decision, acknowledge and say he'll get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
@@ -179,6 +186,68 @@ Write the reply Kai would send. ${RULES}`,
         }),
       );
       return json({ total: examples.length, replies });
+    }
+
+    if (body?.email) {
+      const msg = typeof body.email.msg === "string" ? body.email.msg : "";
+      const instruction = clip(body.email.instruction, 1500);
+      const draft =
+        typeof body.email.draft === "string"
+          ? body.email.draft.slice(0, 8000)
+          : "";
+      if (!msg) return json({ error: "No email." }, 400);
+      if (!instruction && !draft)
+        return json({ error: "Say what you want to tell them." }, 400);
+
+      // Own row (RLS). `messages` arrives with email_replies.sql; before
+      // that, the snippet is all there is.
+      let row = await asUser
+        .from("desk_emails")
+        .select("from_name, from_email, subject, snippet, messages")
+        .eq("msg_id", msg)
+        .maybeSingle();
+      if (row.error)
+        row = await asUser
+          .from("desk_emails")
+          .select("from_name, from_email, subject, snippet")
+          .eq("msg_id", msg)
+          .maybeSingle();
+      const e = row.data as {
+        from_name: string | null;
+        from_email: string | null;
+        subject: string | null;
+        snippet: string | null;
+        messages?: { from?: string; at?: string; body?: string }[] | null;
+      } | null;
+      if (!e) return json({ error: "That email isn't on your desk." }, 404);
+
+      const thread =
+        Array.isArray(e.messages) && e.messages.length
+          ? e.messages
+              .map(
+                (m) =>
+                  `From: ${clip(m.from, 120)}\n\n${(m.body ?? "").slice(0, 6000)}`,
+              )
+              .join("\n\n---\n\n")
+          : `From: ${e.from_name ?? ""} <${e.from_email ?? ""}>\n\n${e.snippet ?? ""}`;
+
+      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40))}You're writing an email reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). The examples above are his chat messages: use them for his tone and words, but this is an email, so write in full sentences.
+
+The email he's answering (subject "${clip(e.subject, 200)}"):
+
+${thread}
+
+${
+  draft
+    ? `Kai's current draft of the reply:\n\n${draft}\n\nChange the draft as Kai asks: "${instruction}". Keep everything else as it is.`
+    : `What Kai wants to say, in his own quick words: "${instruction}"\n\nTurn that into the reply he'd send.`
+}
+
+Rules: say what Kai asked for, nothing more. Don't add facts, dates, promises, offers or questions he didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "Kai" underneath. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
+
+      const reply = await ask(key, prompt, 1200);
+      if (!reply) return json({ error: "Couldn't write that just now." }, 502);
+      return json({ reply });
     }
 
     const chatId = typeof body?.chat === "string" ? body.chat : "";

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
+import { MoveTask } from "@/components/move-task";
+import { dismissTask } from "@/app/actions";
 import { ago, chatHref } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
@@ -129,6 +131,10 @@ export function Desk({
   const [done, setDone] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState(!link?.lastSeenAt);
   const [voice, setVoice] = useState(false);
+  // Emails marked as read or archived from the desk (gone until the next
+  // refresh confirms it), and a short note at the bottom.
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState("");
   // Kai, 4 Dec 2026: read emails and chats in full on the desk.
   const [reading, setReading] = useState<
     { kind: "email"; id: string } | { kind: "chat"; id: string } | null
@@ -215,36 +221,74 @@ export function Desk({
   const chatsLive =
     beeper?.lastSeenAt && now - Date.parse(beeper.lastSeenAt) < 10 * 60_000;
 
-  const dayNum = new Intl.DateTimeFormat("en-AU", {
-    timeZone: tz,
-    day: "numeric",
-  }).format(new Date(now));
-  const monthName = new Intl.DateTimeFormat("en-AU", {
-    timeZone: tz,
-    month: "long",
-  }).format(new Date(now));
-  const weekday = new Intl.DateTimeFormat("en-AU", {
-    timeZone: tz,
-    weekday: "long",
-  }).format(new Date(now));
+  async function tidyEmail(id: string, mode: "read" | "archive") {
+    setGone((g) => new Set(g).add(id));
+    if (reading?.kind === "email" && reading.id === id) setReading(null);
+    const { error } = await supabase.rpc("desk_queue_reply", {
+      p_msg: id,
+      p_body: "",
+      p_mode: mode,
+      p_all: false,
+    });
+    if (error) {
+      setGone((g) => {
+        const n = new Set(g);
+        n.delete(id);
+        return n;
+      });
+      setToast(
+        /function|schema cache/i.test(error.message)
+          ? "Paste email_replies.sql into Supabase first, then this works."
+          : "Couldn't do that. Try again.",
+      );
+    } else {
+      setToast(
+        mode === "archive"
+          ? "Archived. Gmail catches up within a minute."
+          : "Marked as read. Gmail catches up within a minute.",
+      );
+    }
+  }
 
-  // Kai, 4 Dec 2026: "make the my desk ui look like a desk" and "show
-  // everything on one screen". The desk covers the whole window (its own
-  // slim bar replaces the Hub's header); on a computer the four things on
-  // it scroll inside themselves, on a phone they stack and the desk scrolls.
+  async function removeAction(id: string) {
+    setDone((s) => new Set(s).add(id));
+    const r = await dismissTask(id);
+    if (r.error) {
+      setDone((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
+      setToast(r.error);
+    }
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const inbox = emails.filter((e) => !gone.has(e.msg_id));
+
+  // Kai, 6 Dec 2026: "look more modern, looks like a mid two thousands flash
+  // game atm". Clean cards on a soft grey background (was a wooden desk with
+  // a mug, sticky notes, a legal pad, a letter tray and a phone). Covers the
+  // whole window (its own slim bar replaces the Hub's header); on a computer
+  // the four cards scroll inside themselves, on a phone they stack.
   return (
-    <div className="desk-wood fixed inset-0 z-[60] flex flex-col text-navy">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-navy px-4 py-2 text-white shadow-lg">
-        <h1 className="text-base font-bold">
-          My desk
-          <span className="ml-2 font-normal text-white/60">
+    <div className="fixed inset-0 z-[60] flex flex-col bg-[#f3f4f7] text-navy">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-black/5 bg-white px-4 py-2.5 sm:px-6">
+        <h1 className="flex items-baseline gap-2">
+          <span className="text-lg font-bold tracking-tight">My desk</span>
+          <span className="text-sm text-stone-500">
             {dayName(new Date(now).toISOString(), tz)}
           </span>
         </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/70">
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
           <Status
             live={!!emailLive}
-            label="Email + calendar"
+            label="Email"
             detail={
               link?.error
                 ? "script hit a problem"
@@ -260,113 +304,118 @@ export function Desk({
               beeper?.lastSeenAt ? ago(beeper.lastSeenAt, now) : "not set up"
             }
           />
+          <span className="hidden h-4 w-px bg-stone-200 sm:block" />
           <button
             type="button"
             onClick={() => setSetup(true)}
-            className="hover:text-white"
+            className="font-medium hover:text-navy"
           >
             Setup
           </button>
           <button
             type="button"
             onClick={() => setVoice(true)}
-            className="hover:text-white"
+            className="font-medium hover:text-navy"
           >
             My voice
           </button>
-          <Link href="/" className="font-semibold text-white hover:text-yellow">
-            Hub →
+          <Link
+            href="/"
+            className="rounded-full bg-navy px-3 py-1 font-semibold text-white hover:bg-navy/90"
+          >
+            Hub
           </Link>
         </div>
-      </div>
+      </header>
 
-      <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
-        <Mug />
-        {/* Pressing: sticky notes stuck along the top of the desk. */}
-        <section
-          aria-label="Pressing"
-          className="flex shrink-0 items-start gap-4"
-        >
-          <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 pt-3 lg:pr-40">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
+        {/* Pressing: a strip of small cards along the top. */}
+        <section aria-label="Pressing" className="shrink-0">
+          <div className="mb-2 flex items-center gap-2 px-1">
+            <span className="h-2 w-2 rounded-full bg-pink" />
+            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">
+              Pressing
+            </h2>
+            {pressing.length > 0 && (
+              <span className="rounded-full bg-pink px-1.5 text-[11px] font-bold text-white">
+                {pressing.length}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1">
             {pressing.length === 0 ? (
-              <div className="desk-sticky desk-tilt-a w-56 shrink-0 p-3 pt-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-pink-ink">
-                  Pressing
-                </p>
-                <p className="mt-1 text-sm">Nothing pressing right now.</p>
-              </div>
+              <p className="rounded-xl bg-white px-4 py-3 text-sm text-stone-500 shadow-sm ring-1 ring-black/5">
+                Nothing pressing right now.
+              </p>
             ) : (
-              pressing.map((p, i) => (
+              pressing.map((p) => (
                 <div
                   key={p.key}
-                  className={`desk-sticky w-60 shrink-0 p-3 pt-4 ${i % 2 ? "desk-tilt-b" : "desk-tilt-a"}`}
+                  className="group relative w-64 shrink-0 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5 transition hover:shadow-md"
                 >
+                  <span className="absolute inset-y-0 left-0 w-1 bg-pink" />
                   <button
                     type="button"
                     onClick={() => setReading({ kind: p.kind, id: p.id })}
-                    className="block w-full text-left"
+                    className="block w-full py-2.5 pl-4 pr-8 text-left"
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-pink-ink">
-                      {p.kind} · {p.at ? ago(p.at, now) : ""}
+                    <span className="flex items-center gap-1.5 text-[11px] text-stone-500">
+                      {p.kind === "email" ? <MailIcon /> : <ChatIcon />}
+                      {p.at ? ago(p.at, now) : ""}
                     </span>
-                    <span className="block truncate text-sm font-bold">
+                    <span className="mt-0.5 block truncate text-sm font-semibold">
                       {p.who}
                     </span>
-                    <span className="block truncate text-xs text-navy/70">
+                    <span className="block truncate text-xs text-stone-500">
                       {p.what}
                     </span>
                     {p.reason && (
-                      <span className="mt-1 line-clamp-2 block text-sm">
+                      <span className="mt-1 line-clamp-2 block text-xs font-medium text-pink-ink">
                         {p.reason}
                       </span>
                     )}
                   </button>
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Not pressing"
                     onClick={() => dismiss(p.kind, p.id)}
-                    className="mt-1 text-[11px] text-navy/50 hover:text-navy"
+                    className="absolute right-1.5 top-1.5"
                   >
-                    Not pressing
-                  </button>
+                    <XIcon />
+                  </IconButton>
                 </div>
               ))
             )}
           </div>
         </section>
 
-        <div className="grid shrink-0 gap-5 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
-          {/* Today: a tear-off desk calendar. */}
-          <section className="desk-object flex min-h-0 flex-col overflow-hidden rounded-md bg-white">
-            <div className="shrink-0 bg-[#d94a4a] px-3 py-1.5 text-center text-xs font-bold uppercase tracking-[0.2em] text-white">
-              {monthName}
-            </div>
-            <div className="shrink-0 border-b border-dashed border-stone-300 pb-2 pt-1 text-center">
-              <p className="text-4xl font-black leading-none">{dayNum}</p>
-              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                {weekday}
-              </p>
-            </div>
+        <div className="grid shrink-0 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
+          <Card
+            icon={<CalendarIcon />}
+            tint="bg-cyan/15 text-cyan-800"
+            title="Today"
+            count={todays.length}
+          >
             <Scroll>
               {todays.length === 0 && (
                 <Empty>Nothing in your calendar today.</Empty>
               )}
-              <ul className="divide-y divide-stone-100">
+              <ul className="space-y-1">
                 {todays.map((e) => (
                   <EventRow key={e.event_id} e={e} tz={tz} now={now} />
                 ))}
               </ul>
               {later.length > 0 && (
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
                     Rest of the week ({later.length})
                   </summary>
                   <div className="mt-2 space-y-3">
                     {[...laterByDay.entries()].map(([k, list]) => (
                       <div key={k}>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#d94a4a]">
+                        <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
                           {dayName(list[0].starts_at, tz)}
                         </p>
-                        <ul className="divide-y divide-stone-100">
+                        <ul className="space-y-1">
                           {list.map((e) => (
                             <EventRow
                               key={e.event_id}
@@ -382,49 +431,44 @@ export function Desk({
                 </details>
               )}
             </Scroll>
-          </section>
+          </Card>
 
-          {/* Actions due: a yellow legal pad. */}
-          <section className="desk-object desk-notepad flex min-h-0 flex-col overflow-hidden rounded-b-md">
-            <div className="desk-pad-top shrink-0" />
-            <Heading
-              title="Actions due"
-              count={openActions.length}
-              note={overdue ? `${overdue} overdue` : undefined}
-              more={{ href: "/tasks", label: "All actions" }}
-            />
+          <Card
+            icon={<CheckIcon />}
+            tint="bg-yellow/40 text-navy"
+            title="Actions due"
+            count={openActions.length}
+            note={overdue ? `${overdue} overdue` : undefined}
+            more={{ href: "/tasks", label: "All actions" }}
+          >
             <Scroll>
-              {actions.length === 0 && <Empty>Nothing due this week.</Empty>}
-              <ul>
-                {actions.map((a) => {
+              {openActions.length === 0 && (
+                <Empty>Nothing due this week.</Empty>
+              )}
+              <ul className="space-y-1">
+                {openActions.map((a) => {
                   const chip = dueChip(a.dueAt, now);
-                  const isDone = done.has(a.id);
                   return (
                     <li
                       key={a.id}
-                      className={`flex items-start gap-2.5 border-b border-sky-300/70 py-2 ${isDone ? "opacity-50" : ""}`}
+                      className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-stone-50"
                     >
                       <TaskDoneBox
                         taskId={a.id}
                         initialDone={false}
-                        onChange={(d) =>
-                          setDone((s) => {
-                            const n = new Set(s);
-                            if (d) n.add(a.id);
-                            else n.delete(a.id);
-                            return n;
-                          })
-                        }
+                        onChange={(d) => {
+                          if (d)
+                            setTimeout(
+                              () => setDone((s) => new Set(s).add(a.id)),
+                              600,
+                            );
+                        }}
                       />
                       <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-sm leading-snug ${isDone ? "line-through" : ""}`}
-                        >
-                          {a.title}
-                        </p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-600">
+                        <p className="text-sm leading-snug">{a.title}</p>
+                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
                           <span
-                            className={`rounded px-1.5 py-px font-semibold ${chip.cls}`}
+                            className={`rounded-full px-2 py-px font-semibold ${chip.cls}`}
                           >
                             {chip.text}
                           </span>
@@ -432,61 +476,83 @@ export function Desk({
                           {a.minutes && <span>· ~{a.minutes} min</span>}
                         </p>
                       </div>
+                      <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                        <MoveTask
+                          taskId={a.id}
+                          tz={tz}
+                          eventAt={null}
+                          onMoved={() => {
+                            setDone((s) => new Set(s).add(a.id));
+                            setToast("Moved. It comes back that morning.");
+                          }}
+                        />
+                        <IconButton
+                          label="Remove this action"
+                          onClick={() => removeAction(a.id)}
+                        >
+                          <XIcon />
+                        </IconButton>
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             </Scroll>
-          </section>
+          </Card>
 
-          {/* Inbox: a letter tray. */}
-          <section className="desk-object desk-tray flex min-h-0 flex-col overflow-hidden rounded-xl p-2">
-            <div className="px-1">
-              <Heading
-                title="Inbox"
-                count={emails.length}
-                tag="IN"
-                more={{
-                  href: "https://mail.google.com/mail/u/0/#inbox",
-                  label: "Gmail",
-                  external: true,
-                }}
-              />
-            </div>
+          <Card
+            icon={<MailIcon />}
+            tint="bg-pink/10 text-pink-ink"
+            title="Inbox"
+            count={inbox.length}
+            more={{
+              href: "https://mail.google.com/mail/u/0/#inbox",
+              label: "Gmail",
+              external: true,
+            }}
+          >
             <Scroll>
               {!link?.lastSeenAt && (
                 <Empty>Set up the email script to see your inbox here.</Empty>
               )}
-              {link?.lastSeenAt && emails.length === 0 && (
+              {link?.lastSeenAt && inbox.length === 0 && (
                 <Empty>Inbox zero. Nice.</Empty>
               )}
-              <ul className="space-y-1.5">
-                {emails.map((e) => {
+              <ul className="space-y-1">
+                {inbox.map((e) => {
                   const flagged =
                     e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
                   return (
-                    <li key={e.msg_id}>
+                    <li
+                      key={e.msg_id}
+                      className={`group relative rounded-lg hover:bg-stone-50 ${flagged ? "bg-pink/5" : ""}`}
+                    >
                       <button
                         type="button"
                         onClick={() =>
                           setReading({ kind: "email", id: e.msg_id })
                         }
-                        className={`desk-letter block w-full p-2 text-left ${flagged ? "ring-2 ring-pink" : ""}`}
+                        className="block w-full px-2 py-2 text-left"
                       >
                         <span className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-sm font-semibold">
-                            {e.from_name || e.from_email}
+                          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                            {flagged && (
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink" />
+                            )}
+                            <span className="truncate">
+                              {e.from_name || e.from_email}
+                            </span>
                             {e.unread > 1 && (
-                              <span className="ml-1 font-normal text-stone-400">
+                              <span className="font-normal text-stone-400">
                                 {e.unread}
                               </span>
                             )}
                           </span>
-                          <span className="shrink-0 text-[11px] text-stone-400">
+                          <span className="shrink-0 text-[11px] text-stone-400 lg:group-hover:invisible">
                             {ago(e.received_at, now)}
                           </span>
                         </span>
-                        <span className="block truncate text-sm">
+                        <span className="block truncate text-sm text-stone-700">
                           {e.subject || "(no subject)"}
                         </span>
                         {flagged && e.flag_reason ? (
@@ -499,72 +565,89 @@ export function Desk({
                           </span>
                         )}
                       </button>
+                      <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
+                        <IconButton
+                          label="Mark as read"
+                          onClick={() => tidyEmail(e.msg_id, "read")}
+                        >
+                          <ReadIcon />
+                        </IconButton>
+                        <IconButton
+                          label="Archive"
+                          onClick={() => tidyEmail(e.msg_id, "archive")}
+                        >
+                          <ArchiveIcon />
+                        </IconButton>
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             </Scroll>
-          </section>
+          </Card>
 
-          {/* Chats: a phone lying on the desk. */}
-          <section className="desk-object flex min-h-0 flex-col rounded-[2rem] bg-stone-900 p-2 md:mx-auto md:w-full md:max-w-sm lg:max-w-none">
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.6rem] bg-white">
-              <div className="mx-auto mt-1.5 h-4 w-20 shrink-0 rounded-full bg-stone-900" />
-              <div className="px-3">
-                <Heading
-                  title="Chats"
-                  count={keptChats.length}
-                  more={{ href: "/chats", label: "Open" }}
-                />
-              </div>
-              <Scroll>
-                {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
-                {beeper && keptChats.length === 0 && (
-                  <Empty>No unread chats.</Empty>
-                )}
-                <ul className="divide-y divide-stone-100">
-                  {keptChats.map((c) => (
-                    <ChatRow
-                      key={c.id}
-                      c={c}
-                      now={now}
-                      flagged={
-                        c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
-                      }
-                      onOpen={() => setReading({ kind: "chat", id: c.id })}
-                    />
-                  ))}
-                </ul>
-                {otherChats.length > 0 && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-xs font-semibold text-stone-500">
-                      Not relevant ({otherChats.length})
-                    </summary>
-                    <ul className="mt-1 divide-y divide-stone-100">
-                      {otherChats.map((c) => (
-                        <ChatRow
-                          key={c.id}
-                          c={c}
-                          now={now}
-                          flagged={false}
-                          onOpen={() => setReading({ kind: "chat", id: c.id })}
-                        />
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </Scroll>
-              <div className="mx-auto mb-1.5 mt-1 h-1 w-24 shrink-0 rounded-full bg-stone-300" />
-            </div>
-          </section>
+          <Card
+            icon={<ChatIcon />}
+            tint="bg-[#2f7cf6]/10 text-[#2f7cf6]"
+            title="Chats"
+            count={keptChats.length}
+            more={{ href: "/chats", label: "Open" }}
+          >
+            <Scroll>
+              {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
+              {beeper && keptChats.length === 0 && (
+                <Empty>No unread chats.</Empty>
+              )}
+              <ul className="space-y-1">
+                {keptChats.map((c) => (
+                  <ChatRow
+                    key={c.id}
+                    c={c}
+                    now={now}
+                    flagged={
+                      c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
+                    }
+                    onOpen={() => setReading({ kind: "chat", id: c.id })}
+                  />
+                ))}
+              </ul>
+              {otherChats.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
+                    Not relevant ({otherChats.length})
+                  </summary>
+                  <ul className="mt-1 space-y-1">
+                    {otherChats.map((c) => (
+                      <ChatRow
+                        key={c.id}
+                        c={c}
+                        now={now}
+                        flagged={false}
+                        onOpen={() => setReading({ kind: "chat", id: c.id })}
+                      />
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </Scroll>
+          </Card>
         </div>
       </div>
+
+      {toast && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
+          <p className="rounded-full bg-navy px-4 py-2 text-sm text-white shadow-lg">
+            {toast}
+          </p>
+        </div>
+      )}
 
       {readingEmail && (
         <EmailReader
           email={readingEmail}
           now={now}
           onClose={() => setReading(null)}
+          onTidy={(mode) => tidyEmail(readingEmail.msg_id, mode)}
           onNotPressing={
             readingEmail.flag === "pressing" &&
             !hidden.has(`email:${readingEmail.msg_id}`)
@@ -594,71 +677,201 @@ export function Desk({
       )}
 
       {voice && (
-        <div
-          className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setVoice(false);
-          }}
-        >
-          <div className="relative w-full max-w-2xl">
-            <button
-              type="button"
-              onClick={() => setVoice(false)}
-              className="absolute right-3 top-3 text-sm text-stone-500 hover:text-navy"
-            >
-              Close
-            </button>
-            <VoiceMenu />
-          </div>
-        </div>
+        <Modal onClose={() => setVoice(false)}>
+          <VoiceMenu />
+        </Modal>
       )}
-
       {setup && (
-        <div
-          className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSetup(false);
-          }}
-        >
-          <div className="relative w-full max-w-2xl">
-            <button
-              type="button"
-              onClick={() => setSetup(false)}
-              className="absolute right-3 top-3 text-sm text-stone-500 hover:text-navy"
-            >
-              Close
-            </button>
-            <Setup link={link} now={now} />
-          </div>
-        </div>
+        <Modal onClose={() => setSetup(false)}>
+          <Setup link={link} now={now} />
+        </Modal>
       )}
     </div>
   );
 }
 
-// A coffee mug seen from above, for the corner of the desk.
-function Mug() {
-  // Kai, 4 Dec 2026: "maybe just have the edge of a coffee in". A big mug
-  // seen from above, mostly off the top-right corner of the desk.
+function Modal({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <div
-      aria-hidden
-      className="pointer-events-none absolute -right-28 -top-24 z-10 hidden lg:block"
+      className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-navy/40 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="absolute -left-16 top-1/2 h-24 w-28 -translate-y-1/2 rounded-l-full border-[14px] border-r-0 border-white/95 shadow-[0_10px_20px_rgba(0,0,0,0.3)]" />
-      <div className="relative flex h-72 w-72 items-center justify-center rounded-full bg-white shadow-[0_14px_34px_rgba(0,0,0,0.4)]">
-        <div className="h-[15.5rem] w-[15.5rem] rounded-full bg-[radial-gradient(circle_at_40%_35%,#a06a42,#6b3d1e_45%,#3a2010_75%)] shadow-[inset_0_6px_14px_rgba(0,0,0,0.45)]" />
-        <div className="absolute left-16 top-20 h-10 w-16 rotate-[-25deg] rounded-full bg-white/15 blur-sm" />
+      <div className="relative w-full max-w-2xl">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-3 top-3 text-sm text-stone-500 hover:text-navy"
+        >
+          Close
+        </button>
+        {children}
       </div>
     </div>
   );
 }
 
+function Card({
+  icon,
+  tint,
+  title,
+  count,
+  note,
+  more,
+  children,
+}: {
+  icon: React.ReactNode;
+  tint: string;
+  title: string;
+  count: number;
+  note?: string;
+  more?: { href: string; label: string; external?: boolean };
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
+      <div className="flex shrink-0 items-center gap-2.5 px-4 pb-2 pt-3.5">
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
+        >
+          {icon}
+        </span>
+        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        {count > 0 && (
+          <span className="rounded-full bg-stone-100 px-2 text-xs font-semibold text-stone-600">
+            {count}
+          </span>
+        )}
+        {note && (
+          <span className="rounded-full bg-red-50 px-2 text-xs font-semibold text-red-700">
+            {note}
+          </span>
+        )}
+        {more &&
+          (more.external ? (
+            <a
+              href={more.href}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto text-xs text-stone-400 hover:text-navy"
+            >
+              {more.label} ↗
+            </a>
+          ) : (
+            <Link
+              href={more.href}
+              className="ml-auto text-xs text-stone-400 hover:text-navy"
+            >
+              {more.label}
+            </Link>
+          ))}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function Scroll({ children }: { children: React.ReactNode }) {
   return (
-    <div className="max-h-[60vh] min-h-0 flex-1 overflow-y-auto px-3 pb-3 lg:max-h-none">
+    <div className="max-h-[60vh] min-h-0 flex-1 overflow-y-auto px-2 pb-3 lg:max-h-none">
       {children}
     </div>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  className = "",
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={`flex h-7 w-7 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-navy ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const icon = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+function XIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+function MailIcon() {
+  return (
+    <svg {...icon} width={14} height={14}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </svg>
+  );
+}
+function ChatIcon() {
+  return (
+    <svg {...icon} width={14} height={14}>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+    </svg>
+  );
+}
+function CalendarIcon() {
+  return (
+    <svg {...icon} width={14} height={14}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </svg>
+  );
+}
+function CheckIcon() {
+  return (
+    <svg {...icon} width={14} height={14}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+function ReadIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M3 9.5 12 4l9 5.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+      <path d="m3 10 9 6 9-6" />
+    </svg>
+  );
+}
+function ArchiveIcon() {
+  return (
+    <svg {...icon}>
+      <rect x="3" y="4" width="18" height="5" rx="1" />
+      <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+    </svg>
   );
 }
 
@@ -672,70 +885,18 @@ function Status({
   detail: string;
 }) {
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5" title={`${label}: ${detail}`}>
       <span
-        className={`h-2 w-2 rounded-full ${live ? "bg-green-400" : "bg-amber-400"}`}
+        className={`h-2 w-2 rounded-full ${live ? "bg-green-500" : "bg-amber-400"}`}
       />
-      {label} · {detail}
+      {label}
+      <span className="hidden text-stone-400 sm:inline">· {detail}</span>
     </span>
   );
 }
 
-function Heading({
-  title,
-  count,
-  note,
-  tag,
-  more,
-}: {
-  title: string;
-  count: number;
-  note?: string;
-  tag?: string;
-  more?: { href: string; label: string; external?: boolean };
-}) {
-  return (
-    <div className="flex shrink-0 items-baseline justify-between gap-2 px-3 pb-1 pt-2">
-      <h2 className="text-sm font-bold">
-        {tag && (
-          <span className="mr-1.5 rounded-sm bg-navy px-1.5 py-px text-[10px] tracking-widest text-white">
-            {tag}
-          </span>
-        )}
-        {title}
-        {count > 0 && (
-          <span className="ml-1.5 font-normal text-stone-500">{count}</span>
-        )}
-        {note && (
-          <span className="ml-2 text-xs font-semibold text-red-700">
-            {note}
-          </span>
-        )}
-      </h2>
-      {more &&
-        (more.external ? (
-          <a
-            href={more.href}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-stone-500 hover:text-navy"
-          >
-            {more.label} ↗
-          </a>
-        ) : (
-          <Link
-            href={more.href}
-            className="text-xs text-stone-500 hover:text-navy"
-          >
-            {more.label}
-          </Link>
-        ))}
-    </div>
-  );
-}
-
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="desk-empty py-2 text-sm text-stone-500">{children}</p>;
+  return <p className="px-2 py-2 text-sm text-stone-400">{children}</p>;
 }
 
 function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
@@ -750,17 +911,16 @@ function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
         href={e.url ?? "#"}
         target="_blank"
         rel="noreferrer"
-        className={`flex gap-2.5 rounded py-2 hover:bg-stone-50 ${on ? "bg-cyan/10" : ""} ${past ? "opacity-50" : ""}`}
+        className={`flex gap-3 rounded-lg px-2 py-2 hover:bg-stone-50 ${on ? "bg-cyan/10" : ""} ${past ? "opacity-50" : ""}`}
       >
-        <span className="w-14 shrink-0 text-xs font-semibold text-stone-500">
-          {e.all_day ? "All day" : time(e.starts_at, tz)}
-          {on && (
-            <span className="block text-[10px] font-bold uppercase text-cyan-700">
-              Now
-            </span>
-          )}
-        </span>
+        <span
+          className={`w-1 shrink-0 rounded-full ${on ? "bg-cyan" : "bg-stone-200"}`}
+        />
         <span className="min-w-0">
+          <span className="block text-[11px] font-semibold text-stone-500">
+            {e.all_day ? "All day" : time(e.starts_at, tz)}
+            {on && <span className="ml-1.5 text-cyan-700">Now</span>}
+          </span>
           <span className="block text-sm leading-snug">
             {e.title || "(no title)"}
           </span>
@@ -791,10 +951,15 @@ function ChatRow({
       <button
         type="button"
         onClick={onOpen}
-        className={`block w-full rounded py-2 text-left hover:bg-stone-50 ${flagged ? "bg-pink/10" : ""}`}
+        className={`block w-full rounded-lg px-2 py-2 text-left hover:bg-stone-50 ${flagged ? "bg-pink/5" : ""}`}
       >
         <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-semibold">{c.title}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+            {flagged && (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink" />
+            )}
+            <span className="truncate">{c.title}</span>
+          </span>
           <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
             {c.unread}
           </span>
