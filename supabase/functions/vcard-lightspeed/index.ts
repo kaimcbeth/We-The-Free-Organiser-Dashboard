@@ -474,7 +474,7 @@ async function debitSetup(db: SupabaseClient, token: string) {
     mode: "setup",
     customer,
     currency: "aud",
-    "payment_method_types[0]": "au_becs_debit",
+    "allowed_payment_method_types[0]": "au_becs_debit",
     success_url: `${APP_URL}/partner/${token}?debit=done`,
     cancel_url: `${APP_URL}/partner/${token}`,
     "metadata[vcard_partner]": (p as Partner).id,
