@@ -73,6 +73,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "god",
+        text: "V-Card partner shops can now connect Square, Shopify POS, Lightspeed Restaurant, Loyverse or Epos Now, as well as Lightspeed Retail. Their connect link asks which till they use.",
+      },
+      {
+        level: "god",
         text: "My desk → My voice: add your WhatsApp, Messenger or Instagram chat exports (or paste messages) so suggested replies sound like you. See the difference side by side with 0, 10, 50 and all your examples, plus how to export your chats.",
       },
       {

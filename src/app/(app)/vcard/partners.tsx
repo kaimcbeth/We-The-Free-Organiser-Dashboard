@@ -7,6 +7,7 @@
 // emails one (automatic when the shop's "Email automatically" is on).
 
 import { useCallback, useEffect, useState } from "react";
+import { tillName } from "@/lib/tills";
 import { createClient } from "@/lib/supabase/client";
 import { Sheet } from "@/components/sheet";
 import { ShareLink } from "@/components/share-link";
@@ -44,6 +45,7 @@ type Partner = {
   customer_code: string;
   auto_send: boolean;
   connect_token: string;
+  pos?: string | null;
   ls_domain_prefix: string | null;
   customer_found: boolean;
   connected_at: string | null;
@@ -108,9 +110,10 @@ export function VCardPartners() {
         <div>
           <h1 className="text-2xl font-bold">V-Card partner shops</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Shops connect their Lightspeed till once. From 9 am on the 1st, the
-            Hub adds up last month&apos;s sales on their V-Card customer
-            (excluding GST, refunds taken off) and works out the donation.
+            Shops connect their till once (Lightspeed Retail or Restaurant,
+            Square, Shopify POS, Loyverse or Epos Now). From 9 am on the 1st,
+            the Hub adds up last month&apos;s V-Card sales (excluding GST,
+            refunds taken off) and works out the donation.
           </p>
         </div>
         <button
@@ -234,7 +237,7 @@ function PartnerCard({
   async function disconnect() {
     if (
       !confirm(
-        `Disconnect ${p.name}'s Lightspeed? They can connect again from their link.`,
+        `Disconnect ${p.name}'s till? They can connect again from their link.`,
       )
     )
       return;
@@ -242,14 +245,18 @@ function PartnerCard({
     reload();
   }
 
+  const itemWord = !p.pos || p.pos === "lightspeed" ? "customer" : "item";
   const status = !p.connected_at
     ? { text: "Not connected yet", tone: "bg-stone-100 text-stone-600" }
     : !p.customer_found
       ? {
-          text: "Connected · V-Card customer not found",
+          text: `${tillName(p.pos)} · V-Card ${itemWord} not found`,
           tone: "bg-yellow/40 text-navy",
         }
-      : { text: "Connected", tone: "bg-cyan/20 text-navy" };
+      : {
+          text: `${tillName(p.pos)} · connected`,
+          tone: "bg-cyan/20 text-navy",
+        };
 
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4">
@@ -328,7 +335,7 @@ function PartnerCard({
           >
             {busy === "find"
               ? "Looking…"
-              : "Look for the V-Card customer again"}
+              : `Look for the V-Card ${itemWord} again`}
           </button>
         )}
         <button
@@ -463,13 +470,13 @@ function PartnerCard({
           onClose={() => setShowLink(false)}
         >
           <p className="mb-3 text-sm text-muted-foreground">
-            Send this to the shop. It explains the V-Card customer, and the
-            Connect Lightspeed button asks them to approve read-only access.
+            Send this to the shop. They pick their till, and it shows them the
+            one-off setup and how to connect it read-only.
           </p>
           <ShareLink
             url={link}
             title={`Connect ${p.name} to the V-Card`}
-            text="Here's the link to connect your Lightspeed till to the We The Free V-Card:"
+            text="Here's the link to connect your till to the We The Free V-Card:"
             qrLabel="Connect link"
             linkFirst
           />

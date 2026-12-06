@@ -14,6 +14,10 @@
 //   POST {action: "recalculate", partnerId, month}   (God / CM login)
 //   POST {action: "send", statementId}               (God / CM login)
 //   POST {action: "find_customer", partnerId}        (God / CM login)
+//   GET  ?start=<token>&pos=square|shopify|lightspeed_restaurant[&shop=…]
+//                                   → other tills' sign-in (pos.ts); their
+//                                     callback comes back with state "<pos>.<token>"
+//   POST {action: "connect_key", token, pos: loyverse|eposnow, key, secret?}
 //   GET  ?debit=<connect token>     → Stripe's direct debit (BECS) setup page
 //   POST {action: "settle", statementId}             (God / CM login)
 //   POST ?stripe=1                  → Stripe webhook: invoice paid / failed,
@@ -38,6 +42,20 @@ import {
   monthStartUtc,
   type LsSale,
 } from "./totals.ts";
+import {
+  authorizeUrl,
+  checkConnection,
+  exchangeCode,
+  findItem,
+  monthTotals,
+  OAUTH_POS,
+  POS_LIST,
+  posReady,
+  saveToken,
+  shopDomain,
+  shopifyCallbackOk,
+  type Pos,
+} from "./pos.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SELF = `${SUPABASE_URL}/functions/v1/vcard-lightspeed`;
@@ -80,6 +98,9 @@ type Partner = {
   timezone: string;
   auto_send: boolean;
   connect_token: string;
+  pos: string;
+  pos_account: string | null;
+  pos_item_id: string | null;
   ls_domain_prefix: string | null;
   ls_customer_id: string | null;
   connected_at: string | null;
@@ -108,6 +129,15 @@ type Statement = {
   paid_at: string | null;
   error: string | null;
   calculated_at: string;
+};
+
+const TILL_NAME: Record<string, string> = {
+  lightspeed: "Lightspeed",
+  square: "Square",
+  shopify: "Shopify",
+  lightspeed_restaurant: "Lightspeed Restaurant",
+  loyverse: "Loyverse",
+  eposnow: "Epos Now",
 };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -245,15 +275,27 @@ async function calculate(
   const month = monthKey(y, m);
   let row: Record<string, unknown>;
   try {
-    if (!p.ls_customer_id && !(await findCustomer(db, p)))
-      throw new Error(
-        `No customer with the code ${p.customer_code} in Lightspeed yet.`,
+    let t;
+    if (p.pos && p.pos !== "lightspeed") {
+      // Square, Shopify, O-Series, Loyverse, Epos Now: sales with the V-Card item
+      if (!p.pos_item_id) await findItem(db, p).catch(() => null);
+      t = await monthTotals(
+        db,
+        p,
+        monthStartUtc(y, m, p.timezone),
+        monthStartUtc(y, m + 1, p.timezone),
       );
-    const fresh = (
-      await db.from("vcard_partners").select("*").eq("id", p.id).single()
-    ).data as Partner;
-    const token = await accessToken(db, fresh);
-    const t = addUp(await monthSales(fresh, token, y, m));
+    } else {
+      if (!p.ls_customer_id && !(await findCustomer(db, p)))
+        throw new Error(
+          `No customer with the code ${p.customer_code} in Lightspeed yet.`,
+        );
+      const fresh = (
+        await db.from("vcard_partners").select("*").eq("id", p.id).single()
+      ).data as Partner;
+      const token = await accessToken(db, fresh);
+      t = addUp(await monthSales(fresh, token, y, m));
+    }
     row = {
       sales_count: t.sales,
       refunds_count: t.refunds,
@@ -655,6 +697,11 @@ function buildEmail(p: Partner, s: Statement) {
     : s.pay_url
       ? `You can pay it here in a minute, by card or bank account: ${s.pay_url}`
       : `Just reply to this email and we'll send you our bank details.`;
+  const till = TILL_NAME[p.pos] ?? "Lightspeed";
+  const source =
+    !p.pos || p.pos === "lightspeed"
+      ? `These figures come straight from your Lightspeed sales for the We The Free V-Card customer.`
+      : `These figures come straight from your ${till} sales that had the We The Free V-Card item on them.`;
   const lines = [
     `Hi ${hi},`,
     `Thank you so much for being a V-Card partner shop.`,
@@ -665,7 +712,7 @@ function buildEmail(p: Partner, s: Statement) {
           `Rather we took it automatically each month? You can set up direct debit here: ${partnerPage}`,
         ]
       : []),
-    `These figures come straight from your Lightspeed sales for the We The Free V-Card customer. If anything looks off, reply and we'll sort it out.`,
+    `${source} If anything looks off, reply and we'll sort it out.`,
     `Thank you for backing grassroots animal advocacy.`,
     `We The Free`,
   ];
@@ -688,7 +735,7 @@ ${
       ? `<p style="font-size:13px;color:#555">Rather we took it automatically each month? <a href="${esc(partnerPage)}">Set up direct debit</a>.</p>`
       : ""
   }
-<p style="font-size:13px;color:#555">These figures come straight from your Lightspeed sales for the We The Free V-Card customer. If anything looks off, reply and we'll sort it out.</p>
+<p style="font-size:13px;color:#555">${source} If anything looks off, reply and we'll sort it out.</p>
 <p>Thank you for backing grassroots animal advocacy.</p>
 <p>We The Free</p></div>`;
   return {
@@ -783,6 +830,124 @@ async function monthly(db: SupabaseClient) {
   return results;
 }
 
+// ---- Other tills: connecting ---------------------------------------------
+
+async function connected(
+  db: SupabaseClient,
+  p: Partner,
+  pos: Pos,
+  account: string | null,
+) {
+  await db.from("vcard_lightspeed_tokens").delete().eq("partner_id", p.id);
+  const { error } = await db
+    .from("vcard_partners")
+    .update({
+      pos,
+      pos_account: account,
+      pos_item_id: null,
+      ls_domain_prefix: null,
+      ls_customer_id: null,
+      connected_at: new Date().toISOString(),
+      connection_error: null,
+    })
+    .eq("id", p.id);
+  if (error) throw new Error(error.message);
+  return await findItem(db, {
+    ...p,
+    pos,
+    pos_account: account,
+    pos_item_id: null,
+  }).catch(() => null);
+}
+
+async function tillCallback(
+  db: SupabaseClient,
+  pos: Pos,
+  token: string,
+  q: URLSearchParams,
+) {
+  const back = `${APP_URL}/partner/${token}`;
+  if (q.get("error")) return redirect(`${back}?error=declined&pos=${pos}`);
+  const code = q.get("code");
+  const { data: p } = await db
+    .from("vcard_partners")
+    .select("*")
+    .eq("connect_token", token)
+    .eq("active", true)
+    .maybeSingle();
+  if (!p || !code)
+    return page(
+      "Link not found",
+      "This connect link isn't active. Ask We The Free for a new one.",
+    );
+  let shop: string | undefined;
+  if (pos === "shopify") {
+    shop = shopDomain(q.get("shop") ?? "") ?? undefined;
+    if (!shop || !(await shopifyCallbackOk(q)))
+      return redirect(`${back}?error=failed&pos=shopify`);
+  }
+  try {
+    const t = await exchangeCode(pos, code, SELF, shop);
+    await saveToken(db, p.id, pos, t);
+    const account =
+      pos === "lightspeed_restaurant"
+        ? await checkConnection(pos, t)
+        : t.account;
+    const item = await connected(db, p as Partner, pos, account);
+    return redirect(`${back}?connected=1${item ? "" : "&customer=missing"}`);
+  } catch (e) {
+    console.error("till connect", pos, errText(e));
+    await db
+      .from("vcard_partners")
+      .update({ connection_error: errText(e) })
+      .eq("id", p.id);
+    return redirect(`${back}?error=failed&pos=${pos}`);
+  }
+}
+
+// Loyverse (access token) and Epos Now (API key + secret), from the partner page.
+async function connectKey(db: SupabaseClient, body: Record<string, unknown>) {
+  const pos = body.pos as Pos;
+  const key = String(body.key ?? "").trim();
+  const secret = String(body.secret ?? "").trim();
+  if (pos !== "loyverse" && pos !== "eposnow")
+    return json({ error: "Unknown till." }, 400);
+  if (!key || (pos === "eposnow" && !secret))
+    return json({ error: "Paste the key first." });
+  if (key.length > 500 || secret.length > 500)
+    return json({ error: "That doesn't look like a key." });
+  const { data: p } = await db
+    .from("vcard_partners")
+    .select("*")
+    .eq("connect_token", String(body.token ?? ""))
+    .eq("active", true)
+    .maybeSingle();
+  if (!p) return json({ error: "This link isn't active." }, 404);
+  const t = {
+    access_token: key,
+    refresh_token: pos === "eposnow" ? secret : null,
+    expires_at: null,
+  };
+  try {
+    await checkConnection(pos, t);
+  } catch (e) {
+    console.error("key connect", pos, errText(e));
+    return json({
+      error:
+        pos === "loyverse"
+          ? "Loyverse didn't accept that token. Check you copied all of it."
+          : "Epos Now didn't accept that key and secret. Check you copied both.",
+    });
+  }
+  try {
+    await saveToken(db, p.id, pos, t);
+    const item = await connected(db, p as Partner, pos, null);
+    return json({ ok: true, itemFound: !!item });
+  } catch (e) {
+    return json({ error: errText(e) });
+  }
+}
+
 async function isStaff(req: Request) {
   const auth = req.headers.get("Authorization");
   if (!auth) return false;
@@ -830,6 +995,22 @@ Deno.serve(async (req) => {
           "Link not found",
           "This connect link isn't active. Ask We The Free for a new one.",
         );
+      const pos = url.searchParams.get("pos") as Pos | null;
+      if (pos && POS_LIST.includes(pos)) {
+        if (!OAUTH_POS.includes(pos) || !posReady(pos))
+          return redirect(
+            `${APP_URL}/partner/${start}?error=not_ready&pos=${pos}`,
+          );
+        let shop: string | undefined;
+        if (pos === "shopify") {
+          shop = shopDomain(url.searchParams.get("shop") ?? "") ?? undefined;
+          if (!shop)
+            return redirect(
+              `${APP_URL}/partner/${start}?error=shop&pos=shopify`,
+            );
+        }
+        return redirect(authorizeUrl(pos, start, SELF, shop));
+      }
       if (!CLIENT_ID || !CLIENT_SECRET)
         return redirect(`${APP_URL}/partner/${start}?error=not_ready`);
       const q = new URLSearchParams({
@@ -843,6 +1024,14 @@ Deno.serve(async (req) => {
     }
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
+    const dot = (state ?? "").indexOf(".");
+    if (dot > 0 && POS_LIST.includes(state!.slice(0, dot) as Pos))
+      return await tillCallback(
+        db,
+        state!.slice(0, dot) as Pos,
+        state!.slice(dot + 1),
+        url.searchParams,
+      );
     const prefix = url.searchParams.get("domain_prefix");
     if (url.searchParams.get("error"))
       return state
@@ -883,6 +1072,7 @@ Deno.serve(async (req) => {
       await db
         .from("vcard_partners")
         .update({
+          pos: "lightspeed",
           ls_domain_prefix: t.domain_prefix,
           ls_customer_id: null,
           connected_at: new Date().toISOString(),
@@ -908,6 +1098,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const body = await req.json().catch(() => ({}));
   if (body.action === "monthly") return json({ results: await monthly(db) });
+  if (body.action === "connect_key") return await connectKey(db, body);
 
   if (!(await isStaff(req))) return json({ error: "Not allowed." }, 403);
   try {
@@ -918,8 +1109,10 @@ Deno.serve(async (req) => {
         .eq("id", body.partnerId)
         .single();
       if (!p?.connected_at)
-        return json({ error: "This shop hasn't connected Lightspeed yet." });
+        return json({ error: "This shop hasn't connected its till yet." });
       if (body.action === "find_customer") {
+        if ((p as Partner).pos && (p as Partner).pos !== "lightspeed")
+          return json({ found: !!(await findItem(db, p as Partner)) });
         const id = await findCustomer(db, p as Partner);
         return json({ found: !!id });
       }
