@@ -10,6 +10,7 @@ import { dismissTask } from "@/app/actions";
 import { ago, chatHref, chatText } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
+import { DeskSearch } from "./desk-search";
 import { VoiceMenu } from "./desk-voice";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
 
@@ -170,9 +171,13 @@ export function Desk({
     reading?.kind === "email"
       ? emails.find((e) => e.msg_id === reading.id)
       : undefined;
+  // Search (Kai, 7 Dec 2026), and a chat opened from it that isn't on the desk.
+  const [searching, setSearching] = useState(false);
+  const [foundChat, setFoundChat] = useState<DeskChat | null>(null);
   const readingChat =
     reading?.kind === "chat"
-      ? chats.find((c) => c.id === reading.id)
+      ? (chats.find((c) => c.id === reading.id) ??
+        (foundChat?.id === reading.id ? foundChat : undefined))
       : undefined;
 
   // Landing page cookie + fresh data every minute while the tab is open.
@@ -391,6 +396,25 @@ export function Desk({
               </Link>
             )}
             <span className="hidden h-4 w-px bg-stone-200 sm:block" />
+            <button
+              type="button"
+              onClick={() => setSearching(true)}
+              aria-label="Search chats, emails and actions"
+              title="Search chats, emails and actions"
+              className="hover:text-navy"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            </button>
             <button
               type="button"
               onClick={() => setSetup(true)}
@@ -858,6 +882,25 @@ export function Desk({
         />
       )}
 
+      {searching && (
+        <Modal onClose={() => setSearching(false)}>
+          <DeskSearch
+            now={now}
+            emails={inbox}
+            actions={actions}
+            onClose={() => setSearching(false)}
+            onOpenChat={(c) => {
+              setFoundChat(c);
+              setSearching(false);
+              setReading({ kind: "chat", id: c.id });
+            }}
+            onOpenEmail={(id) => {
+              setSearching(false);
+              setReading({ kind: "email", id });
+            }}
+          />
+        </Modal>
+      )}
       {voice && (
         <Modal onClose={() => setVoice(false)}>
           <VoiceMenu />

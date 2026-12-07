@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: the magnifying glass at the top searches your chats (names and messages), emails (including ones you've replied to, plus a link to search all of Gmail) and actions. Chats you reply to also clear from the list straight away.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: a progress bar on the Inbox and Chats cards shows how many of today's emails and chats you've replied to and how many are left.",
       },
       {
