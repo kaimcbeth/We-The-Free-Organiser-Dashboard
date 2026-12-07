@@ -3,10 +3,9 @@
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-// My Desk gets the whole screen (Kai, 7 Dec 2026: "have the top bar auto
-// hide with hover to show when on the my desk thing"). On /desk the Hub's
-// header and staff bar slide up out of the way and come back while the
-// mouse is at the top edge or over them. Everywhere else: unchanged.
+// On My Desk the Hub's top bar hides and slides down when you hover the top
+// edge or the little tab. The header is made static inside the fixed wrapper:
+// Safari left a sticky header behind when the wrapper moved.
 export function AutoHideTop({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -16,7 +15,7 @@ export function AutoHideTop({ children }: { children: React.ReactNode }) {
       <div
         aria-hidden
         onMouseEnter={() => setOpen(true)}
-        className="fixed inset-x-0 top-0 z-40 h-2"
+        className="fixed inset-x-0 top-0 z-40 h-3"
       />
       <div
         onMouseLeave={() => setOpen(false)}
@@ -25,9 +24,20 @@ export function AutoHideTop({ children }: { children: React.ReactNode }) {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null))
             setOpen(false);
         }}
-        className={`fixed inset-x-0 top-0 z-40 shadow-lg transition-transform duration-200 ${open ? "translate-y-0" : "-translate-y-full"}`}
+        className={`fixed inset-x-0 top-0 z-40 will-change-[translate] transition-transform duration-200 [&>header]:!static ${
+          open ? "translate-y-0 shadow-lg" : "-translate-y-full"
+        }`}
       >
         {children}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          onMouseEnter={() => setOpen(true)}
+          aria-label={open ? "Hide the Hub menu" : "Show the Hub menu"}
+          className="absolute left-1/2 top-full -translate-x-1/2 rounded-b-lg bg-navy px-3 pb-1 pt-0.5 text-[11px] font-medium text-white/80 shadow hover:text-white"
+        >
+          {open ? "▴ Hide" : "▾ Hub menu"}
+        </button>
       </div>
     </>
   );
