@@ -120,7 +120,9 @@ export function Desk({
   actions,
   outbox = [],
   wrongAccount = null,
+  chatTeams = [],
 }: {
+  chatTeams?: { id: string; name: string }[];
   outbox?: OutboxItem[];
   wrongAccount?: { account: string; home: string | null } | null;
   now: number;
@@ -780,6 +782,8 @@ export function Desk({
         <ChatReader
           chat={readingChat}
           now={now}
+          teams={chatTeams}
+          onSorted={() => router.refresh()}
           onClose={() => setReading(null)}
           onNotPressing={
             readingChat.flag === "pressing" &&

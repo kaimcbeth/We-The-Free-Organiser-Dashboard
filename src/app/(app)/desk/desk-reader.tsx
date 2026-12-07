@@ -7,10 +7,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { AddressInput } from "./address-input";
-import { ago, chatHref } from "@/lib/beeper";
+import { ago } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
 import { howWritten, learnVoice } from "@/lib/desk-learn";
 import { VoiceRate } from "./voice-rate";
@@ -805,16 +804,93 @@ function EmailReply({ email }: { email: DeskEmail }) {
 
 const KEPT = new Set(["organiser", "local", "team"]);
 
+// Same choices as the Chats page (Kai, 13 Nov 2026).
+function SortChat({
+  teams,
+  onSort,
+  note,
+}: {
+  teams: { id: string; name: string }[];
+  onSort: (tag: string, team?: string | null) => void;
+  note: string;
+}) {
+  const [picking, setPicking] = useState(false);
+  const btn =
+    "rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-navy hover:border-navy";
+  return (
+    <div className="space-y-2 rounded-xl bg-white p-3 shadow-sm">
+      <p className="text-xs text-stone-600">
+        Sort this chat to see the whole conversation and reply here.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() =>
+            teams.length ? setPicking(!picking) : onSort("organiser")
+          }
+          className={picking ? `${btn} border-navy bg-navy text-white` : btn}
+        >
+          Regional organiser
+        </button>
+        <button type="button" onClick={() => onSort("local")} className={btn}>
+          Local team
+        </button>
+        <button type="button" onClick={() => onSort("team")} className={btn}>
+          WTF team
+        </button>
+        <button
+          type="button"
+          onClick={() => onSort("other")}
+          className="px-2 py-1 text-xs text-stone-500 hover:text-navy"
+        >
+          Not relevant
+        </button>
+      </div>
+      {picking && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            defaultValue=""
+            onChange={(e) => onSort("organiser", e.target.value || null)}
+            className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
+          >
+            <option value="" disabled>
+              Which community?
+            </option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => onSort("organiser", null)}
+            className="text-xs text-stone-500 underline hover:text-navy"
+          >
+            Not sure
+          </button>
+        </div>
+      )}
+      {note && <p className="text-xs text-red-700">{note}</p>}
+    </div>
+  );
+}
+
 // A chat, opened on the desk.
 export function ChatReader({
   chat,
   now,
+  teams = [],
   onClose,
+  onSorted,
   onNotPressing,
 }: {
   chat: DeskChat;
   now: number;
+  teams?: { id: string; name: string }[];
   onClose: () => void;
+  // Sorted right here (Kai, 7 Dec 2026); "other" = Not relevant.
+  onSorted?: (tag: string) => void;
   onNotPressing?: () => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -830,7 +906,8 @@ export function ChatReader({
   // Tab/Space put the suggestion in (for My Voice learning: edited vs typed).
   const [fromSuggestion, setFromSuggestion] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
-  const kept = !!chat.tag && KEPT.has(chat.tag);
+  const [tag, setTag] = useState(chat.tag);
+  const kept = !!tag && KEPT.has(tag);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -841,14 +918,30 @@ export function ChatReader({
     setMsgs((data ?? []) as ChatMsg[]);
   }, [supabase, chat.id]);
 
+  // Just sorted and nothing here yet: look every 3 s until the computer
+  // sends the conversation through.
+  const waitingForChat = kept && (msgs?.length ?? 0) === 0;
   useEffect(() => {
     const first = setTimeout(load, 0);
-    const t = setInterval(load, 10_000);
+    const t = setInterval(load, waitingForChat ? 3_000 : 10_000);
     return () => {
       clearTimeout(first);
       clearInterval(t);
     };
-  }, [load]);
+  }, [load, waitingForChat]);
+
+  async function sortAs(t: string, team: string | null = null) {
+    setNote("");
+    const { error } = await supabase.rpc("beeper_tag_chat", {
+      p_chat: chat.id,
+      p_tag: t,
+      p_team: team,
+    });
+    if (error) return setNote("Couldn't sort that. Try again.");
+    setTag(t);
+    onSorted?.(t);
+    if (t === "other") onClose();
+  }
 
   const count = msgs?.length ?? 0;
   useEffect(() => {
@@ -945,16 +1038,14 @@ export function ChatReader({
                     {chat.preview}
                   </p>
                 )}
-                <p className="text-xs text-stone-500">
-                  {kept
-                    ? "The rest of this chat comes through within a minute or two while Beeper is linked."
-                    : "Only the latest message shows until you sort this chat. "}
-                  {!kept && (
-                    <Link href={chatHref(chat.id)} className="underline">
-                      Sort it on the Chats page
-                    </Link>
-                  )}
-                </p>
+                {kept ? (
+                  <p className="text-xs text-stone-500">
+                    Loading the conversation… It comes through your computer
+                    within a minute while Beeper is linked.
+                  </p>
+                ) : (
+                  <SortChat teams={teams} onSort={sortAs} note={note} />
+                )}
               </div>
             ) : (
               msgs.map((m) => (

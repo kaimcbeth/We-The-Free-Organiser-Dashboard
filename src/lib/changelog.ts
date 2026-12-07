@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: sort an unsorted chat right in its pop-up (Regional organiser, Local team, WTF team or Not relevant) and the whole conversation loads there, no trip to the Chats page.",
+      },
+      {
+        level: "regional_lead",
         text: 'My Desk: when your chats stop syncing, a "Reconnect chats" link appears next to the Chats status and takes you straight to the setup steps. On Chats, the setup button says "Set up again" when your computer has gone quiet.',
       },
       {

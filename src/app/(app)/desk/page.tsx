@@ -172,6 +172,10 @@ export default async function DeskPage() {
   return (
     <Desk
       now={now}
+      chatTeams={(rslTeams.length ? rslTeams : organiser.teams).map((t) => ({
+        id: t.id,
+        name: t.name,
+      }))}
       tz={tz}
       link={
         link
