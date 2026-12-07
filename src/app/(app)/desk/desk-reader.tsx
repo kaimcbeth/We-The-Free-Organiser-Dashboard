@@ -23,6 +23,17 @@ type ChatMsg = {
   body: string | null;
   has_attachment: boolean;
   sent_at: string;
+  reply_to?: string | null;
+  reactions?: { key: string; n: number }[] | null;
+  attachments?: ChatAttachment[] | null;
+};
+type ChatAttachment = {
+  type: string;
+  name?: string | null;
+  w?: number | null;
+  h?: number | null;
+  gif?: boolean;
+  sticker?: boolean;
 };
 
 const when = new Intl.DateTimeFormat("en-AU", {
@@ -1329,13 +1340,55 @@ export function ChatReader({
   }, [supabase, peeking, chat.id]);
 
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("beeper_messages")
-      .select("message_id, sender_name, is_mine, body, has_attachment, sent_at")
-      .eq("chat_id", chat.id)
-      .order("sent_at", { ascending: true });
-    setMsgs((data ?? []) as ChatMsg[]);
+    const query = (cols: string) =>
+      supabase
+        .from("beeper_messages")
+        .select(cols)
+        .eq("chat_id", chat.id)
+        .order("sent_at", { ascending: true });
+    const base =
+      "message_id, sender_name, is_mine, body, has_attachment, sent_at";
+    let res = await query(base + ", reply_to, reactions, attachments");
+    // Before 0294 (photos, replies, reactions) those columns don't exist.
+    if (res.error) res = await query(base);
+    setMsgs((res.data ?? []) as unknown as ChatMsg[]);
   }, [supabase, chat.id]);
+
+  // Photos (0294): small copies the helper uploaded, loaded once each.
+  const [media, setMedia] = useState<Record<string, string>>({});
+  const [bigPhoto, setBigPhoto] = useState<string | null>(null);
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    const ids = (msgs ?? [])
+      .filter((m) =>
+        (m.attachments ?? []).some(
+          (a, i) =>
+            a.type === "img" && !tried.current.has(m.message_id + "|" + i),
+        ),
+      )
+      .map((m) => m.message_id);
+    if (!ids.length) return;
+    supabase
+      .from("beeper_media")
+      .select("message_id, idx, mime, data")
+      .eq("chat_id", chat.id)
+      .in("message_id", ids)
+      .then(({ data }) => {
+        const found: Record<string, string> = {};
+        for (const r of (data ?? []) as {
+          message_id: string;
+          idx: number;
+          mime: string;
+          data: string;
+        }[]) {
+          const key = r.message_id + "|" + r.idx;
+          found[key] = `data:${r.mime};base64,${r.data}`;
+          tried.current.add(key);
+        }
+        if (Object.keys(found).length)
+          setMedia((old) => ({ ...old, ...found }));
+      });
+  }, [supabase, chat.id, msgs]);
 
   // Just sorted and nothing here yet: look every 3 s until the computer
   // sends the conversation through.
@@ -1561,6 +1614,21 @@ export function ChatReader({
           {peeking && (
             <SortChat teams={teams} onSort={sortAs} note={sortNote} />
           )}
+          {bigPhoto && (
+            <button
+              type="button"
+              aria-label="Close the photo"
+              onClick={() => setBigPhoto(null)}
+              className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-6"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={bigPhoto}
+                alt=""
+                className="max-h-full max-w-full rounded-lg shadow-2xl"
+              />
+            </button>
+          )}
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-stone-50 px-3 py-3">
             {msgs === null ? (
               <p className="text-sm text-stone-500">Opening…</p>
@@ -1597,10 +1665,45 @@ export function ChatReader({
                         {senderName(m.sender_name)}
                       </p>
                     )}
-                    <p className="whitespace-pre-wrap break-words">
-                      {chatText(m.body) ||
-                        (m.has_attachment ? "📎 Attachment" : "")}
-                    </p>
+                    {m.reply_to && (
+                      <ReplyQuote
+                        msg={msgs.find((x) => x.message_id === m.reply_to)}
+                        mine={m.is_mine}
+                        name={senderName}
+                      />
+                    )}
+                    {(m.attachments ?? []).map((a, i) => (
+                      <ChatFile
+                        key={i}
+                        a={a}
+                        src={media[m.message_id + "|" + i]}
+                        mine={m.is_mine}
+                        onOpen={setBigPhoto}
+                      />
+                    ))}
+                    {(chatText(m.body) ||
+                      (m.has_attachment && !m.attachments?.length)) && (
+                      <p className="whitespace-pre-wrap break-words">
+                        {chatText(m.body) || "📎 Attachment"}
+                      </p>
+                    )}
+                    {!!m.reactions?.length && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {m.reactions.map((r) => (
+                          <span
+                            key={r.key}
+                            className={`rounded-full px-1.5 text-xs ${m.is_mine ? "bg-white/20" : "bg-stone-100"}`}
+                          >
+                            {r.key}
+                            {r.n > 1 && (
+                              <span className="ml-0.5 text-[10px] opacity-70">
+                                {r.n}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <p
                       className={`mt-0.5 text-right text-[10px] ${m.is_mine ? "text-white/70" : "text-stone-400"}`}
                     >
@@ -1657,5 +1760,85 @@ export function ChatReader({
         </div>
       </div>
     </Frame>
+  );
+}
+
+// The message being replied to, quoted small above the reply.
+function ReplyQuote({
+  msg,
+  mine,
+  name,
+}: {
+  msg: ChatMsg | undefined;
+  mine: boolean;
+  name: (n: string) => string;
+}) {
+  const text = msg
+    ? chatText(msg.body) ||
+      (msg.attachments?.some((a) => a.type === "img")
+        ? "📷 Photo"
+        : "📎 Attachment")
+    : "an earlier message";
+  return (
+    <div
+      className={`mb-1 border-l-2 pl-2 text-xs ${mine ? "border-white/60 text-white/80" : "border-pink/60 text-stone-500"}`}
+    >
+      {msg?.sender_name && !msg.is_mine && (
+        <span className="font-semibold">{name(msg.sender_name)} </span>
+      )}
+      {msg?.is_mine && <span className="font-semibold">You </span>}
+      <span className="line-clamp-2">{text}</span>
+    </div>
+  );
+}
+
+// A photo (once the helper has sent it), or a line for other files.
+function ChatFile({
+  a,
+  src,
+  mine,
+  onOpen,
+}: {
+  a: ChatAttachment;
+  src: string | undefined;
+  mine: boolean;
+  onOpen: (src: string) => void;
+}) {
+  if (a.type === "img") {
+    const ratio = a.w && a.h ? a.w / a.h : 4 / 3;
+    if (src)
+      return (
+        <button
+          type="button"
+          onClick={() => onOpen(src)}
+          className="mb-1 block overflow-hidden rounded-xl"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt={a.name ?? "Photo"}
+            className={`block max-h-72 w-auto max-w-full ${a.sticker ? "max-h-32" : ""}`}
+          />
+        </button>
+      );
+    return (
+      <div
+        className={`mb-1 flex max-h-72 w-56 max-w-full items-center justify-center rounded-xl text-xs ${mine ? "bg-white/15 text-white/80" : "bg-stone-100 text-stone-500"}`}
+        style={{ aspectRatio: String(Math.max(0.5, Math.min(2, ratio))) }}
+      >
+        📷 Photo
+      </div>
+    );
+  }
+  const label =
+    a.type === "video"
+      ? "🎬 Video"
+      : a.type === "audio"
+        ? "🎤 Voice message"
+        : "📎 " + (a.name || "File");
+  return (
+    <p className={`mb-1 text-xs ${mine ? "text-white/80" : "text-stone-500"}`}>
+      {label}
+    </p>
   );
 }

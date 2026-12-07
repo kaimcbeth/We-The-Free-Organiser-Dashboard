@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk chats show photos (tap one to see it big), the message each reply is answering, and reactions. Set up the chats helper again on your computer to get them.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: chats that aren't sorted yet are read ahead when they've had messages in the last day, so they open straight away instead of after a wait. The Mac helper also checks twice as often once you set it up again.",
       },
       {

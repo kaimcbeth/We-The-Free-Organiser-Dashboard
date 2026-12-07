@@ -1,5 +1,5 @@
 // Movement Hub ↔ Beeper helper (Organiser chats). Runs on the Mac where
-// Beeper Desktop is open, every 30 seconds via a LaunchAgent, with macOS's
+// Beeper Desktop is open, every 15 seconds via a LaunchAgent, with macOS's
 // own JavaScript (osascript -l JavaScript) and curl: nothing to install.
 //
 // Each run: reads Beeper's chat list, sends it to the Hub, fetches recent
@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-08a";
+var VERSION = "2026-12-08b";
 var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
@@ -65,6 +65,42 @@ function http(method, url, headers, body) {
   }
   var i = out.lastIndexOf("\n");
   return { status: Number(out.slice(i + 1)) || 0, text: out.slice(0, i) };
+}
+
+// A photo as base64 JPEG, at most 1000 px, or null.
+function shrink(a, auth) {
+  var src = a.srcURL || "";
+  var raw = DIR + "/.photo";
+  var out = DIR + "/.photo.jpg";
+  var hfile = DIR + "/.h";
+  try {
+    var path;
+    if (/^file:\/\//.test(src)) {
+      path = decodeURIComponent(src.replace(/^file:\/\//, ""));
+    } else {
+      var url = a.id || src;
+      if (!url) return null;
+      writeFile(hfile, auth.join("\n") + "\n");
+      var target = /^(mxc|localmxc|file):/.test(url)
+        ? BEEPER + "/v1/assets/serve?url=" + encodeURIComponent(url)
+        : url;
+      sh(
+        "curl -sS -f -m 30 " +
+          (/^https?:\/\/127\.0\.0\.1/.test(target) ? "-H @" + q(hfile) + " " : "") +
+          "-o " + q(raw) + " " + q(target),
+      );
+      path = raw;
+    }
+    sh("sips -s format jpeg -s formatOptions 70 -Z 1000 " + q(path) + " --out " + q(out) + " >/dev/null 2>&1");
+    var b64 = sh("base64 -i " + q(out)).replace(/\s+/g, "");
+    return b64.length > 0 && b64.length <= 600000 ? b64 : null;
+  } catch (e) {
+    return null;
+  } finally {
+    try {
+      sh("rm -f " + q(raw) + " " + q(out) + " " + q(hfile));
+    } catch (e) {}
+  }
 }
 
 function main() {
@@ -151,6 +187,22 @@ function main() {
   }
   hub("beeper_status", { p_token: config.link, p_ok: true, p_error: null });
 
+  // Reactions as [{key: "😂", n: 5}] (custom emoji pictures are left off).
+  var reactionsOf = function (m) {
+    var counts = {};
+    var order = [];
+    (m.reactions || []).forEach(function (r) {
+      var key = r.reactionKey;
+      if (!key || r.imgURL || /^(mxc|https?):/.test(key) || key.length > 16) return;
+      if (!counts[key]) order.push(key);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return order.map(function (k) {
+      return { key: k, n: counts[k] };
+    });
+  };
+  var photos = [];
+
   var fetched = {};
   var pending = { p_chats: chats, p_messages: [], p_sent: [] };
   for (var round = 0; round < 4; round++) {
@@ -219,6 +271,19 @@ function main() {
               text: m.text || null,
               hasAttachment: !!(m.attachments && m.attachments.length),
               timestamp: m.timestamp,
+              replyTo: m.linkedMessageID || null,
+              reactions: reactionsOf(m),
+              attachments: (m.attachments || []).map(function (a, idx) {
+                if (a.type === "img" && !a.isVoiceNote) photos.push({ chatID: chatID, id: m.id, idx: idx, a: a });
+                return {
+                  type: a.type,
+                  name: a.fileName || null,
+                  w: (a.size && a.size.width) || null,
+                  h: (a.size && a.size.height) || null,
+                  gif: !!a.isGif,
+                  sticker: !!a.isSticker,
+                };
+              }),
             });
           });
       } catch (e) {}
@@ -226,6 +291,48 @@ function main() {
 
     if (!pending.p_sent.length && !pending.p_messages.length && !pending.p_chats.length) break;
   }
+
+  // Photos: a small copy of each (shrunk here with macOS's sips) so they
+  // show in the Hub. A few per run; ones already sent are remembered.
+  var donePath = DIR + "/photos-sent.json";
+  var done = {};
+  try {
+    done = JSON.parse(readFile(donePath) || "{}");
+  } catch (e) {}
+  var keys = Object.keys(done);
+  var sentNow = 0;
+  for (var i = photos.length - 1; i >= 0 && sentNow < 6; i--) {
+    var ph = photos[i];
+    var key = ph.chatID + "|" + ph.id + "|" + ph.idx;
+    if (done[key]) continue;
+    var data = shrink(ph.a, auth);
+    if (!data) {
+      done[key] = 1; // couldn't open it; don't try every run
+      keys.push(key);
+      continue;
+    }
+    try {
+      hub("beeper_save_media", {
+        p_token: config.link,
+        p_media: [{ chatID: ph.chatID, id: ph.id, idx: ph.idx, mime: "image/jpeg", data: data }],
+      });
+      done[key] = 1;
+      keys.push(key);
+      sentNow++;
+    } catch (e) {
+      break; // the Hub isn't ready for photos yet; try again next run
+    }
+  }
+  if (keys.length > 600) {
+    var keep = {};
+    keys.slice(-400).forEach(function (k) {
+      keep[k] = 1;
+    });
+    done = keep;
+  }
+  try {
+    writeFile(donePath, JSON.stringify(done));
+  } catch (e) {}
   return "ok";
 }
 

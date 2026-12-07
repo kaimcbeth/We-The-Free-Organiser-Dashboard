@@ -10,7 +10,7 @@
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
 #   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
 
-$VERSION = "2026-12-08a-win"
+$VERSION = "2026-12-08b-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
 $BEEPER_URL = "http://127.0.0.1:23373"
 $ErrorActionPreference = "Stop"
@@ -65,6 +65,41 @@ public static class WtfCred {
 "@
 }
 
+# A photo as base64 JPEG, at most 1000 px, or $null.
+function Get-PhotoB64($a, $token) {
+  try {
+    Add-Type -AssemblyName System.Drawing
+    $src = [string]$a.srcURL
+    $bytes = $null
+    if ($src -match '^file://') {
+      $bytes = [IO.File]::ReadAllBytes([Uri]::new($src).LocalPath)
+    } else {
+      $url = [string]$a.id; if (-not $url) { $url = $src }
+      if (-not $url) { return $null }
+      if ($url -match '^(mxc|localmxc|file):') { $url = $BEEPER_URL + "/v1/assets/serve?url=" + [Uri]::EscapeDataString($url) }
+      $wc = New-Object System.Net.WebClient
+      if ($url.StartsWith("http://127.0.0.1")) { $wc.Proxy = $null; $wc.Headers.Add("Authorization", "Bearer " + $token) }
+      $bytes = $wc.DownloadData($url)
+    }
+    $ms = New-Object IO.MemoryStream(,$bytes)
+    $img = [System.Drawing.Image]::FromStream($ms)
+    $scale = [Math]::Min(1.0, 1000.0 / [Math]::Max($img.Width, $img.Height))
+    $w = [int]([Math]::Max(1, $img.Width * $scale)); $h = [int]([Math]::Max(1, $img.Height * $scale))
+    $bmp = New-Object System.Drawing.Bitmap($w, $h)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.DrawImage($img, 0, 0, $w, $h)
+    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
+    $ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
+    $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]70)
+    $out = New-Object IO.MemoryStream
+    $bmp.Save($out, $codec, $ep)
+    $g.Dispose(); $bmp.Dispose(); $img.Dispose()
+    $b64 = [Convert]::ToBase64String($out.ToArray())
+    if ($b64.Length -gt 0 -and $b64.Length -le 600000) { return $b64 } else { return $null }
+  } catch { return $null }
+}
+
 # One HTTP request. Returns @{ status; text } (status 0 = couldn't connect).
 function Invoke-Http($method, $url, $headers, $body) {
   try {
@@ -99,6 +134,30 @@ function Invoke-Http($method, $url, $headers, $body) {
     return @{ status = $status; text = $text }
   } catch {
     return @{ status = 0; text = [string]$_.Exception.Message }
+  }
+}
+
+# Reactions as @{ key = "😂"; n = 5 } (custom emoji pictures are left off).
+function Get-Reactions($m) {
+  $counts = [ordered]@{}
+  foreach ($r in @($m.reactions)) {
+    if (-not $r) { continue }
+    $k = [string]$r.reactionKey
+    if (-not $k -or $r.imgURL -or $k -match '^(mxc|https?):' -or $k.Length -gt 16) { continue }
+    if ($counts.Contains($k)) { $counts[$k]++ } else { $counts[$k] = 1 }
+  }
+  foreach ($k in $counts.Keys) { @{ key = $k; n = $counts[$k] } }
+}
+
+function Get-Attachments($m, $chatID, $photos) {
+  $idx = 0
+  foreach ($a in @($m.attachments)) {
+    if (-not $a) { continue }
+    if ($a.type -eq "img" -and -not $a.isVoiceNote) { [void]$photos.Add(@{ chatID = $chatID; id = $m.id; idx = $idx; a = $a }) }
+    $w = $null; $h = $null
+    if ($a.size) { $w = $a.size.width; $h = $a.size.height }
+    @{ type = $a.type; name = $a.fileName; w = $w; h = $h; gif = [bool]$a.isGif; sticker = [bool]$a.isSticker }
+    $idx++
   }
 }
 
@@ -172,6 +231,7 @@ function Main {
   & $hub "beeper_status" @{ p_token = $config.link; p_ok = $true; p_error = $null } | Out-Null
 
   $fetched = @{}
+  $photos = New-Object System.Collections.ArrayList
   $pChats = $chats
   $pMessages = New-Object System.Collections.ArrayList
   $pSent = New-Object System.Collections.ArrayList
@@ -220,6 +280,9 @@ function Main {
               chatID = $chatID; id = $m.id; senderName = $sn; isSender = [bool]$m.isSender
               text = $m.text; hasAttachment = [bool]($m.attachments -and @($m.attachments).Count)
               timestamp = $m.timestamp
+              replyTo = $m.linkedMessageID
+              reactions = @(Get-Reactions $m)
+              attachments = @(Get-Attachments $m $chatID $photos)
             })
         }
       } catch {}
@@ -227,6 +290,29 @@ function Main {
 
     if ($pSent.Count -eq 0 -and $pMessages.Count -eq 0) { break }
   }
+
+  # Photos: a small copy of each so they show in the Hub. A few per run;
+  # ones already sent are remembered.
+  $donePath = Join-Path $DIR "photos-sent.json"
+  $done = @{}
+  if (Test-Path $donePath) {
+    try { (Get-Content $donePath -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $done[$_.Name] = 1 } } catch {}
+  }
+  $sentNow = 0
+  for ($i = $photos.Count - 1; $i -ge 0 -and $sentNow -lt 6; $i--) {
+    $ph = $photos[$i]
+    $key = $ph.chatID + "|" + $ph.id + "|" + $ph.idx
+    if ($done.ContainsKey($key)) { continue }
+    $data = Get-PhotoB64 $ph.a $token
+    if (-not $data) { $done[$key] = 1; continue }
+    try {
+      & $hub "beeper_save_media" @{ p_token = $config.link; p_media = @(@{ chatID = $ph.chatID; id = $ph.id; idx = $ph.idx; mime = "image/jpeg"; data = $data }) } | Out-Null
+      $done[$key] = 1
+      $sentNow++
+    } catch { break }
+  }
+  if ($done.Count -gt 600) { $k = @($done.Keys | Select-Object -Last 400); $done = @{}; foreach ($x in $k) { $done[$x] = 1 } }
+  try { Set-Content -Path $donePath -Value ($done | ConvertTo-Json -Compress) -Encoding UTF8 } catch {}
   return "ok"
 }
 
