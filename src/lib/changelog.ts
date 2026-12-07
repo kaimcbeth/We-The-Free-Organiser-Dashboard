@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: the row of tiles along the top (Pressing, Next up, Overdue, Due today, Unread) is gone, so the four cards get the whole screen. Pressing emails and chats still have a pink dot in their lists.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: the magnifying glass at the top searches your chats (names and messages), emails (including ones you've replied to, plus a link to search all of Gmail) and actions. Chats you reply to also clear from the list straight away.",
       },
       {

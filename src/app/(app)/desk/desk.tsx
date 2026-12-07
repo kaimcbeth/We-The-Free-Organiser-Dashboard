@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
 import { MoveTask } from "@/components/move-task";
 import { dismissTask } from "@/app/actions";
-import { ago, chatHref, chatText } from "@/lib/beeper";
+import { ago, chatText } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
@@ -221,33 +221,6 @@ export function Desk({
     supabase.rpc("desk_dismiss", { p_kind: kind, p_id: id }).then(() => {});
   }
 
-  const pressing = [
-    ...emails
-      .filter((e) => e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`))
-      .map((e) => ({
-        key: `email:${e.msg_id}`,
-        kind: "email" as const,
-        id: e.msg_id,
-        who: e.from_name || e.from_email || "Someone",
-        what: e.subject || "(no subject)",
-        reason: e.flag_reason,
-        at: e.received_at,
-        href: e.url,
-      })),
-    ...chats
-      .filter((c) => c.flag === "pressing" && !hidden.has(`chat:${c.id}`))
-      .map((c) => ({
-        key: `chat:${c.id}`,
-        kind: "chat" as const,
-        id: c.id,
-        who: c.title,
-        what: c.network ? `${c.network} chat` : "Chat",
-        reason: c.reason,
-        at: c.at ?? "",
-        href: chatHref(c.id),
-      })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
-
   const today = dayKey(new Date(now).toISOString(), tz);
   const todays = events.filter(
     (e) =>
@@ -270,14 +243,6 @@ export function Desk({
   const keptChats = chats.filter((c) => c.tag !== "other" && waiting(c));
   const repliedChats = chats.filter((c) => c.tag !== "other" && !waiting(c));
   const otherChats = chats.filter((c) => c.tag === "other" && c.unread > 0);
-
-  const dueToday = openActions.filter(
-    (a) => Date.parse(a.dueAt) >= now && dayKey(a.dueAt, tz) === today,
-  ).length;
-  const nextUp = todays.find(
-    (e) => !e.all_day && Date.parse(e.ends_at ?? e.starts_at) > now,
-  );
-  const unreadChats = keptChats.reduce((n, c) => n + (c.unread ?? 0), 0);
 
   const emailLive =
     link?.lastSeenAt && now - Date.parse(link.lastSeenAt) < 20 * 60_000;
@@ -466,103 +431,8 @@ export function Desk({
         )}
         <FailedSends items={outbox} />
 
-        {/* Top row (Kai, 7 Dec 2026: "not using that space at the top
-            well"): pressing cards on the left, the day at a glance filling
-            the rest. */}
-        <section
-          aria-label="Pressing and at a glance"
-          className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-stretch"
-        >
-          <div className="flex min-w-0 gap-3 overflow-x-auto pb-1 lg:max-w-[60%]">
-            <div className="flex w-24 shrink-0 flex-col justify-center rounded-xl bg-pink px-3 py-2.5 text-white shadow-sm">
-              <span className="text-3xl font-black leading-none">
-                {pressing.length}
-              </span>
-              <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em]">
-                Pressing
-              </span>
-            </div>
-            {pressing.length === 0 ? (
-              <p className="flex items-center rounded-xl bg-white px-4 py-3 text-sm text-stone-500 shadow-sm ring-1 ring-black/5">
-                Nothing pressing right now.
-              </p>
-            ) : (
-              pressing.map((p) => (
-                <div
-                  key={p.key}
-                  className="group relative w-64 shrink-0 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5 transition hover:shadow-md"
-                >
-                  <span className="absolute inset-y-0 left-0 w-1 bg-pink" />
-                  <button
-                    type="button"
-                    onClick={() => setReading({ kind: p.kind, id: p.id })}
-                    className="block w-full py-2.5 pl-4 pr-8 text-left"
-                  >
-                    <span className="flex items-center gap-1.5 text-[11px] text-stone-500">
-                      {p.kind === "email" ? <MailIcon /> : <ChatIcon />}
-                      {p.at ? ago(p.at, now) : ""}
-                    </span>
-                    <span className="mt-0.5 block truncate text-sm font-semibold">
-                      {p.who}
-                    </span>
-                    <span className="block truncate text-xs text-stone-500">
-                      {p.what}
-                    </span>
-                    {p.reason && (
-                      <span className="mt-1 line-clamp-2 block text-xs font-medium text-pink-ink">
-                        {p.reason}
-                      </span>
-                    )}
-                  </button>
-                  <IconButton
-                    label="Not pressing"
-                    onClick={() => dismiss(p.kind, p.id)}
-                    className="absolute right-1.5 top-1.5"
-                  >
-                    <XIcon />
-                  </IconButton>
-                </div>
-              ))
-            )}
-          </div>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-            <Glance
-              label="Next up"
-              big={
-                nextUp
-                  ? nextUp.all_day
-                    ? "All day"
-                    : Date.parse(nextUp.starts_at) <= now
-                      ? "Now"
-                      : time(nextUp.starts_at, tz)
-                  : "Clear"
-              }
-              small={
-                nextUp ? nextUp.title : "Nothing else in your calendar today"
-              }
-              tone="cyan"
-            />
-            <Glance
-              label="Overdue actions"
-              big={String(overdue)}
-              small={overdue ? "Oldest first in Actions due" : "All caught up"}
-              tone={overdue ? "red" : "plain"}
-            />
-            <Glance
-              label="Due today"
-              big={String(dueToday)}
-              small={`${openActions.length} due this week`}
-              tone="yellow"
-            />
-            <Glance
-              label="Unread"
-              big={String(inbox.length + unreadChats)}
-              small={`${inbox.length} email${inbox.length === 1 ? "" : "s"} · ${unreadChats} chat message${unreadChats === 1 ? "" : "s"}`}
-              tone="plain"
-            />
-          </div>
-        </section>
-
+        {/* Top row of tiles removed (Kai, 7 Dec 2026: "Ditch this whole
+            row"). Pressing items still show a pink dot in their lists. */}
         <div className="grid shrink-0 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
           <Card
             icon={<CalendarIcon />}
@@ -1124,38 +994,6 @@ function ArchiveIcon() {
       <rect x="3" y="4" width="18" height="5" rx="1" />
       <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
     </svg>
-  );
-}
-
-function Glance({
-  label,
-  big,
-  small,
-  tone,
-}: {
-  label: string;
-  big: string;
-  small: string;
-  tone: "cyan" | "red" | "yellow" | "plain";
-}) {
-  const accent = {
-    cyan: "text-cyan-700",
-    red: "text-red-600",
-    yellow: "text-amber-600",
-    plain: "text-navy",
-  }[tone];
-  return (
-    <div className="flex min-w-0 flex-col justify-center rounded-xl bg-white px-4 py-2.5 shadow-sm ring-1 ring-black/5">
-      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-400">
-        {label}
-      </span>
-      <span className={`truncate text-2xl font-black leading-tight ${accent}`}>
-        {big}
-      </span>
-      <span className="truncate text-xs text-stone-500" title={small}>
-        {small}
-      </span>
-    </div>
   );
 }
 
