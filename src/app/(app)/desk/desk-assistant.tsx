@@ -1,0 +1,251 @@
+"use client";
+
+// My Desk assistant (Kai, 7 Dec 2026: "an ai assistant built into my desk
+// that I can say, add a calendar event to book a call with someone").
+// Type what you want → desk-assistant proposes it → a card to check and
+// change → "Add to Google Calendar" opens Google Calendar with it filled in,
+// ready to save. Nothing is created without that last click.
+
+import { useMemo, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type Guest = { name: string; email?: string };
+type Proposal = {
+  kind: "event" | "answer";
+  message: string;
+  event?: {
+    title: string;
+    date: string;
+    start?: string;
+    minutes?: number;
+    attendees?: Guest[];
+    location?: string;
+    details?: string;
+  };
+  next?: string[];
+};
+
+const stamp = (d: string, t?: string) =>
+  d.replaceAll("-", "") + (t ? `T${t.replace(":", "")}00` : "");
+
+function addMinutes(date: string, start: string, minutes: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  const [h, mi] = start.split(":").map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d, h, mi + minutes));
+  const p = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${x.getUTCFullYear()}-${p(x.getUTCMonth() + 1)}-${p(x.getUTCDate())}`,
+    time: `${p(x.getUTCHours())}:${p(x.getUTCMinutes())}`,
+  };
+}
+
+export function calendarLink(e: NonNullable<Proposal["event"]>, tz: string) {
+  const q = new URLSearchParams({ action: "TEMPLATE", text: e.title });
+  if (e.start) {
+    const end = addMinutes(e.date, e.start, e.minutes || 30);
+    q.set("dates", `${stamp(e.date, e.start)}/${stamp(end.date, end.time)}`);
+    q.set("ctz", tz);
+  } else {
+    const end = addMinutes(e.date, "00:00", 24 * 60);
+    q.set("dates", `${stamp(e.date)}/${stamp(end.date)}`);
+  }
+  const emails = (e.attendees ?? []).map((a) => a.email).filter(Boolean);
+  if (emails.length) q.set("add", emails.join(","));
+  if (e.details) q.set("details", e.details);
+  if (e.location) q.set("location", e.location);
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+const field =
+  "w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm focus:border-navy/40 focus:outline-none";
+
+export function DeskAssistant({ tz }: { tz: string }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [answer, setAnswer] = useState<Proposal | null>(null);
+  const [ev, setEv] = useState<Proposal["event"] | null>(null);
+  const [guests, setGuests] = useState("");
+  const [added, setAdded] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  async function ask(what = text) {
+    if (!what.trim()) return;
+    setBusy(true);
+    setError("");
+    setAdded(false);
+    const { data, error } = await supabase.functions.invoke("desk-assistant", {
+      body: { text: what, tz },
+    });
+    setBusy(false);
+    if (error || !data || data.error) {
+      setError(data?.error || "The assistant couldn't answer just now.");
+      return;
+    }
+    const p = data as Proposal;
+    setAnswer(p);
+    setEv(p.kind === "event" && p.event ? p.event : null);
+    setGuests(
+      (p.event?.attendees ?? [])
+        .map((a) => (a.email ? a.email : a.name))
+        .join(", "),
+    );
+  }
+
+  const finalEvent = ev && {
+    ...ev,
+    attendees: guests
+      .split(/[,;]\s*/)
+      .map((g) => g.trim())
+      .filter((g) => /@/.test(g))
+      .map((email) => ({ name: email, email })),
+  };
+  const missing = guests
+    .split(/[,;]\s*/)
+    .map((g) => g.trim())
+    .filter((g) => g && !/@/.test(g));
+
+  return (
+    <div className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/5">
+      <div>
+        <h2 className="font-bold">Assistant</h2>
+        <p className="text-xs text-stone-500">
+          Tell me what to set up. For now: calendar events, e.g. &ldquo;Book a
+          30 minute call with Neil on Thursday afternoon&rdquo;.
+        </p>
+      </div>
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={box}
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              ask();
+            }
+          }}
+          rows={2}
+          placeholder="What would you like?"
+          className={`${field} resize-none`}
+        />
+        <button
+          type="button"
+          disabled={busy || !text.trim()}
+          onClick={() => ask()}
+          className="h-9 shrink-0 rounded-full bg-navy px-4 text-sm font-semibold text-white disabled:opacity-40"
+        >
+          {busy ? "Thinking…" : "Go"}
+        </button>
+      </div>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      {answer && (
+        <div className="space-y-3">
+          {answer.message && (
+            <p className="text-sm text-stone-700">{answer.message}</p>
+          )}
+          {ev && finalEvent && (
+            <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+              <input
+                aria-label="Title"
+                value={ev.title}
+                onChange={(e) => setEv({ ...ev, title: e.target.value })}
+                className={`${field} font-semibold`}
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  aria-label="Date"
+                  value={ev.date}
+                  onChange={(e) => setEv({ ...ev, date: e.target.value })}
+                  className={field}
+                />
+                <input
+                  type="time"
+                  aria-label="Start"
+                  value={ev.start ?? ""}
+                  onChange={(e) => setEv({ ...ev, start: e.target.value })}
+                  className={field}
+                />
+                <select
+                  aria-label="Length"
+                  value={ev.minutes ?? 30}
+                  onChange={(e) =>
+                    setEv({ ...ev, minutes: Number(e.target.value) })
+                  }
+                  className={field}
+                >
+                  {[15, 30, 45, 60, 90, 120].map((m) => (
+                    <option key={m} value={m}>
+                      {m < 60 ? `${m} min` : `${m / 60} h`}
+                    </option>
+                  ))}
+                  {ev.minutes &&
+                    ![15, 30, 45, 60, 90, 120].includes(ev.minutes) && (
+                      <option value={ev.minutes}>{ev.minutes} min</option>
+                    )}
+                </select>
+              </div>
+              <input
+                aria-label="Guests"
+                value={guests}
+                onChange={(e) => setGuests(e.target.value)}
+                placeholder="Guests' emails, comma between"
+                className={field}
+              />
+              {missing.length > 0 && (
+                <p className="text-xs text-amber-700">
+                  No email for {missing.join(", ")}. Add it or they won&apos;t
+                  get an invite.
+                </p>
+              )}
+              <textarea
+                aria-label="Notes"
+                value={ev.details ?? ""}
+                onChange={(e) => setEv({ ...ev, details: e.target.value })}
+                rows={2}
+                placeholder="Notes (optional)"
+                className={`${field} resize-none`}
+              />
+              <div className="flex items-center gap-3">
+                <a
+                  href={calendarLink(finalEvent, tz)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setAdded(true)}
+                  className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90"
+                >
+                  Add to Google Calendar
+                </a>
+                <span className="text-[11px] text-stone-500">
+                  {added
+                    ? "Press Save in Google Calendar to finish."
+                    : "Opens it filled in, ready to save."}
+                </span>
+              </div>
+            </div>
+          )}
+          {(answer.next?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {answer.next!.slice(0, 2).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => {
+                    setText(n);
+                    box.current?.focus();
+                  }}
+                  className="rounded-full border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:border-navy hover:text-navy"
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

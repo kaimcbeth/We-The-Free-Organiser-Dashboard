@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: 'My Desk: Assistant (in the top bar). Type something like "Book a call with Neil on Thursday at 3" and it fills in a Google Calendar event, with guests from your email, for you to check and save.',
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: type @ in a group chat reply to tag someone (trial: tell us if they don't get a notification). Today shows the rest of the week straight away when nothing's on today.",
       },
       {
