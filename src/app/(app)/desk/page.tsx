@@ -57,6 +57,7 @@ export default async function DeskPage() {
       .select(
         "msg_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason",
       )
+      .is("replied_at", null)
       .order("received_at", { ascending: false })
       .limit(100),
     supabase

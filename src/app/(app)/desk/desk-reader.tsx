@@ -15,7 +15,7 @@ import type { DeskChat, DeskEmail } from "./desk";
 import { howWritten, learnVoice } from "@/lib/desk-learn";
 import { VoiceRate } from "./voice-rate";
 
-type FullMessage = { from?: string; at?: string; body?: string };
+type FullMessage = { from?: string; at?: string; body?: string; html?: string };
 type ChatMsg = {
   message_id: string;
   sender_name: string | null;
@@ -184,9 +184,17 @@ export function EmailReader({
                       {m.at && ` · ${when.format(new Date(m.at))}`}
                     </p>
                   )}
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {m.body?.trim() ? <EmailText text={m.body} /> : "(no text)"}
-                  </p>
+                  {m.html ? (
+                    <EmailHtml html={m.html} />
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                      {m.body?.trim() ? (
+                        <EmailText text={m.body} />
+                      ) : (
+                        "(no text)"
+                      )}
+                    </p>
+                  )}
                 </section>
               ))}
             </div>
@@ -211,6 +219,35 @@ function hostOf(url: string) {
   } catch {
     return "link";
   }
+}
+
+// The email as Gmail shows it, in a locked-down frame: no scripts, no forms,
+// nothing it can reach on the Hub; images and styles load, links open in a
+// new tab.
+function emailDoc(html: string) {
+  const clean = html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|form|meta|base)\b[^>]*>/gi, "")
+    .replace(/<\/(iframe|object|embed|form)>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "");
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:">
+<base target="_blank">
+<style>body{margin:0;padding:8px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1c1917;word-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%}</style>
+</head><body>${clean}</body></html>`;
+}
+
+function EmailHtml({ html }: { html: string }) {
+  return (
+    <iframe
+      title="Email"
+      srcDoc={emailDoc(html)}
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      referrerPolicy="no-referrer"
+      className="h-[65vh] w-full rounded-lg border border-stone-200 bg-white"
+    />
+  );
 }
 
 function EmailText({ text }: { text: string }) {

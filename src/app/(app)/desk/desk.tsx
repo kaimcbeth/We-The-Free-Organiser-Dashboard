@@ -711,7 +711,10 @@ export function Desk({
         <EmailReader
           email={readingEmail}
           now={now}
-          onClose={() => setReading(null)}
+          onClose={() => {
+            setReading(null);
+            router.refresh();
+          }}
           onTidy={(mode) => tidyEmail(readingEmail.msg_id, mode)}
           onNotPressing={
             readingEmail.flag === "pressing" &&

@@ -59,6 +59,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "regional_lead",
+        text: "My Desk shows emails like newsletters the way Gmail does (logos, headings, paragraphs), and an email leaves your inbox and Pressing as soon as you send a reply. Emails you've already answered from Gmail or your phone are marked read and left off. Needs the updated desk script (Setup).",
+      },
+      {
+        level: "regional_lead",
         text: "CC and Forward on My Desk suggest your regular contacts as you type: people you've CC'd or forwarded to, people in your inbox and organisers.",
       },
       {

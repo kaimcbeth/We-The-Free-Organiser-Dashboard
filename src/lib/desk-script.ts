@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-07e";
+export const DESK_SCRIPT_VERSION = "2026-12-07f";
 
 export function deskScript({
   url,
@@ -174,9 +174,18 @@ function bodyText(u) {
 
 function emails() {
   var out = [];
+  var me = String(Session.getActiveUser().getEmail() || "").toLowerCase();
   var threads = GmailApp.search("in:inbox is:unread", 0, 60);
   threads.forEach(function (t) {
-    var unread = t.getMessages().filter(function (m) { return m.isUnread(); });
+    var all = t.getMessages();
+    // You've already replied (from your phone, another app…): mark it read
+    // and leave it off the desk.
+    var last = all[all.length - 1];
+    if (me && String(last.getFrom()).toLowerCase().indexOf(me) >= 0) {
+      t.markRead();
+      return;
+    }
+    var unread = all.filter(function (m) { return m.isUnread(); });
     if (!unread.length) return;
     var m = unread[unread.length - 1];
     var from = m.getFrom();
@@ -193,12 +202,18 @@ function emails() {
       url: "https://mail.google.com/mail/u/0/#inbox/" + t.getId(),
       // The whole of each unread message (up to 5), so you can read them on
       // your desk.
-      messages: unread.slice(-5).map(function (u) {
-        return {
+      messages: unread.slice(-5).map(function (u, i, list) {
+        var msg = {
           from: u.getFrom(),
           at: u.getDate().toISOString(),
           body: bodyText(u).slice(0, 20000),
         };
+        // The newest one as Gmail shows it (logos, headings, layout).
+        if (i === list.length - 1) {
+          var html = u.getBody() || "";
+          if (/<[a-z]/i.test(html) && html.length <= 150000) msg.html = html;
+        }
+        return msg;
       }),
     });
   });
