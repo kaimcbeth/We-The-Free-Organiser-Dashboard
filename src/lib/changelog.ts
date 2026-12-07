@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Equipment guide: the hand trolley now links to the one to buy, the Saxon 160kg folding hand trolley from Bunnings ($79).",
+      },
+      {
+        level: "organiser",
         text: "New in Resources: Facts & info for outreach, starting with the pre-release of The Animal Advocate's Handbook (chapters 1 and 2: health and nutrients of concern). Members see it on their Resources tab too. Only people signed in to the Hub can open it.",
       },
       {

@@ -441,8 +441,9 @@ export const EQUIPMENT_GUIDE: {
         noSuggest: true,
         name: "Hand trolley",
         about:
-          "Folding trolley for carrying the gear. More details coming soon.",
+          "Saxon 160kg folding hand trolley for carrying the gear. Folds flat to store, with 175 mm rubber wheels and an aluminium toe plate.",
         shop: "Bunnings",
+        url: "https://www.bunnings.com.au/saxon-160kg-folding-hand-trolley_p1153306",
         price: "$79",
       },
       {
