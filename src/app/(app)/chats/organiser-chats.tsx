@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
@@ -72,8 +79,24 @@ const CATEGORY: Record<Kept | "other", string> = {
 };
 const isKept = (t: string | null): t is Kept => KEPT.includes(t as Kept);
 
-const HELPER_LINE = (code: string) =>
-  `curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s ${code}`;
+type Os = "mac" | "windows";
+const HUB_URL = "https://wtf-movement-hub.vercel.app";
+const HELPER_LINE = (code: string, os: Os) =>
+  os === "windows"
+    ? `$env:WTF_LINK='${code}'; irm ${HUB_URL}/beeper/install.ps1 | iex`
+    : `curl -fsSL ${HUB_URL}/beeper/install.sh | bash -s ${code}`;
+const REMOVE_LINE: Record<Os, string> = {
+  mac: `curl -fsSL ${HUB_URL}/beeper/install.sh | bash -s uninstall`,
+  windows: `$env:WTF_LINK='uninstall'; irm ${HUB_URL}/beeper/install.ps1 | iex`,
+};
+const noSubscribe = () => () => {};
+const detectOs = (): Os =>
+  /windows/i.test(
+    (navigator as Navigator & { userAgentData?: { platform?: string } })
+      .userAgentData?.platform || navigator.userAgent,
+  )
+    ? "windows"
+    : "mac";
 
 const waiting = (c: Chat) =>
   !!c.last_theirs_at && (!c.last_mine_at || c.last_theirs_at > c.last_mine_at);
@@ -314,12 +337,12 @@ function Status({
   const [dot, text] = stale
     ? [
         "bg-yellow",
-        `Your Mac last checked in ${ago(link?.lastSeenAt ?? null, now)}. It may be asleep or off; chats and replies wait until it's back.`,
+        `Your computer last checked in ${ago(link?.lastSeenAt ?? null, now)}. It may be asleep or off; chats and replies wait until it's back.`,
       ]
     : link?.beeperOk === false
       ? [
           "bg-yellow",
-          link.beeperError ?? "The helper can't reach Beeper on your Mac.",
+          link.beeperError ?? "The helper can't reach Beeper on your computer.",
         ]
       : [
           "bg-[#22c55e]",
@@ -356,6 +379,11 @@ function Setup({
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const detected = useSyncExternalStore(noSubscribe, detectOs, (): Os => "mac");
+  const [picked, setPicked] = useState<Os | null>(null);
+  const os = picked ?? detected;
+  const win = os === "windows";
+  const computer = win ? "computer" : "Mac";
 
   async function makeCode() {
     setBusy(true);
@@ -368,7 +396,7 @@ function Setup({
   async function disconnect() {
     if (
       !confirm(
-        "Disconnect? This forgets your chats and messages in the Hub. To stop the helper on your Mac too, run the removal line.",
+        `Disconnect? This forgets your chats and messages in the Hub. To stop the helper on your ${computer} too, run the removal line.`,
       )
     )
       return;
@@ -387,10 +415,30 @@ function Setup({
         </h2>
         <p className="mt-1 text-sm text-stone-600">
           Beeper brings WhatsApp, Instagram, Messenger and more into one app. A
-          small helper on your Mac passes your organiser chats to the Hub and
-          sends the replies you write here. It only works while your Mac is on
-          with Beeper open.
+          small helper on your {computer} passes your organiser chats to the Hub
+          and sends the replies you write here. It only works while your{" "}
+          {computer} is on with Beeper open.
         </p>
+        <div className="mt-3 flex gap-1.5 text-xs">
+          {(["mac", "windows"] as Os[]).map((o) => (
+            <button
+              key={o}
+              type="button"
+              onClick={() => {
+                setPicked(o);
+                setCopied(false);
+              }}
+              className={
+                "rounded-full px-3 py-1 font-medium " +
+                (os === o
+                  ? "bg-navy text-white"
+                  : "bg-stone-100 text-stone-600 hover:bg-stone-200")
+              }
+            >
+              {o === "mac" ? "Mac" : "Windows"}
+            </button>
+          ))}
+        </div>
       </div>
       <ol className="space-y-3 text-sm text-stone-700">
         <li className={step}>
@@ -405,7 +453,7 @@ function Setup({
             >
               Beeper Desktop
             </a>{" "}
-            on your Mac and add the chat apps you use with organisers.
+            on your {computer} and add the chat apps you use with organisers.
           </span>
         </li>
         <li className={step}>
@@ -426,19 +474,27 @@ function Setup({
         <li className={step}>
           <span className={num}>4</span>
           <div className="min-w-0 flex-1 space-y-2">
-            <span>
-              Open <b>Terminal</b> (press ⌘ + Space, type Terminal), paste this
-              line and press Enter. A pop-up asks for the Beeper token.
-            </span>
+            {win ? (
+              <span>
+                Open <b>PowerShell</b> (press the Windows key, type PowerShell,
+                press Enter), paste this line and press Enter. It asks for the
+                Beeper token: paste it (it won&apos;t show) and press Enter.
+              </span>
+            ) : (
+              <span>
+                Open <b>Terminal</b> (press ⌘ + Space, type Terminal), paste
+                this line and press Enter. A pop-up asks for the Beeper token.
+              </span>
+            )}
             {code ? (
               <div className="space-y-2">
                 <code className="block overflow-x-auto rounded-lg bg-navy px-3 py-2 text-xs whitespace-nowrap text-white">
-                  {HELPER_LINE(code)}
+                  {HELPER_LINE(code, os)}
                 </code>
                 <button
                   type="button"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(HELPER_LINE(code));
+                    await navigator.clipboard.writeText(HELPER_LINE(code, os));
                     setCopied(true);
                   }}
                   className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong"
@@ -446,8 +502,8 @@ function Setup({
                   {copied ? "Copied" : "Copy the line"}
                 </button>
                 <p className="text-xs text-stone-500">
-                  The line is just for you: it links your Mac to your account.
-                  Making a new one stops the old one working.
+                  The line is just for you: it links your {computer} to your
+                  account. Making a new one stops the old one working.
                 </p>
               </div>
             ) : (
@@ -474,14 +530,17 @@ function Setup({
       <p className="text-xs text-stone-500">
         For chats you sort into regional organisers, local team or WTF team, the
         Hub keeps the last 40 messages. For every other chat it keeps only the
-        name. Your Beeper token stays in your Mac&apos;s Keychain.
+        name. Your Beeper token stays on your {computer}
+        {win ? " (Windows Credential Manager)" : "'s Keychain"}.
       </p>
       {reconnect && (
         <div className="space-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500">
-          <p>To remove the helper from your Mac, run this in Terminal:</p>
+          <p>
+            To remove the helper from your {computer}, run this in{" "}
+            {win ? "PowerShell" : "Terminal"}:
+          </p>
           <code className="block overflow-x-auto rounded-lg bg-stone-100 px-3 py-2 whitespace-nowrap text-stone-700">
-            curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh |
-            bash -s uninstall
+            {REMOVE_LINE[os]}
           </code>
           <button
             type="button"
@@ -867,7 +926,7 @@ function Thread({
                 ? `Didn't send: ${o.error ?? "try again"}`
                 : o.status === "sent"
                   ? `Sent ${ago(o.sent_at, now)}`
-                  : "Sending through your Mac…"
+                  : "Sending through your computer…"
             }
             warn={o.status === "failed"}
           />

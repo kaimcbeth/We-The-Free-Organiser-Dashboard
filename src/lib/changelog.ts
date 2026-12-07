@@ -51,7 +51,11 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
-        text: 'My Desk: when your chats stop syncing, a "Reconnect chats" link appears next to the Chats status and takes you straight to the setup steps. On Chats, the setup button says "Set up again" when your Mac has gone quiet.',
+        text: 'My Desk: when your chats stop syncing, a "Reconnect chats" link appears next to the Chats status and takes you straight to the setup steps. On Chats, the setup button says "Set up again" when your computer has gone quiet.',
+      },
+      {
+        level: "regional_lead",
+        text: "Chats now work on Windows too: the setup steps spot whether you're on a Mac or Windows and give you the right line (Terminal on a Mac, PowerShell on Windows). On Windows the Beeper token is kept in Credential Manager.",
       },
       {
         level: "regional_lead",

@@ -20,6 +20,14 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "no-cache" },
         ],
       },
+      // Windows chat helper: PowerShell reads these as UTF-8 text.
+      ...["install.ps1", "relay.ps1"].map((f) => ({
+        source: `/beeper/${f}`,
+        headers: [
+          { key: "Content-Type", value: "text/plain; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache" },
+        ],
+      })),
     ];
   },
   turbopack: {

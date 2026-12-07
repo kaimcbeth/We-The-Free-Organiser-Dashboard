@@ -906,7 +906,7 @@ export function ChatReader({
     setText("");
     setFromSuggestion(false);
     setGhost(null);
-    setNote("Sending through your Mac…");
+    setNote("Sending through your computer…");
     load();
   }
 
