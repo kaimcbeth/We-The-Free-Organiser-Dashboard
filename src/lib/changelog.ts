@@ -55,6 +55,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
+        text: "Fact cards for the street: quick, sourced answers to the questions people ask at outreach (protein, B12, free-range eggs, cost…), with search, topic chips and a share link on every card. Anyone can open them at /facts, and they work with no signal once opened. Find them in Facts & info for outreach.",
+      },
+      {
+        level: "organiser",
         text: "New in Resources: Facts & info for outreach, starting with the pre-release of The Animal Advocate's Handbook (chapters 1 and 2: health and nutrients of concern). Members see it on their Resources tab too. Only people signed in to the Hub can open it.",
       },
       {

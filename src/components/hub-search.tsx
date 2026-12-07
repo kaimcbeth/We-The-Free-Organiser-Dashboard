@@ -48,6 +48,11 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     words: "handbook animal advocate health nutrition b12 protein research",
   },
   {
+    label: "Fact cards for the street",
+    href: "/facts",
+    words: "objections answers myths protein calcium eggs dairy share offline",
+  },
+  {
     label: "Movie player",
     href: "/resources/movie-player",
     words: "films laptops 3mmc movie challenge",

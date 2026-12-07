@@ -16,6 +16,7 @@ const PUBLIC_PATHS = [
   "/feedback", // volunteer feedback form (secret link per community)
   "/tell", // members' open feedback for their organisers (same secret link)
   "/calendar", // calendar feeds (secret link per community; apps can't log in)
+  "/facts", // fact cards for outreach, anyone can read and share (0284)
   "/upcoming", // a community's upcoming events, to share with anyone
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
   "/partner", // V-Card partner shop connect page (0274; the link is the secret)

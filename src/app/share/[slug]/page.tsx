@@ -79,6 +79,12 @@ export default async function SharedResourcesPage({
       href: `/guide?c=${s}`,
     },
     {
+      emoji: "🗣️",
+      title: "Facts for outreach",
+      about: "Quick, sourced answers to the questions people ask.",
+      href: "/facts",
+    },
+    {
       emoji: "🎨",
       title: "Graphic maker",
       about: "Make a graphic for an upcoming event, with your own photo.",

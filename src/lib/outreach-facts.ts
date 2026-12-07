@@ -17,6 +17,14 @@ export type OutreachFact = {
 
 export const OUTREACH_FACTS: OutreachFact[] = [
   {
+    title: "Fact cards for the street",
+    emoji: "💬",
+    about:
+      "Quick answers to the questions people ask at outreach, each with its source. Search or pick a topic; works with no signal once opened, and every card has a link to share.",
+    file: "/facts",
+    tip: "Public: anyone can open these",
+  },
+  {
     title: "The Animal Advocate's Handbook: chapters 1 and 2",
     emoji: "📘",
     tag: "Pre-release",
