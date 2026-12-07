@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: chats that aren't sorted yet are read ahead when they've had messages in the last day, so they open straight away instead of after a wait. The Mac helper also checks twice as often once you set it up again.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: the desk script now reads and sends email through the Gmail API, which has a far bigger daily allowance, so email can't stop for a day again. Update the script and add Gmail API under Services (Setup shows how).",
       },
       {

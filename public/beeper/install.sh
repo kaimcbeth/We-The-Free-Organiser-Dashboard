@@ -58,7 +58,7 @@ cat > "$PLIST" <<EOF
     <string>JavaScript</string>
     <string>$DIR/relay.js</string>
   </array>
-  <key>StartInterval</key><integer>30</integer>
+  <key>StartInterval</key><integer>15</integer>
   <key>RunAtLoad</key><true/>
   <key>ProcessType</key><string>Background</string>
 </dict>
