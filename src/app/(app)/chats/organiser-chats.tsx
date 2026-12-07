@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
-import { ago } from "@/lib/beeper";
+import { ago, chatText } from "@/lib/beeper";
 
 // The Chats page (was Organiser chats): sort Beeper chats into regional
 // organisers, local team, WTF team and the
@@ -721,7 +721,7 @@ function ChatRow({
         {chat.preview && (
           <p className="mt-1 truncate text-xs text-stone-500">
             {chat.preview_mine ? "You: " : ""}
-            {chat.preview}
+            {chatText(chat.preview)}
           </p>
         )}
       </button>
@@ -909,7 +909,9 @@ function Thread({
               who={
                 chat.chat_type === "group" && !m.is_mine ? m.sender_name : null
               }
-              body={m.body ?? (m.has_attachment ? "📎 Attachment" : "")}
+              body={
+                chatText(m.body) || (m.has_attachment ? "📎 Attachment" : "")
+              }
               note={timeFmt.format(new Date(m.sent_at))}
             />
           ))

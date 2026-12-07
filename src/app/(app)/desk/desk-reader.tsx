@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { AddressInput } from "./address-input";
-import { ago } from "@/lib/beeper";
+import { ago, chatText } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
 import { howWritten, learnVoice } from "@/lib/desk-learn";
 import { VoiceRate } from "./voice-rate";
@@ -1271,7 +1271,7 @@ export function ChatReader({
               <div className="space-y-3 text-sm text-stone-600">
                 {chat.preview && (
                   <p className="rounded-2xl rounded-bl-sm bg-white px-3 py-2 shadow-sm">
-                    {chat.preview}
+                    {chatText(chat.preview)}
                   </p>
                 )}
                 {kept ? (
@@ -1298,7 +1298,8 @@ export function ChatReader({
                       </p>
                     )}
                     <p className="whitespace-pre-wrap break-words">
-                      {m.body || (m.has_attachment ? "📎 Attachment" : "")}
+                      {chatText(m.body) ||
+                        (m.has_attachment ? "📎 Attachment" : "")}
                     </p>
                     <p
                       className={`mt-0.5 text-right text-[10px] ${m.is_mine ? "text-white/70" : "text-stone-400"}`}

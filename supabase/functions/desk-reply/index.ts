@@ -447,9 +447,9 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
         .limit(30),
     ]);
     const msgs = (rows ?? []).reverse();
-    if (!msgs.length) return json({ reply: "" });
-    // Nothing to answer when Kai spoke last.
-    if (msgs[msgs.length - 1].is_mine) return json({ reply: "" });
+    if (!chatAsk && !msgs.length) return json({ reply: "" });
+    // Nothing to suggest when Kai spoke last (a note still gets written).
+    if (!chatAsk && msgs[msgs.length - 1]?.is_mine) return json({ reply: "" });
 
     const tagOf = who.tags;
     const lines = msgs

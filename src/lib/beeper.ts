@@ -59,3 +59,22 @@ export function ago(iso: string | null, now: number) {
 
 export const chatHref = (chatId?: string) =>
   chatId ? `/chats?chat=${encodeURIComponent(chatId)}` : "/chats";
+
+// Message text as people see it (Kai, 7 Dec 2026: a link showed as raw
+// `<a href="…">wtf.ai</a>`): Beeper sometimes passes formatted text, so
+// drop simple HTML tags (keeping link words) and decode entities. Only
+// known tags, so "<3" and the like stay.
+const TAGS =
+  /<\/?(a|b|i|u|s|em|strong|del|code|pre|span|p|br|blockquote|font|mx-reply)(\s[^<>]*)?\/?>/gi;
+export function chatText(body: string | null | undefined): string {
+  if (!body) return "";
+  return body
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(TAGS, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}

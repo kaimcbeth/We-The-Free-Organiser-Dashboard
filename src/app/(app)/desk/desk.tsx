@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { TaskDoneBox } from "@/components/task-done-box";
 import { MoveTask } from "@/components/move-task";
 import { dismissTask } from "@/app/actions";
-import { ago, chatHref } from "@/lib/beeper";
+import { ago, chatHref, chatText } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
 import { VoiceMenu } from "./desk-voice";
@@ -1153,7 +1153,7 @@ function ChatRow({
         ) : (
           c.preview && (
             <span className="line-clamp-1 text-xs text-stone-500">
-              {c.preview}
+              {chatText(c.preview)}
             </span>
           )
         )}
