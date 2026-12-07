@@ -70,12 +70,15 @@ export function EmailReader({
   onClose,
   onTidy,
   onNotPressing,
+  tools,
 }: {
   email: DeskEmail;
   now: number;
   onClose: () => void;
   onTidy: (mode: "read" | "archive") => void;
   onNotPressing?: () => void;
+  // Star and Reply later (desk-marks.tsx).
+  tools?: ReactNode;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [messages, setMessages] = useState<FullMessage[] | null | "none">(null);
@@ -128,6 +131,7 @@ export function EmailReader({
             </p>
           )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+            {tools}
             <button
               type="button"
               onClick={() => onTidy("read")}
@@ -1278,7 +1282,9 @@ export function ChatReader({
   onSent,
   onRead,
   onNotPressing,
+  tools,
 }: {
+  tools?: ReactNode;
   onRead?: () => void;
   onSent?: () => void;
   chat: DeskChat;
@@ -1514,6 +1520,7 @@ export function ChatReader({
                 {chat.at && ` · ${ago(chat.at, now)}`}
               </p>
             </div>
+            {tools}
             {onRead && (
               <button
                 type="button"

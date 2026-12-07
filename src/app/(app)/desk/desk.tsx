@@ -14,9 +14,17 @@ import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
 import { VoiceMenu } from "./desk-voice";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
+import {
+  SnoozeMenu,
+  StarButton,
+  StarIcon,
+  wakeLabel,
+  type Mark,
+} from "./desk-marks";
 
 export type DeskEmail = {
   msg_id: string;
+  thread_id?: string | null;
   from_name: string | null;
   from_email: string | null;
   subject: string | null;
@@ -126,7 +134,11 @@ export function Desk({
   wrongAccount = null,
   chatTeams = [],
   sentEmails = [],
+  marks: marksIn = {},
 }: {
+  // Starred and snoozed emails and chats, keyed "email:<thread>" /
+  // "chat:<id>" (0290).
+  marks?: Record<string, Mark>;
   sentEmails?: { msg: string; at: string }[];
   chatTeams?: { id: string; name: string }[];
   outbox?: OutboxItem[];
@@ -143,6 +155,14 @@ export function Desk({
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // Kai, 7 Dec 2026: "a star or priority option for emails and chats" and
+  // "a reply in x days feature". Kept in step with the server on refresh.
+  const [marks, setMarks] = useState(marksIn);
+  const [marksSeen, setMarksSeen] = useState(marksIn);
+  if (marksSeen !== marksIn) {
+    setMarksSeen(marksIn);
+    setMarks(marksIn);
+  }
   const [done, setDone] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState(!link?.lastSeenAt);
   const [voice, setVoice] = useState(false);
@@ -242,6 +262,82 @@ export function Desk({
     supabase.rpc("desk_dismiss", { p_kind: kind, p_id: id }).then(() => {});
   }
 
+  const NO_MARK: Mark = { starred: false, snooze: null };
+  const emailRef = (e: DeskEmail) => e.thread_id || e.msg_id;
+  const markOf = (kind: "email" | "chat", ref: string) =>
+    marks[`${kind}:${ref}`] ?? NO_MARK;
+  // Snoozed and not due yet / due back now.
+  const asleep = (m: Mark) => !!m.snooze && Date.parse(m.snooze) > now;
+  const woke = (m: Mark) => !!m.snooze && Date.parse(m.snooze) <= now;
+  // Back on its day at the top, then starred, then the rest as they were.
+  function pinned<T>(list: T[], mark: (x: T) => Mark) {
+    const rank = (x: T) => (woke(mark(x)) ? 0 : mark(x).starred ? 1 : 2);
+    return list
+      .map((x, i) => ({ x, i }))
+      .sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i)
+      .map((a) => a.x);
+  }
+  function setMark(kind: "email" | "chat", ref: string, patch: Partial<Mark>) {
+    const key = `${kind}:${ref}`;
+    const before = marks[key];
+    const next = { ...(before ?? NO_MARK), ...patch };
+    setMarks((m) => ({ ...m, [key]: next }));
+    if ("snooze" in patch) {
+      const open =
+        kind === "email"
+          ? readingEmail && emailRef(readingEmail) === ref
+          : reading?.kind === "chat" && reading.id === ref;
+      if (patch.snooze && open) setReading(null);
+      setToast(
+        patch.snooze
+          ? `Snoozed until ${wakeLabel(patch.snooze, tz)}, 8 am`
+          : "Back on the desk",
+      );
+    }
+    supabase
+      .from("desk_marks")
+      .upsert(
+        {
+          kind,
+          ref,
+          starred: next.starred,
+          snooze_until: next.snooze,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,kind,ref" },
+      )
+      .then(({ error }) => {
+        if (!error) return;
+        setMarks((m) => {
+          const n = { ...m };
+          if (before) n[key] = before;
+          else delete n[key];
+          return n;
+        });
+        setToast("Couldn't save that. Try again.");
+      });
+  }
+  // Star + Reply later, for a row's hover bar and the pop-ups.
+  function markTools(kind: "email" | "chat", ref: string, inReader = false) {
+    const m = markOf(kind, ref);
+    return (
+      <>
+        <StarButton
+          on={m.starred}
+          onClick={() => setMark(kind, ref, { starred: !m.starred })}
+        />
+        <SnoozeMenu
+          tz={tz}
+          now={now}
+          snooze={m.snooze}
+          label={inReader}
+          align={inReader ? "left" : "right"}
+          onSnooze={(until) => setMark(kind, ref, { snooze: until })}
+        />
+      </>
+    );
+  }
+
   const today = dayKey(new Date(now).toISOString(), tz);
   const todays = events.filter(
     (e) =>
@@ -262,12 +358,37 @@ export function Desk({
   const waiting = (c: DeskChat) =>
     c.flag !== "read" &&
     (c.unread > 0 || (!!c.theirsAt && (!c.mineAt || c.theirsAt > c.mineAt)));
-  const keptChats = chats.filter((c) => c.tag !== "other" && waiting(c));
+  const chatMark = (c: DeskChat) => markOf("chat", c.id);
+  // Back from a snooze and not answered since.
+  const chatBack = (c: DeskChat) => {
+    const m = chatMark(c);
+    return woke(m) && (!c.mineAt || c.mineAt < m.snooze!);
+  };
+  const snoozedChats = chats.filter((c) => asleep(chatMark(c)));
+  const keptChats = pinned(
+    chats.filter(
+      (c) =>
+        !asleep(chatMark(c)) &&
+        (chatBack(c) || (c.tag !== "other" && waiting(c))),
+    ),
+    chatMark,
+  );
+  const kept = new Set(keptChats.map((c) => c.id));
   const repliedChats = chats.filter(
-    (c) => c.tag !== "other" && !waiting(c) && c.flag !== "read",
+    (c) =>
+      !kept.has(c.id) &&
+      !asleep(chatMark(c)) &&
+      c.tag !== "other" &&
+      !waiting(c) &&
+      c.flag !== "read",
   );
   const otherChats = chats.filter(
-    (c) => c.tag === "other" && c.unread > 0 && c.flag !== "read",
+    (c) =>
+      !kept.has(c.id) &&
+      !asleep(chatMark(c)) &&
+      c.tag === "other" &&
+      c.unread > 0 &&
+      c.flag !== "read",
   );
 
   const emailLive =
@@ -323,7 +444,15 @@ export function Desk({
     return () => clearTimeout(t);
   }, [toast]);
 
-  const inbox = emails.filter((e) => !gone.has(e.msg_id));
+  const emailMark = (e: DeskEmail) => markOf("email", emailRef(e));
+  const allMail = emails.filter((e) => !gone.has(e.msg_id));
+  // Snoozed emails stay off the desk (and out of the progress bar) until
+  // their day.
+  const snoozedEmails = allMail.filter((e) => asleep(emailMark(e)));
+  const inbox = pinned(
+    allMail.filter((e) => !asleep(emailMark(e))),
+    emailMark,
+  );
 
   // Today's replies (Kai, 7 Dec 2026: "a progress bar … how many I still
   // have to reply to for the day"; then "why does it say 3 … when there are
@@ -614,6 +743,7 @@ export function Desk({
                 {inbox.map((e) => {
                   const flagged =
                     e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
+                  const em = emailMark(e);
                   return (
                     <li
                       key={e.msg_id}
@@ -631,9 +761,13 @@ export function Desk({
                             {flagged && (
                               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink" />
                             )}
+                            {em.starred && (
+                              <StarIcon on className="h-3.5 w-3.5 shrink-0" />
+                            )}
                             <span className="truncate">
                               {e.from_name || e.from_email}
                             </span>
+                            {woke(em) && <BackPill />}
                             {e.unread > 1 && (
                               <span className="font-normal text-stone-400">
                                 {e.unread}
@@ -657,7 +791,8 @@ export function Desk({
                           </span>
                         )}
                       </button>
-                      <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
+                      <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex lg:has-[[aria-expanded=true]]:flex">
+                        {markTools("email", emailRef(e))}
                         <IconButton
                           label="Mark as read"
                           onClick={() => tidyEmail(e.msg_id, "read")}
@@ -675,6 +810,19 @@ export function Desk({
                   );
                 })}
               </ul>
+              {snoozedEmails.length > 0 && (
+                <Snoozed
+                  tz={tz}
+                  items={snoozedEmails.map((e) => ({
+                    key: e.msg_id,
+                    title: e.from_name || e.from_email || "Email",
+                    sub: e.subject || "(no subject)",
+                    until: emailMark(e).snooze!,
+                    open: () => setReading({ kind: "email", id: e.msg_id }),
+                    back: () => setMark("email", emailRef(e), { snooze: null }),
+                  }))}
+                />
+              )}
             </Scroll>
           </Card>
 
@@ -697,6 +845,9 @@ export function Desk({
                     key={c.id}
                     c={c}
                     now={now}
+                    starred={chatMark(c).starred}
+                    back={chatBack(c)}
+                    tools={markTools("chat", c.id)}
                     flagged={
                       c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
                     }
@@ -718,6 +869,8 @@ export function Desk({
                         key={c.id}
                         c={c}
                         now={now}
+                        starred={chatMark(c).starred}
+                        tools={markTools("chat", c.id)}
                         flagged={false}
                         onOpen={() => setReading({ kind: "chat", id: c.id })}
                         teams={chatTeams}
@@ -747,6 +900,19 @@ export function Desk({
                   </ul>
                 </details>
               )}
+              {snoozedChats.length > 0 && (
+                <Snoozed
+                  tz={tz}
+                  items={snoozedChats.map((c) => ({
+                    key: c.id,
+                    title: c.title,
+                    sub: c.gist || chatText(c.preview) || c.network || "",
+                    until: chatMark(c).snooze!,
+                    open: () => setReading({ kind: "chat", id: c.id }),
+                    back: () => setMark("chat", c.id, { snooze: null }),
+                  }))}
+                />
+              )}
             </Scroll>
           </Card>
         </div>
@@ -769,6 +935,7 @@ export function Desk({
             router.refresh();
           }}
           onTidy={(mode) => tidyEmail(readingEmail.msg_id, mode)}
+          tools={markTools("email", emailRef(readingEmail), true)}
           onNotPressing={
             readingEmail.flag === "pressing" &&
             !hidden.has(`email:${readingEmail.msg_id}`)
@@ -784,6 +951,11 @@ export function Desk({
         <ChatReader
           chat={readingChat}
           now={now}
+          tools={
+            <div className="flex items-center gap-1">
+              {markTools("chat", readingChat.id, true)}
+            </div>
+          }
           teams={chatTeams}
           onRead={
             readingChat.flag !== "read"
@@ -817,7 +989,7 @@ export function Desk({
         <Modal onClose={() => setSearching(false)}>
           <DeskSearch
             now={now}
-            emails={inbox}
+            emails={allMail}
             actions={actions}
             onClose={() => setSearching(false)}
             onOpenChat={(c) => {
@@ -1157,7 +1329,13 @@ export function ChatRow({
   onRead,
   teams,
   onSorted,
+  starred = false,
+  back = false,
+  tools,
 }: {
+  starred?: boolean;
+  back?: boolean;
+  tools?: React.ReactNode;
   c: DeskChat;
   now: number;
   flagged: boolean;
@@ -1186,7 +1364,9 @@ export function ChatRow({
             {flagged && (
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink" />
             )}
+            {starred && <StarIcon on className="h-3.5 w-3.5 shrink-0" />}
             <span className="truncate">{c.title}</span>
+            {back && <BackPill />}
           </span>
           {c.unread > 0 && (
             <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
@@ -1213,14 +1393,83 @@ export function ChatRow({
           )
         )}
       </div>
-      {onRead && (
-        <div className="absolute right-1 top-1 hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
-          <IconButton label="Mark as read" onClick={onRead}>
-            <ReadIcon />
-          </IconButton>
+      {(onRead || tools) && (
+        <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex lg:has-[[aria-expanded=true]]:flex">
+          {tools}
+          {onRead && (
+            <IconButton label="Mark as read" onClick={onRead}>
+              <ReadIcon />
+            </IconButton>
+          )}
         </div>
       )}
     </li>
+  );
+}
+
+// Came back from a snooze today.
+function BackPill() {
+  return (
+    <span className="shrink-0 rounded-full bg-cyan/20 px-1.5 text-[10px] font-semibold text-navy">
+      Back
+    </span>
+  );
+}
+
+// Things put off with Reply later, folded at the bottom of their card.
+function Snoozed({
+  tz,
+  items,
+}: {
+  tz: string;
+  items: {
+    key: string;
+    title: string;
+    sub: string;
+    until: string;
+    open: () => void;
+    back: () => void;
+  }[];
+}) {
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
+        Snoozed ({items.length})
+      </summary>
+      <ul className="mt-1 space-y-1">
+        {[...items]
+          .sort((a, b) => a.until.localeCompare(b.until))
+          .map((i) => (
+            <li
+              key={i.key}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-stone-50"
+            >
+              <button
+                type="button"
+                onClick={i.open}
+                className="min-w-0 flex-1 text-left"
+              >
+                <span className="block truncate text-sm font-semibold">
+                  {i.title}
+                </span>
+                <span className="block truncate text-xs text-stone-500">
+                  {i.sub}
+                </span>
+              </button>
+              <span className="shrink-0 text-[11px] text-stone-400">
+                {wakeLabel(i.until, tz)}
+              </span>
+              <button
+                type="button"
+                onClick={i.back}
+                className="shrink-0 text-[11px] font-medium text-pink-ink hover:underline"
+              >
+                Bring back
+              </button>
+            </li>
+          ))}
+      </ul>
+    </details>
   );
 }
 

@@ -50,6 +50,7 @@ export default async function DeskPage() {
     { data: outbox },
     { data: guard },
     { data: sentEmails },
+    { data: markRows },
   ] = await Promise.all([
     supabase
       .from("desk_links")
@@ -60,7 +61,7 @@ export default async function DeskPage() {
     supabase
       .from("desk_emails")
       .select(
-        "msg_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason, gist",
+        "msg_id, thread_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason, gist",
       )
       .is("replied_at", null)
       .order("received_at", { ascending: false })
@@ -113,7 +114,32 @@ export default async function DeskPage() {
       .in("mode", ["send", "forward", "read", "archive"])
       .is("error", null)
       .gte("created_at", new Date(now - 36 * 3600e3).toISOString()),
+    // Starred and snoozed emails and chats (0290).
+    supabase
+      .from("desk_marks")
+      .select("kind, ref, starred, snooze_until")
+      .or("starred.eq.true,snooze_until.not.is.null"),
   ]);
+
+  // Snoozed chats that aren't unread any more still come back on their day.
+  const marks: Record<string, { starred: boolean; snooze: string | null }> = {};
+  for (const m of markRows ?? [])
+    marks[`${m.kind}:${m.ref}`] = {
+      starred: m.starred,
+      snooze: m.snooze_until,
+    };
+  const loaded = new Set((chats ?? []).map((c) => c.chat_id));
+  const extraIds = (markRows ?? [])
+    .filter((m) => m.kind === "chat" && m.snooze_until && !loaded.has(m.ref))
+    .map((m) => m.ref);
+  const { data: extraChats } = extraIds.length
+    ? await supabase
+        .from("beeper_chats")
+        .select(
+          "chat_id, title, network, unread, tag, team_id, last_activity, preview, preview_mine, last_mine_at, last_theirs_at",
+        )
+        .in("chat_id", extraIds.slice(0, 100))
+    : { data: [] };
 
   // Actions: overdue first, then due in the next 7 days, across Sydney, RSL
   // and anything assigned to Kai.
@@ -164,27 +190,29 @@ export default async function DeskPage() {
     }));
 
   const flagBy = new Map((flags ?? []).map((f) => [f.chat_id, f]));
-  const deskChats: DeskChat[] = (chats ?? []).map((c) => {
-    const f = flagBy.get(c.chat_id);
-    // A flag only counts for the activity Claude looked at.
-    const current = f && f.activity === c.last_activity;
-    return {
-      id: c.chat_id,
-      title: c.title || "Chat",
-      network: c.network,
-      unread: c.unread,
-      tag: c.tag,
-      team: c.team_id ?? null,
-      at: c.last_activity,
-      mineAt: c.last_mine_at,
-      theirsAt: c.last_theirs_at,
-      preview: c.preview_mine ? null : c.preview,
-      flag: current ? f.flag : null,
-      reason: current ? f.flag_reason : null,
-      gist: current ? f.gist : null,
-      readAt: current && f.flag === "read" ? f.flagged_at : null,
-    };
-  });
+  const deskChats: DeskChat[] = [...(chats ?? []), ...(extraChats ?? [])].map(
+    (c) => {
+      const f = flagBy.get(c.chat_id);
+      // A flag only counts for the activity Claude looked at.
+      const current = f && f.activity === c.last_activity;
+      return {
+        id: c.chat_id,
+        title: c.title || "Chat",
+        network: c.network,
+        unread: c.unread,
+        tag: c.tag,
+        team: c.team_id ?? null,
+        at: c.last_activity,
+        mineAt: c.last_mine_at,
+        theirsAt: c.last_theirs_at,
+        preview: c.preview_mine ? null : c.preview,
+        flag: current ? f.flag : null,
+        reason: current ? f.flag_reason : null,
+        gist: current ? f.gist : null,
+        readAt: current && f.flag === "read" ? f.flagged_at : null,
+      };
+    },
+  );
 
   return (
     <Desk
@@ -238,6 +266,7 @@ export default async function DeskPage() {
       events={(events ?? []) as DeskEvent[]}
       chats={deskChats}
       actions={actions}
+      marks={marks}
     />
   );
 }
