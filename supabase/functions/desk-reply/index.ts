@@ -386,7 +386,21 @@ Write the reply ${K} would send. ${RULES}`,
           : `From: ${e.from_name ?? ""} <${e.from_email ?? ""}>\n\n${e.snippet ?? ""}`;
 
       const about = `${instruction} ${e.snippet ?? ""}`;
-      const prompt = `${emailExamplesText([...pick(examples.filter((x) => x.source === "hub_email"), about, 25), ...pick(examples.filter((x) => x.source !== "hub_email"), about, 15)], K)}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. This is an email, not a chat message: full sentences, proper capitals, a tidier register than ${K}'s chats.
+      const prompt = `${emailExamplesText(
+        [
+          ...pick(
+            examples.filter((x) => x.source === "hub_email"),
+            about,
+            25,
+          ),
+          ...pick(
+            examples.filter((x) => x.source !== "hub_email"),
+            about,
+            15,
+          ),
+        ],
+        K,
+      )}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. This is an email, not a chat message: full sentences, proper capitals, a tidier register than ${K}'s chats.
 
 The email ${K} is answering (subject "${clip(e.subject, 200)}"):
 
@@ -411,6 +425,11 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
     }
 
     const chatId = typeof body?.chat === "string" ? body.chat : "";
+    // v10 (Kai, 7 Dec 2026: chats work like email): a note to turn into a
+    // message, or a draft to change.
+    const chatAsk = clip(body?.instruction, 1500);
+    const chatDraft =
+      typeof body?.draft === "string" ? body.draft.slice(0, 4000) : "";
     if (!chatId) return json({ error: "No chat." }, 400);
 
     // Own rows only (RLS), newest 30, oldest first.
@@ -457,10 +476,18 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
 
 ${lines}
 
-Write the next message ${K} would send. Match how ${K} writes. ${RULES}`;
+${
+  chatDraft
+    ? `${K}'s current draft:\n\n${chatDraft}\n\nChange the draft as ${K} asks: "${chatAsk}". Keep everything else as it is. Match how ${K} writes. Reply with only the message text.`
+    : chatAsk
+      ? `What ${K} wants to say, in ${K}'s own quick words: "${chatAsk}"\n\nTurn that into the message ${K} would send. Say what ${K} asked for, nothing more: don't add facts, dates, promises or questions ${K} didn't give. Match how ${K} writes. Australian spelling. No em dashes. Reply with only the message text.`
+      : `Write the next message ${K} would send. Match how ${K} writes. ${RULES}`
+}`;
 
-    const reply = await ask(key, prompt);
+    const reply = await ask(key, prompt, chatAsk ? 600 : 300);
     if (reply === null) return json({ error: "No suggestion right now." }, 502);
+    if (chatAsk && !reply)
+      return json({ error: "Couldn't write that just now." }, 502);
     return json({ reply });
   } catch (e) {
     console.error(e);

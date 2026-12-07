@@ -13,6 +13,7 @@ import { ago } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
 import { howWritten, learnVoice } from "@/lib/desk-learn";
 import { VoiceRate } from "./voice-rate";
+import type { Rating } from "@/lib/desk-learn";
 
 type FullMessage = { from?: string; at?: string; body?: string; html?: string };
 type ChatMsg = {
@@ -802,6 +803,205 @@ function EmailReply({ email }: { email: DeskEmail }) {
   );
 }
 
+// The chat reply box, the same way email works (Kai, 7 Dec 2026): grey
+// suggestion (Tab or Space puts it in), the paper aeroplane sends what's in
+// the box as is, Write it / Change it hands it to the AI, then Modify.
+function ChatComposer({
+  text,
+  setText,
+  suggestion,
+  lastId,
+  noSuggest,
+  busy,
+  note,
+  rating,
+  onSuggestionUsed,
+  onWrite,
+  draft,
+  setDraft,
+  written,
+  onSend,
+  onStartOver,
+  onNotPressing,
+}: {
+  text: string;
+  setText: (t: string) => void;
+  suggestion: string;
+  lastId: string;
+  noSuggest: string;
+  busy: boolean;
+  note: string;
+  rating: Rating;
+  onSuggestionUsed: () => void;
+  onWrite: (instruction: string, current?: string) => Promise<boolean>;
+  draft: string | null;
+  setDraft: (t: string) => void;
+  written: string;
+  onSend: () => void;
+  onStartOver: () => void;
+  onNotPressing?: () => void;
+}) {
+  const [based, setBased] = useState(false);
+  const [change, setChange] = useState("");
+  const changeBox = useRef<HTMLInputElement>(null);
+  const ghost = !text && suggestion;
+  function startChanging(t: string) {
+    setDraft(t);
+    setText("");
+    setBased(false);
+    setTimeout(() => changeBox.current?.focus(), 50);
+  }
+  const hint = ghost
+    ? "Tab or Space uses the suggestion, Enter sends"
+    : based
+      ? "Change it to ask the AI for changes"
+      : noSuggest && noSuggest === lastId && !text
+        ? "No suggested reply right now"
+        : "Enter sends, Write it turns your note into a message";
+  return (
+    <div className="shrink-0 space-y-2 border-t border-stone-100 p-2">
+      {draft === null ? (
+        <div className="rounded-xl border border-stone-200 bg-white focus-within:border-navy/40">
+          <textarea
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (!e.target.value) setBased(false);
+            }}
+            onKeyDown={(e) => {
+              if (ghost && (e.key === "Tab" || e.key === " ")) {
+                e.preventDefault();
+                setText(suggestion);
+                setBased(true);
+                onSuggestionUsed();
+              } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                onWrite(text);
+              } else if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            rows={ghost ? 3 : 2}
+            placeholder={
+              ghost ||
+              "Type your reply, or tell me what to say and I'll write it"
+            }
+            className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm placeholder:text-stone-400 focus:outline-none"
+          />
+          <div className="flex items-center gap-2 px-2 pb-2">
+            <p className="flex min-w-0 flex-1 items-center gap-2 truncate pl-1 text-[11px] text-stone-400">
+              <span className="truncate">{note || hint}</span>
+              {ghost && !note && <VoiceRate rating={rating} />}
+            </p>
+            <button
+              type="button"
+              disabled={busy || (!text.trim() && !ghost)}
+              onClick={() =>
+                ghost
+                  ? startChanging(suggestion)
+                  : based
+                    ? startChanging(text)
+                    : onWrite(text)
+              }
+              title={
+                ghost || based
+                  ? "Keep this reply and tell the AI what to change"
+                  : "Write it with AI from what you typed"
+              }
+              className="h-9 rounded-full border border-pink/40 px-4 text-sm font-semibold text-pink hover:bg-pink/5 disabled:opacity-40"
+            >
+              {busy ? "Writing…" : ghost || based ? "Change it" : "Write it"}
+            </button>
+            <button
+              type="button"
+              disabled={busy || !text.trim()}
+              onClick={onSend}
+              title="Send exactly what's in the box"
+              aria-label="Send as is"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-white hover:bg-navy/90 disabled:opacity-30"
+            >
+              <PlaneIcon />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={4}
+            aria-label="Your reply"
+            className="block max-h-[30vh] w-full resize-y rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm focus:border-navy/40 focus:outline-none"
+          />
+          <div className="flex items-center gap-2">
+            <input
+              value={change}
+              onChange={(e) => setChange(e.target.value)}
+              onKeyDown={async (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (await onWrite(change, draft)) setChange("");
+                }
+              }}
+              ref={changeBox}
+              placeholder="Tell the AI what to change: e.g. shorter, warmer, mention the time"
+              className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={busy || !change.trim()}
+              onClick={async () => {
+                if (await onWrite(change, draft)) setChange("");
+              }}
+              className="rounded-xl px-3 py-1.5 text-sm font-medium text-navy ring-1 ring-stone-200 hover:bg-white disabled:opacity-40"
+            >
+              {busy ? "Writing…" : "Modify"}
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={busy || !draft.trim()}
+              onClick={onSend}
+              className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              Send
+            </button>
+            {note && <span className="text-[11px] text-stone-400">{note}</span>}
+            <span className="ml-auto flex items-center gap-3 text-xs text-stone-400">
+              {written && (
+                <VoiceRate rating={{ ...rating, suggestion: written }} />
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setChange("");
+                  onStartOver();
+                }}
+                className="hover:text-navy"
+              >
+                Start over
+              </button>
+            </span>
+          </div>
+        </>
+      )}
+      {onNotPressing && (
+        <p className="px-1 text-right text-[11px] text-stone-400">
+          <button
+            type="button"
+            onClick={onNotPressing}
+            className="hover:text-navy"
+          >
+            Not pressing
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 const KEPT = new Set(["organiser", "local", "team"]);
 
 // Same choices as the Chats page (Kai, 13 Nov 2026).
@@ -981,8 +1181,35 @@ export function ChatReader({
       .join("\n");
   })();
 
+  // Written with AI (Kai, 7 Dec 2026: chats work like email): the editable
+  // draft, and the last thing the AI wrote (for My Voice).
+  const [draft, setDraft] = useState<string | null>(null);
+  const [written, setWritten] = useState("");
+
+  async function write(instruction: string, current?: string) {
+    if (!instruction.trim()) return false;
+    setBusy(true);
+    setNote("");
+    const { data, error } = await supabase.functions.invoke("desk-reply", {
+      body: {
+        chat: chat.id,
+        instruction: instruction.trim(),
+        ...(current ? { draft: current } : {}),
+      },
+    });
+    setBusy(false);
+    const reply = typeof data?.reply === "string" ? data.reply : "";
+    if (error || !reply) {
+      setNote("Couldn't write that just now. Try again.");
+      return false;
+    }
+    setDraft(reply);
+    setWritten(reply);
+    return true;
+  }
+
   async function send() {
-    const body = text.trim();
+    const body = (draft ?? text).trim();
     if (!body) return;
     setBusy(true);
     setNote("");
@@ -997,9 +1224,15 @@ export function ChatReader({
       chat: chat.title,
       prompt: answering,
       body,
-      how: howWritten(body, [suggestion], fromSuggestion),
+      how: howWritten(
+        body,
+        [suggestion, written].filter(Boolean),
+        fromSuggestion || draft !== null,
+      ),
     });
     setText("");
+    setDraft(null);
+    setWritten("");
     setFromSuggestion(false);
     setGhost(null);
     setNote("Sending through your computer…");
@@ -1079,71 +1312,32 @@ export function ChatReader({
             <div ref={bottom} />
           </div>
           {kept ? (
-            <div className="shrink-0 border-t border-stone-100 p-2">
-              <div className="flex items-end gap-2">
-                <textarea
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (!e.target.value) setFromSuggestion(false);
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      suggestion &&
-                      !text &&
-                      (e.key === "Tab" || e.key === " ")
-                    ) {
-                      e.preventDefault();
-                      setText(suggestion);
-                      setFromSuggestion(true);
-                    } else if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      send();
-                    }
-                  }}
-                  rows={suggestion && !text ? 3 : 2}
-                  placeholder={suggestion || "Reply"}
-                  className="min-w-0 flex-1 resize-none rounded-2xl border border-stone-300 px-3 py-2 text-sm placeholder:text-stone-400"
-                />
-                <button
-                  type="button"
-                  disabled={busy || !text.trim()}
-                  onClick={send}
-                  className="rounded-full bg-[#2f7cf6] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
-                >
-                  Send
-                </button>
-              </div>
-              <p className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] text-stone-400">
-                <span className="flex min-w-0 items-center gap-2">
-                  {note ||
-                    (suggestion && !text
-                      ? "Tab or Space to use the suggestion, Enter to send"
-                      : noSuggest && noSuggest === lastId && !text
-                        ? "No suggested reply right now. Enter to send"
-                        : "Enter to send, Shift + Enter for a new line")}
-                  {suggestion && !note && (
-                    <VoiceRate
-                      rating={{
-                        kind: "chat",
-                        chat: chat.title,
-                        prompt: answering,
-                        suggestion,
-                      }}
-                    />
-                  )}
-                </span>
-                {onNotPressing && (
-                  <button
-                    type="button"
-                    onClick={onNotPressing}
-                    className="hover:text-navy"
-                  >
-                    Not pressing
-                  </button>
-                )}
-              </p>
-            </div>
+            <ChatComposer
+              text={text}
+              setText={setText}
+              suggestion={suggestion}
+              lastId={lastId}
+              noSuggest={noSuggest}
+              busy={busy}
+              note={note}
+              rating={{
+                kind: "chat",
+                chat: chat.title,
+                prompt: answering,
+                suggestion,
+              }}
+              onSuggestionUsed={() => setFromSuggestion(true)}
+              onWrite={write}
+              draft={draft}
+              setDraft={setDraft}
+              written={written}
+              onSend={send}
+              onStartOver={() => {
+                setDraft(null);
+                setWritten("");
+              }}
+              onNotPressing={onNotPressing}
+            />
           ) : (
             onNotPressing && (
               <button

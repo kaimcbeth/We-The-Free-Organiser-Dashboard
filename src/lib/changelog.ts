@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: chat replies work like email now. The grey suggestion goes in with Tab or Space, the paper aeroplane sends what's in the box as is, Write it turns a quick note into a message, and Change it / Modify asks the AI for changes before you send.",
+      },
+      {
+        level: "regional_lead",
         text: 'My Desk: chats you\'ve replied to stay on the desk for a day under "Replied in the last day", instead of vanishing once you answer. The "Local team" chat category is now "Local community".',
       },
       {
