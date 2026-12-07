@@ -11,6 +11,7 @@ import { ago, chatHref } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, EmailReader } from "./desk-reader";
 import { VoiceMenu } from "./desk-voice";
+import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
 
 export type DeskEmail = {
   msg_id: string;
@@ -117,7 +118,11 @@ export function Desk({
   events,
   chats,
   actions,
+  outbox = [],
+  wrongAccount = null,
 }: {
+  outbox?: OutboxItem[];
+  wrongAccount?: { account: string; home: string | null } | null;
   now: number;
   tz: string;
   link: DeskLink | null;
@@ -391,6 +396,14 @@ export function Desk({
               </button>
             </div>
           )}
+
+        {wrongAccount && (
+          <WrongAccount
+            account={wrongAccount.account}
+            home={wrongAccount.home}
+          />
+        )}
+        <FailedSends items={outbox} />
 
         {/* Top row (Kai, 7 Dec 2026: "not using that space at the top
             well"): pressing cards on the left, the day at a glance filling

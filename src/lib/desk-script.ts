@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-07f";
+export const DESK_SCRIPT_VERSION = "2026-12-07g";
 
 export function deskScript({
   url,
@@ -66,7 +66,10 @@ function sync() {
 
 // Replies written on the desk: send them (or save as Gmail drafts).
 function outbox() {
-  var items = rpc("desk_outbox_take", { p_token: TOKEN }) || [];
+  var items = rpc("desk_outbox_take", {
+    p_token: TOKEN,
+    p_account: Session.getActiveUser().getEmail(),
+  }) || [];
   if (!items.length) return 0;
   var results = [];
   var sent = 0;
@@ -180,12 +183,14 @@ function emails() {
     var all = t.getMessages();
     // You've already replied (from your phone, another app…): mark it read
     // and leave it off the desk.
-    var last = all[all.length - 1];
-    if (me && String(last.getFrom()).toLowerCase().indexOf(me) >= 0) {
+    // Drafts don't count: only a reply that was really sent.
+    var real = all.filter(function (m) { return !m.isDraft(); });
+    var last = real[real.length - 1];
+    if (me && last && String(last.getFrom()).toLowerCase().indexOf(me) >= 0) {
       t.markRead();
       return;
     }
-    var unread = all.filter(function (m) { return m.isUnread(); });
+    var unread = real.filter(function (m) { return m.isUnread(); });
     if (!unread.length) return;
     var m = unread[unread.length - 1];
     var from = m.getFrom();

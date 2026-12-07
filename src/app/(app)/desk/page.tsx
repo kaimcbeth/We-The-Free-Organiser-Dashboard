@@ -47,6 +47,8 @@ export default async function DeskPage() {
     { data: flags },
     { data: beeper },
     { data: me },
+    { data: outbox },
+    { data: guard },
   ] = await Promise.all([
     supabase
       .from("desk_links")
@@ -84,6 +86,21 @@ export default async function DeskPage() {
       .select("last_seen_at, beeper_ok")
       .maybeSingle(),
     supabase.from("people").select("id").eq("user_id", user.id).maybeSingle(),
+    // Replies not sent yet (waiting, or failed and not put away).
+    supabase
+      .from("desk_outbox")
+      .select(
+        "id, mode, subject, from_name, to_addr, body, cc, error, created_at",
+      )
+      .in("mode", ["send", "forward"])
+      .is("dismissed_at", null)
+      .or("error.not.is.null,done_at.is.null")
+      .gte("created_at", new Date(now - 14 * 864e5).toISOString())
+      .order("id"),
+    supabase
+      .from("desk_links")
+      .select("home_account, wrong_account, wrong_account_at")
+      .maybeSingle(),
   ]);
 
   // Actions: overdue first, then due in the next 7 days, across Sydney, RSL
@@ -172,6 +189,24 @@ export default async function DeskPage() {
       beeper={
         beeper
           ? { lastSeenAt: beeper.last_seen_at, ok: beeper.beeper_ok }
+          : null
+      }
+      outbox={(outbox ?? []).map((o) => ({
+        id: o.id,
+        mode: o.mode,
+        subject: o.subject,
+        fromName: o.from_name,
+        to: o.to_addr,
+        body: o.body,
+        cc: o.cc,
+        error: o.error,
+        createdAt: o.created_at,
+      }))}
+      wrongAccount={
+        guard?.wrong_account &&
+        guard.wrong_account_at &&
+        now - Date.parse(guard.wrong_account_at) < 30 * 60_000
+          ? { account: guard.wrong_account, home: guard.home_account }
           : null
       }
       emails={(emails ?? []) as DeskEmail[]}

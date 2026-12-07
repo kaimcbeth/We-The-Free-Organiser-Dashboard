@@ -54,6 +54,10 @@ export const CHANGELOG: Release[] = [
         text: 'My Desk: when your chats stop syncing, a "Reconnect chats" link appears next to the Chats status and takes you straight to the setup steps. On Chats, the setup button says "Set up again" when your Mac has gone quiet.',
       },
       {
+        level: "regional_lead",
+        text: "My Desk: a reply that doesn't send now stays at the top of the desk with your words, so you can edit it and send it again (or dismiss it), and its email stays on the desk until it goes. A copy of the desk script running in the wrong Google account is now stopped and flagged.",
+      },
+      {
         level: "organiser",
         text: "Equipment guide: the hand trolley now links to the one to buy, the Saxon 160kg folding hand trolley from Bunnings ($79).",
       },
