@@ -823,7 +823,11 @@ function ChatComposer({
   onSend,
   onStartOver,
   onNotPressing,
+  members,
+  onTag,
 }: {
+  members: Member[];
+  onTag: (m: Member) => void;
   text: string;
   setText: (t: string) => void;
   suggestion: string;
@@ -844,6 +848,43 @@ function ChatComposer({
   const [based, setBased] = useState(false);
   const [change, setChange] = useState("");
   const changeBox = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // @-tag picker: the word being typed after "@", where it starts, and the
+  // highlighted match.
+  const [tagAt, setTagAt] = useState<{ start: number; q: string } | null>(null);
+  const [tagPick, setTagPick] = useState(0);
+  const matches = tagAt
+    ? members
+        .filter(
+          (m) =>
+            m.name
+              .toLowerCase()
+              .split(/\s+/)
+              .some((w) => w.startsWith(tagAt.q.toLowerCase())) ||
+            m.name.toLowerCase().startsWith(tagAt.q.toLowerCase()),
+        )
+        .slice(0, 6)
+    : [];
+  function findTag(value: string, caret: number) {
+    if (!members.length) return setTagAt(null);
+    const m = /(^|\s)@([^\s@]{0,30})$/.exec(value.slice(0, caret));
+    setTagAt(m ? { start: caret - m[2].length - 1, q: m[2] } : null);
+    setTagPick(0);
+  }
+  function putTag(m: Member) {
+    if (!tagAt) return;
+    const end = tagAt.start + 1 + tagAt.q.length;
+    const insert = `@${m.name} `;
+    const next = text.slice(0, tagAt.start) + insert + text.slice(end);
+    setText(next);
+    onTag(m);
+    setTagAt(null);
+    const at = tagAt.start + insert.length;
+    setTimeout(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(at, at);
+    }, 0);
+  }
   const ghost = !text && suggestion;
   function startChanging(t: string) {
     setDraft(t);
@@ -861,14 +902,56 @@ function ChatComposer({
   return (
     <div className="shrink-0 space-y-2 border-t border-stone-100 p-2">
       {draft === null ? (
-        <div className="rounded-xl border border-stone-200 bg-white focus-within:border-navy/40">
+        <div className="relative rounded-xl border border-stone-200 bg-white focus-within:border-navy/40">
+          {matches.length > 0 && (
+            <ul className="absolute inset-x-2 bottom-full z-10 mb-1 overflow-hidden rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-black/10">
+              {matches.map((m, i) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      putTag(m);
+                    }}
+                    className={`block w-full px-3 py-1.5 text-left ${i === tagPick ? "bg-navy/5 font-medium text-navy" : "text-stone-700"}`}
+                  >
+                    {m.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <textarea
+            ref={box}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
               if (!e.target.value) setBased(false);
+              findTag(e.target.value, e.target.selectionStart);
             }}
+            onClick={(e) =>
+              findTag(e.currentTarget.value, e.currentTarget.selectionStart)
+            }
+            onBlur={() => setTagAt(null)}
             onKeyDown={(e) => {
+              if (matches.length) {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const d = e.key === "ArrowDown" ? 1 : -1;
+                  setTagPick((tagPick + d + matches.length) % matches.length);
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  putTag(matches[tagPick] ?? matches[0]);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setTagAt(null);
+                  return;
+                }
+              }
               if (ghost && (e.key === "Tab" || e.key === " ")) {
                 e.preventDefault();
                 setText(suggestion);
@@ -1003,6 +1086,8 @@ function ChatComposer({
 }
 
 const KEPT = new Set(["organiser", "local", "team"]);
+
+type Member = { id: string; name: string };
 
 const TAG_NAMES: Record<string, string> = {
   organiser: "Regional organiser",
@@ -1292,6 +1377,52 @@ export function ChatReader({
       .join("\n");
   })();
 
+  // @-tagging (Kai, 7 Dec 2026: "give the trick a try"). Beeper has no
+  // documented way to send a mention, but it turns Markdown into rich text and
+  // incoming mentions are matrix.to links to the person's Beeper id, so a
+  // tag goes out as [Name](https://matrix.to/#/<id>). Members come from the
+  // helper (beeper_chats.participants) plus anyone tagged in the chat before.
+  const [listed, setListed] = useState<Member[]>([]);
+  useEffect(() => {
+    if (!kept) return;
+    let live = true;
+    supabase
+      .from("beeper_chats")
+      .select("participants")
+      .eq("chat_id", chat.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (live && Array.isArray(data?.participants))
+          setListed(data.participants as Member[]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [supabase, kept, chat.id]);
+  const members = useMemo(() => {
+    const seen = new Map<string, Member>();
+    for (const m of listed) if (m.id && m.name) seen.set(m.id, m);
+    const pill = /matrix\.to\/#\/(@[^"'\s<>]+)["'][^>]*>([^<]+)<\/a>/g;
+    for (const msg of msgs ?? []) {
+      for (const [, id, name] of (msg.body ?? "").matchAll(pill)) {
+        const clean = chatText(name).trim();
+        if (clean && !seen.has(id)) seen.set(id, { id, name: clean });
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [listed, msgs]);
+  const [tagged, setTagged] = useState<Member[]>([]);
+  function withTags(body: string) {
+    let out = body;
+    for (const m of tagged) {
+      const name = m.name.replace(/[[\]()]/g, "");
+      out = out
+        .split(`@${m.name}`)
+        .join(`[${name}](https://matrix.to/#/${m.id})`);
+    }
+    return out;
+  }
+
   // Written with AI (Kai, 7 Dec 2026: chats work like email): the editable
   // draft, and the last thing the AI wrote (for My Voice).
   const [draft, setDraft] = useState<string | null>(null);
@@ -1326,7 +1457,7 @@ export function ChatReader({
     setNote("");
     const { error } = await supabase.rpc("beeper_send", {
       p_chat: chat.id,
-      p_body: body,
+      p_body: withTags(body),
     });
     setBusy(false);
     if (error) return setNote("Couldn't send that. Try again.");
@@ -1343,6 +1474,7 @@ export function ChatReader({
       ),
     });
     setText("");
+    setTagged([]);
     setDraft(null);
     setWritten("");
     setFromSuggestion(false);
@@ -1469,6 +1601,10 @@ export function ChatReader({
                 setWritten("");
               }}
               onNotPressing={onNotPressing}
+              members={members.length > 1 ? members : []}
+              onTag={(m) =>
+                setTagged((t) => (t.some((x) => x.id === m.id) ? t : [...t, m]))
+              }
             />
           ) : (
             onNotPressing && (

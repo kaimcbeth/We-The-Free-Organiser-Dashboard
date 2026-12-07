@@ -483,7 +483,10 @@ export function Desk({
                 ))}
               </ul>
               {later.length > 0 && (
-                <details className="mt-3">
+                <details
+                  className="mt-3"
+                  open={todays.length === 0 || undefined}
+                >
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
                     Rest of the week ({later.length})
                   </summary>

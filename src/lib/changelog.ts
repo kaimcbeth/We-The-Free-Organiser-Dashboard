@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: type @ in a group chat reply to tag someone (trial: tell us if they don't get a notification). Today shows the rest of the week straight away when nothing's on today.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: sorted a chat into the wrong group? Click its category under the chat's name (in the list or the open chat) to change it.",
       },
       {
