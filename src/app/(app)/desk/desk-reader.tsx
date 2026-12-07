@@ -1083,8 +1083,10 @@ export function ChatReader({
   teams = [],
   onClose,
   onSorted,
+  onSent,
   onNotPressing,
 }: {
+  onSent?: () => void;
   chat: DeskChat;
   now: number;
   teams?: { id: string; name: string }[];
@@ -1219,6 +1221,7 @@ export function ChatReader({
     });
     setBusy(false);
     if (error) return setNote("Couldn't send that. Try again.");
+    onSent?.();
     learnVoice(supabase, {
       kind: "chat",
       chat: chat.title,

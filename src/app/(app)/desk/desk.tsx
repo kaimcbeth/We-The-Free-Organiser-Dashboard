@@ -119,7 +119,7 @@ export function Desk({
   beeper,
   emails,
   events,
-  chats,
+  chats: chatsIn,
   actions,
   outbox = [],
   wrongAccount = null,
@@ -153,6 +153,19 @@ export function Desk({
   const [reading, setReading] = useState<
     { kind: "email"; id: string } | { kind: "chat"; id: string } | null
   >(null);
+  // Replied from the desk (Kai, 7 Dec 2026: chats were slow to clear while
+  // Beeper caught up): treated as replied at once, until the sync agrees.
+  const [sentAt, setSentAt] = useState<Record<string, string>>({});
+  const chats = useMemo(
+    () =>
+      chatsIn.map((c) => {
+        const at = sentAt[c.id];
+        if (!at || (c.mineAt && c.mineAt >= at)) return c;
+        if (c.theirsAt && c.theirsAt > at) return c;
+        return { ...c, unread: 0, mineAt: at };
+      }),
+    [chatsIn, sentAt],
+  );
   const readingEmail =
     reading?.kind === "email"
       ? emails.find((e) => e.msg_id === reading.id)
@@ -825,6 +838,12 @@ export function Desk({
           chat={readingChat}
           now={now}
           teams={chatTeams}
+          onSent={() =>
+            setSentAt((m) => ({
+              ...m,
+              [readingChat.id]: new Date().toISOString(),
+            }))
+          }
           onSorted={() => router.refresh()}
           onClose={() => setReading(null)}
           onNotPressing={
