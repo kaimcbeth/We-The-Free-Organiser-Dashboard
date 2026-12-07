@@ -130,7 +130,18 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
   const allPast = pastParam === "all";
   const { supabase, organiser } = await requireOrganiser();
   const jar = await cookies();
-  const nearbyRaw = Number(jar.get(NEARBY_COOKIE)?.value ?? 0);
+  // Saved on the community since 7 Dec 2026 (so the public events link
+  // shows the same); the old per-device cookie is the fallback.
+  const { data: nearbyTeam } = organiser.allCommunities
+    ? { data: null }
+    : await supabase
+        .from("teams")
+        .select("nearby_km")
+        .eq("id", organiser.team_id)
+        .maybeSingle<{ nearby_km: number | null }>();
+  const nearbyRaw = Number(
+    nearbyTeam?.nearby_km ?? jar.get(NEARBY_COOKIE)?.value ?? 0,
+  );
   const nearbyKm = (NEARBY_KM as readonly number[]).includes(nearbyRaw)
     ? nearbyRaw
     : 0;
@@ -382,7 +393,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
       {!organiser.exampleMode && !organiser.allCommunities && (
         // Near the top (Kai, 13 Nov 2026): was beside the Upcoming heading.
         <div className="-mt-3">
-          <NearbyToggle km={nearbyKm} />
+          <NearbyToggle km={nearbyKm} teamId={organiser.team_id} />
         </div>
       )}
 

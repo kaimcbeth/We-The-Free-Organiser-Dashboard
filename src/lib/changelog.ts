@@ -50,6 +50,10 @@ export const CHANGELOG: Release[] = [
     title: "Reply to emails from My Desk",
     changes: [
       {
+        level: "organiser",
+        text: "Nearby communities on Events is now saved for your community, and your public events link (Share on the Events tab) shows the same nearby communities' events, each labelled with its community.",
+      },
+      {
         level: "god",
         text: "My Desk emails: like the grey suggested reply but want more in it? Press Change it, then tell the AI what to add or change (Redo as often as you like) before sending.",
       },

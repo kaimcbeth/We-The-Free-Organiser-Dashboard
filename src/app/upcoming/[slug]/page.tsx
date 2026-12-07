@@ -18,10 +18,14 @@ type PublicEvent = {
   description: string | null;
   image_url: string | null;
   url: string | null;
+  // Set on nearby communities' events (0280).
+  community?: string;
+  km?: number;
 };
 type Data = {
   team: { name: string; slug: string; timezone: string; url: string | null };
   events: PublicEvent[];
+  nearby?: PublicEvent[];
 } | null;
 
 const short = (n: string) => n.replace(/, (Australia|New Zealand)$/, "");
@@ -51,7 +55,15 @@ export default async function UpcomingPage({
   const { slug } = await params;
   const data = await load(slug);
   if (!data) notFound();
-  const { team, events } = data;
+  const { team } = data;
+  // Nearby communities the organisers chose on their Events tab (Kai, 7 Dec
+  // 2026), mixed in by date and labelled with their community.
+  const events = [...data.events, ...(data.nearby ?? [])].sort((a, b) =>
+    a.starts_at.localeCompare(b.starts_at),
+  );
+  const nearbyNames = [
+    ...new Set((data.nearby ?? []).map((e) => e.community ?? "")),
+  ].filter(Boolean);
   const tz = team.timezone;
   const supabase = await createClient();
   const {
@@ -62,8 +74,17 @@ export default async function UpcomingPage({
     <AttendeeShell community={team.name}>
       <h1 className="text-3xl font-semibold tracking-tight">Upcoming events</h1>
       <p className="mt-1 text-stone-600">
-        We The Free {short(team.name)}. Everyone&apos;s welcome, no experience
-        needed.
+        We The Free {short(team.name)}
+        {nearbyNames.length > 0 && (
+          <>
+            {" "}
+            and nearby{" "}
+            {nearbyNames.length > 1
+              ? `${nearbyNames.slice(0, -1).join(", ")} and ${nearbyNames.at(-1)}`
+              : nearbyNames[0]}
+          </>
+        )}
+        . Everyone&apos;s welcome, no experience needed.
       </p>
       <div className="mt-3">
         <EventsShare
@@ -89,6 +110,13 @@ export default async function UpcomingPage({
                 {formatTimeRange(e.starts_at, e.ends_at, tz)}
               </p>
               <h2 className="mt-0.5 text-lg font-semibold">{e.title}</h2>
+              {e.community && (
+                <p className="mt-1">
+                  <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-navy">
+                    We The Free {e.community}
+                  </span>
+                </p>
+              )}
               {e.moved_to ? (
                 <p className="mt-1 text-sm">
                   <span className="rounded-full bg-yellow px-2 py-0.5 text-xs font-semibold text-navy">
