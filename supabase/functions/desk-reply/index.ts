@@ -9,6 +9,9 @@
 //
 // v8 (7 Dec 2026): learns from sent replies (desk_voice.how) and ratings
 // (desk_voice_feedback); see WEIGHT and feedbackText.
+// v9 (7 Dec 2026): emails keep their own tone (emailExamplesText): sent
+// emails set the style, chat examples only lend words, no emoji by default;
+// feedback notes stay with their own kind (chat or email).
 // v2 (Kai, 4 Dec 2026: "upload lots of examples of my voice to tune the
 // auto-replies … show how much it changes depending on how many examples"):
 // reads Kai's own examples from desk_voice (own rows), picks the ones most
@@ -139,13 +142,44 @@ Copy ${K}'s style from these examples: length, capitals, punctuation, emoji, gre
 `;
 }
 
+// Emails keep their own tone (Kai, 7 Dec 2026: "too many emojis in the
+// email generation … tone separation between messaging and emailing"):
+// sent emails set the style; chat messages only lend words and warmth.
+function emailExamplesText(list: Example[], K = "Kai") {
+  const mails = list.filter((e) => e.source === "hub_email");
+  const chats = list.filter((e) => e.source !== "hub_email").slice(0, 15);
+  const row = (e: Example) =>
+    `${e.prompt ? `Them: ${clip(e.prompt, 300)}\n` : ""}${K}: ${e.body.slice(0, 500)}`;
+  let out = "";
+  if (mails.length)
+    out += `Emails ${K} has sent (the email ${K} was answering, then ${K}'s reply):
+
+${mails.map(row).join("\n---\n")}
+
+Copy ${K}'s email style from these: length, greetings, sign-offs, punctuation, the words ${K} uses.
+
+`;
+  if (chats.length)
+    out += `Some of ${K}'s chat messages (WhatsApp, Messenger), only to show ${K}'s warmth and everyday words. Chat is a different register: do NOT copy their emoji, slang, abbreviations, missing capitals or one-line bursts into the email:
+
+${chats.map(row).join("\n---\n")}
+
+`;
+  return out;
+}
+
 // Suggestions Kai rated "doesn't sound like me", and every note he left.
 function feedbackText(list: Feedback[], kind: string, K = "Kai") {
   const misses = list
     .filter((f) => f.verdict === "bad" && f.kind === kind)
     .slice(0, 12);
   const notes = [
-    ...new Set(list.map((f) => clip(f.note, 200)).filter(Boolean)),
+    ...new Set(
+      list
+        .filter((f) => f.kind === kind)
+        .map((f) => clip(f.note, 200))
+        .filter(Boolean),
+    ),
   ].slice(0, 25);
   if (!misses.length && !notes.length) return "";
   return `${
@@ -351,7 +385,8 @@ Write the reply ${K} would send. ${RULES}`,
               .join("\n\n---\n\n")
           : `From: ${e.from_name ?? ""} <${e.from_email ?? ""}>\n\n${e.snippet ?? ""}`;
 
-      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40, "hub_email"), K)}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. The examples above are mostly ${K}'s chat messages (some are emails ${K} sent): use them for ${K}'s tone and words, but this is an email, so write in full sentences.
+      const about = `${instruction} ${e.snippet ?? ""}`;
+      const prompt = `${emailExamplesText([...pick(examples.filter((x) => x.source === "hub_email"), about, 25), ...pick(examples.filter((x) => x.source !== "hub_email"), about, 15)], K)}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. This is an email, not a chat message: full sentences, proper capitals, a tidier register than ${K}'s chats.
 
 The email ${K} is answering (subject "${clip(e.subject, 200)}"):
 
@@ -367,7 +402,7 @@ ${
         : `What ${K} wants to say, in ${K}'s own quick words: "${instruction}"\n\nTurn that into the reply ${K} would send.`
 }
 
-Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, offers or questions ${K} didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "${K}" underneath. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
+Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, offers or questions ${K} didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "${K}" underneath. No emoji, unless ${K}'s own sent emails above use them, and then at most one. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
 
       const reply = await ask(key, prompt, 1200);
       if (suggest) return json({ reply: reply ?? "" });
