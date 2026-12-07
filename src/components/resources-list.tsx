@@ -223,6 +223,25 @@ export function ResourcesList({
                 </a>
               </Pinnable>
             )}
+          {rsl &&
+            !core &&
+            has(
+              q,
+              "chat stats whatsapp community groups messages per day week busiest quiet beeper",
+            ) && (
+              <a
+                href="/chats/stats"
+                data-resource="chatstats"
+                className={RESOURCE_CARD}
+              >
+                <ResourceCardBody
+                  emoji="📊"
+                  title="Chat stats"
+                  newKey="chatstats"
+                  about="Messages per day and week in each WhatsApp group."
+                />
+              </a>
+            )}
           {has(
             q,
             "outreach guide conversation questions objections ibc qr newcomer",
