@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { BIRTHDAY_ERROR, birthdayFrom, saveMyBirthday } from "@/lib/birthday";
 
 export type JoinState = { error?: string; namesTaken?: string[] };
 
@@ -15,6 +16,8 @@ export async function joinTeam(
   const team = String(formData.get("team") ?? "");
   const first = String(formData.get("first_name") ?? "").trim();
   if (!first) return { error: "Please add your first name." };
+  const bday = birthdayFrom(formData);
+  if (!bday) return { error: BIRTHDAY_ERROR };
 
   const { data, error } = await supabase.rpc("join_team", {
     p_team_slug: team,
@@ -34,6 +37,7 @@ export async function joinTeam(
   if (result.status !== "linked")
     return { error: "Something went wrong. Please try again." };
 
+  await saveMyBirthday(supabase, bday);
   redirect("/me?welcome=1");
 }
 
@@ -46,6 +50,8 @@ export async function claimInvite(
 ): Promise<ClaimState> {
   const supabase = await createClient();
   const token = String(formData.get("token") ?? "");
+  const bday = birthdayFrom(formData);
+  if (!bday) return { error: BIRTHDAY_ERROR };
   const { data, error } = await supabase.rpc("claim_invite", {
     p_token: token,
   });
@@ -53,6 +59,7 @@ export async function claimInvite(
 
   switch (data as string) {
     case "ok":
+      await saveMyBirthday(supabase, bday);
       redirect("/me?welcome=1");
     case "used":
       return {

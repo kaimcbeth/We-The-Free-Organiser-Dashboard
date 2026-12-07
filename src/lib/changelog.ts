@@ -63,6 +63,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
+        text: "New accounts now ask for a birthday (day and month, no year), so nobody's birthday gets missed in the community chat.",
+      },
+      {
+        level: "organiser",
         text: "Fewer surprise log-outs: the old wtf-organiser.vercel.app address now takes you to wtf-movement-hub.vercel.app, so you stay signed in on one address. You may need to log in once more.",
       },
     ],

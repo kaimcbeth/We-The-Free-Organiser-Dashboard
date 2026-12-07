@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import { joinTeam, type JoinState } from "@/app/attendee-actions";
 import { Field, inputClass } from "@/components/form";
+import { BirthdaySelect } from "@/components/birthday-select";
 import { ConsentCheckbox } from "@/components/consent-checkbox";
 
 export function JoinForm({
@@ -58,6 +59,7 @@ export function JoinForm({
           <input {...field("last_name")} autoComplete="family-name" />
         </Field>
       </div>
+      <BirthdaySelect />
       <Field label="Suburb" htmlFor="suburb">
         <input {...field("suburb")} />
       </Field>
