@@ -91,7 +91,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // My desk (0273): a fresh visit to the Hub's front page (typed, bookmark,
+  // My Desk (0273): a fresh visit to the Hub's front page (typed, bookmark,
   // login link) opens Kai's desk instead; clicking Events inside the Hub
   // (same-origin) still goes to Events. The desk sets the cookie itself.
   if (

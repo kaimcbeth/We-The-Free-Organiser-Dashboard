@@ -314,7 +314,7 @@ export function Desk({
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl bg-[#f3f4f7] p-3 ring-1 ring-black/5 sm:p-4 lg:overflow-hidden">
         <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-1">
           <h1 className="flex items-baseline gap-2">
-            <span className="text-lg font-bold tracking-tight">My desk</span>
+            <span className="text-lg font-bold tracking-tight">My Desk</span>
             <span className="text-sm text-stone-500">
               {dayName(new Date(now).toISOString(), tz)}
             </span>

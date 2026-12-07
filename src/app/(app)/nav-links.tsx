@@ -13,15 +13,15 @@ type NavLink = {
   label: string;
   match: (p: string) => boolean;
   pinned?: boolean;
-  desk?: boolean; // only for people with My desk
+  desk?: boolean; // only for people with My Desk
 };
 
 const LINKS: NavLink[] = [
-  // My desk as a tab (Kai, 7 Dec 2026), RSLs and Community Managers only.
+  // My Desk as a tab (Kai, 7 Dec 2026), RSLs and Community Managers only.
   {
     key: "desk",
     href: "/desk",
-    label: "My desk",
+    label: "My Desk",
     match: (p) => p.startsWith("/desk"),
     desk: true,
   },

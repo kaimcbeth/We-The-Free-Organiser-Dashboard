@@ -1,4 +1,4 @@
-// Who gets My desk (Kai, 7 Dec 2026: "a section IN the hub for RSLs and
+// Who gets My Desk (Kai, 7 Dec 2026: "a section IN the hub for RSLs and
 // Community Manager"). Matches private.can_use_desk (0280).
 type DeskPerson = { access: string; leadRegionIds: string[]; role?: string };
 

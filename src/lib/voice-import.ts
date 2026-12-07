@@ -1,4 +1,4 @@
-// My desk "My voice": read chat exports into examples of how Kai writes
+// My Desk "My voice": read chat exports into examples of how Kai writes
 // (Kai, 4 Dec 2026). Everything runs in the browser; only Kai's own messages
 // (plus the message just before, as context) are saved, to desk_voice.
 //

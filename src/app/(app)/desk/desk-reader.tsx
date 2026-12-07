@@ -1,6 +1,6 @@
 "use client";
 
-// My desk: read a whole email or chat without leaving the desk (Kai, 4 Dec
+// My Desk: read a whole email or chat without leaving the desk (Kai, 4 Dec
 // 2026: "should be able to read email and messages in full inside it").
 // Emails need desk script version 2026-12-04a (it sends whole messages);
 // chats show what the Beeper helper has brought in (sorted chats only).

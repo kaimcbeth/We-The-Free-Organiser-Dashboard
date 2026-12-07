@@ -1,6 +1,6 @@
 "use client";
 
-// My desk → My voice (Kai, 4 Dec 2026: "upload lots of examples of my voice
+// My Desk → My voice (Kai, 4 Dec 2026: "upload lots of examples of my voice
 // to tune the auto-replies, give me a menu where I can input it, have an
 // example reply and show how much it changes depending on how many examples
 // I give", plus a how-to for exporting WhatsApp and Messenger chats).

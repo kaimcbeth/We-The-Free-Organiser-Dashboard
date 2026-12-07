@@ -47,31 +47,31 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-07",
-    title: "Reply to emails from My desk",
+    title: "Reply to emails from My Desk",
     changes: [
       {
         level: "god",
-        text: "My desk emails: like the grey suggested reply but want more in it? Press Change it, then tell the AI what to add or change (Redo as often as you like) before sending.",
+        text: "My Desk emails: like the grey suggested reply but want more in it? Press Change it, then tell the AI what to add or change (Redo as often as you like) before sending.",
       },
       {
         level: "regional_lead",
-        text: "My desk is now a tab in the Hub for Regional Support Leads and Community Managers: your own email, calendar, chats and actions due on one wide page. Setup on the desk connects your Gmail.",
+        text: "My Desk is now a tab in the Hub for Regional Support Leads and Community Managers: your own email, calendar, chats and actions due on one wide page. Setup on the desk connects your Gmail.",
       },
       {
         level: "god",
-        text: "My desk's top row now shows what's pressing beside the day at a glance: next up, overdue actions, due today and unread.",
+        text: "My Desk's top row now shows what's pressing beside the day at a glance: next up, overdue actions, due today and unread.",
       },
       {
         level: "god",
-        text: "My desk emails: type a reply and send it as is with the paper aeroplane, or press Write it to have it written for you. A suggested reply shows in grey (Tab or Space to use it). CC anyone, or Forward the email with a note. Emails read properly now: paragraphs kept, links show their words, image addresses hidden. Needs the updated desk script (Setup).",
+        text: "My Desk emails: type a reply and send it as is with the paper aeroplane, or press Write it to have it written for you. A suggested reply shows in grey (Tab or Space to use it). CC anyone, or Forward the email with a note. Emails read properly now: paragraphs kept, links show their words, image addresses hidden. Needs the updated desk script (Setup).",
       },
       {
         level: "god",
-        text: 'My desk: reply to emails right on the desk. Say what you want in a few words ("tell Neil I\'ll forward this to our EU RSL"), it writes the email, then Send or Save as a Gmail draft. Mark as read and Archive too.',
+        text: 'My Desk: reply to emails right on the desk. Say what you want in a few words ("tell Neil I\'ll forward this to our EU RSL"), it writes the email, then Send or Save as a Gmail draft. Mark as read and Archive too.',
       },
       {
         level: "god",
-        text: "My desk has a cleaner, modern look, and actions on it can be moved to another day or removed with ×.",
+        text: "My Desk has a cleaner, modern look, and actions on it can be moved to another day or removed with ×.",
       },
       {
         level: "organiser",
@@ -97,15 +97,15 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "god",
-        text: "My desk → My voice: add your WhatsApp, Messenger or Instagram chat exports (or paste messages) so suggested replies sound like you. See the difference side by side with 0, 10, 50 and all your examples, plus how to export your chats.",
+        text: "My Desk → My voice: add your WhatsApp, Messenger or Instagram chat exports (or paste messages) so suggested replies sound like you. See the difference side by side with 0, 10, 50 and all your examples, plus how to export your chats.",
       },
       {
         level: "god",
-        text: "My desk: tap a letter or a chat to read it in full right on the desk. Chats show a suggested reply in grey; press Tab or Space to use it, then Enter to send. Whole emails need the updated desk script (Setup).",
+        text: "My Desk: tap a letter or a chat to read it in full right on the desk. Chats show a suggested reply in grey; press Tab or Space to use it, then Enter to send. Whole emails need the updated desk script (Setup).",
       },
       {
         level: "god",
-        text: "My desk now looks like a desk and fits on one screen: pressing things are sticky notes along the top, today is a desk calendar, actions are a notepad, email sits in a letter tray and chats are on a phone. Each one scrolls on its own; Hub → takes you back.",
+        text: "My Desk now looks like a desk and fits on one screen: pressing things are sticky notes along the top, today is a desk calendar, actions are a notepad, email sits in a letter tray and chats are on a phone. Each one scrolls on its own; Hub → takes you back.",
       },
       {
         level: "god",
@@ -123,7 +123,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "god",
-        text: "My desk (link in the staff bar): your unread email, today's calendar, actions due and unread chats on one page, with the pressing ones flagged at the top. Email and calendar come from a Google Apps Script you paste in once (Setup on the page). It opens first when you come to the Hub.",
+        text: "My Desk (link in the staff bar): your unread email, today's calendar, actions due and unread chats on one page, with the pressing ones flagged at the top. Email and calendar come from a Google Apps Script you paste in once (Setup on the page). It opens first when you come to the Hub.",
       },
       {
         level: "organiser",

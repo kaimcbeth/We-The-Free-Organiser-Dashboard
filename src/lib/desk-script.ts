@@ -1,4 +1,4 @@
-// My desk (0273): the Google Apps Script Kai pastes into script.google.com
+// My Desk (0273): the Google Apps Script Kai pastes into script.google.com
 // while signed in as kai@activism.wtf. Every 5 minutes it posts his unread
 // inbox (newest unread message per thread) and the next 7 days of his
 // calendar to desk_sync. Every minute it sends replies written on the desk
@@ -15,7 +15,7 @@ export function deskScript({
   apiKey: string;
   token: string;
 }) {
-  return `// Movement Hub: My desk (version ${DESK_SCRIPT_VERSION})
+  return `// Movement Hub: My Desk (version ${DESK_SCRIPT_VERSION})
 // Sends your unread inbox and the next 7 days of your calendar to your desk
 // in the Hub every 5 minutes, and every minute sends the email replies you
 // wrote on your desk from your Gmail. Only you can see them there.

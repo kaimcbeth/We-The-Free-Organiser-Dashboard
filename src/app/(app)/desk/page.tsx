@@ -12,7 +12,7 @@ import {
   type DeskEvent,
 } from "./desk";
 
-// My desk (Kai, 27 Nov 2026; plan in Project doc claude/my_desk_plan.md;
+// My Desk (Kai, 27 Nov 2026; plan in Project doc claude/my_desk_plan.md;
 // 0273): Kai's own page, his landing page in the Hub. Since 7 Dec 2026
 // (0280) every RSL and Community Manager has their own, as a Hub tab. Pressing strip, then
 // Today's calendar · Actions due · Inbox · Chats.
@@ -21,9 +21,9 @@ export default async function DeskPage() {
   if (!canUseDesk(organiser))
     return (
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">My desk</h1>
+        <h1 className="text-2xl font-bold">My Desk</h1>
         <p className="text-sm text-stone-600">
-          My desk is for Regional Support Leads and Community Managers.{" "}
+          My Desk is for Regional Support Leads and Community Managers.{" "}
           <Link href="/" className="underline">
             Back to Events
           </Link>
