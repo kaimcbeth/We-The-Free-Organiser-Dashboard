@@ -2,25 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { DAYS_IN, MONTHS } from "@/lib/birthday-dates";
 
 // Birthday (day and month, no year). Saved as soon as both are picked.
 // On the day, the community gets an action to wish them happy birthday in
 // the WhatsApp chat. Used on members' own profile and on People profiles.
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export function BirthdayField({
   personId,

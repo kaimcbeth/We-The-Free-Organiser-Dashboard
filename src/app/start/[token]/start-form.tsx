@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { BirthdaySelect } from "@/components/birthday-select";
 import { claimRoleInvite, type StartState } from "./actions";
 
 export function StartForm({ token, email }: { token: string; email: string }) {
@@ -24,6 +25,7 @@ export function StartForm({ token, email }: { token: string; email: string }) {
           className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2.5 text-base"
         />
       </label>
+      <BirthdaySelect label="Your birthday" />
       <button
         type="submit"
         disabled={pending}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { BirthdaySelect } from "@/components/birthday-select";
 import { claimInvite, type ClaimState } from "@/app/attendee-actions";
 
 export function ConnectButton({
@@ -22,6 +23,7 @@ export function ConnectButton({
       <p className="text-sm text-stone-600">
         Logged in as <span className="font-medium text-stone-900">{email}</span>
       </p>
+      <BirthdaySelect label="Your birthday" />
       <button
         type="submit"
         disabled={pending}

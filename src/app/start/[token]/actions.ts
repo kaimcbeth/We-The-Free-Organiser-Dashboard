@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { BIRTHDAY_ERROR, birthdayFrom, saveMyBirthday } from "@/lib/birthday";
 
 export type StartState = { error?: string };
 
@@ -20,11 +21,16 @@ export async function claimRoleInvite(
   formData: FormData,
 ): Promise<StartState> {
   const supabase = await createClient();
+  const bday = birthdayFrom(formData);
+  if (!bday) return { error: BIRTHDAY_ERROR };
   const { data, error } = await supabase.rpc("claim_role_invite", {
     p_token: String(formData.get("token") ?? ""),
     p_name: String(formData.get("name") ?? ""),
   });
   if (error) return { error: "Something went wrong. Please try again." };
-  if (data === "ok") redirect("/");
+  if (data === "ok") {
+    await saveMyBirthday(supabase, bday);
+    redirect("/");
+  }
   return { error: ERRORS[data as string] ?? "Something went wrong." };
 }
