@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: sorted a chat into the wrong group? Click its category under the chat's name (in the list or the open chat) to change it.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: click Today (or Calendar ↗) to open your full Google Calendar in a new tab.",
       },
       {

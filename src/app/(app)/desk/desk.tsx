@@ -9,7 +9,7 @@ import { MoveTask } from "@/components/move-task";
 import { dismissTask } from "@/app/actions";
 import { ago, chatText } from "@/lib/beeper";
 import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
-import { ChatReader, EmailReader } from "./desk-reader";
+import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { VoiceMenu } from "./desk-voice";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
@@ -43,6 +43,7 @@ export type DeskChat = {
   network: string | null;
   unread: number;
   tag: string | null;
+  team?: string | null;
   at: string | null;
   // Last message from you / from them (for today's progress bar).
   mineAt?: string | null;
@@ -695,6 +696,8 @@ export function Desk({
                     }
                     onOpen={() => setReading({ kind: "chat", id: c.id })}
                     onRead={() => chatRead(c.id)}
+                    teams={chatTeams}
+                    onSorted={() => router.refresh()}
                   />
                 ))}
               </ul>
@@ -711,6 +714,8 @@ export function Desk({
                         now={now}
                         flagged={false}
                         onOpen={() => setReading({ kind: "chat", id: c.id })}
+                        teams={chatTeams}
+                        onSorted={() => router.refresh()}
                       />
                     ))}
                   </ul>
@@ -729,6 +734,8 @@ export function Desk({
                         now={now}
                         flagged={false}
                         onOpen={() => setReading({ kind: "chat", id: c.id })}
+                        teams={chatTeams}
+                        onSorted={() => router.refresh()}
                       />
                     ))}
                   </ul>
@@ -915,7 +922,7 @@ function Card({
             </h2>
           </>
         )}
-        {count > 0 && (
+        {count > 0 && !progress && (
           <span className="rounded-full bg-stone-100 px-2 text-xs font-semibold text-stone-600">
             {count}
           </span>
@@ -1137,12 +1144,16 @@ function ChatRow({
   flagged,
   onOpen,
   onRead,
+  teams,
+  onSorted,
 }: {
   c: DeskChat;
   now: number;
   flagged: boolean;
   onOpen: () => void;
   onRead?: () => void;
+  teams: { id: string; name: string }[];
+  onSorted: () => void;
 }) {
   return (
     <li className="group relative">
@@ -1166,9 +1177,11 @@ function ChatRow({
         </span>
         <span className="flex items-baseline justify-between gap-2 text-[11px] text-stone-500">
           <span className="truncate">
-            {[c.tag ? TAG_LABEL[c.tag] : "To sort", c.network]
-              .filter(Boolean)
-              .join(" · ")}
+            {/* Room for the category picker drawn over this line. */}
+            <span className="invisible">
+              {c.tag ? TAG_LABEL[c.tag] : "To sort"} ▾
+            </span>
+            {c.network && ` · ${c.network}`}
           </span>
           <span className="shrink-0">{c.at ? ago(c.at, now) : ""}</span>
         </span>
@@ -1184,6 +1197,13 @@ function ChatRow({
           )
         )}
       </button>
+      <ChatTagPicker
+        chat={c}
+        teams={teams}
+        onSorted={onSorted}
+        short
+        className="absolute left-2 top-[1.75rem] text-[11px] leading-normal"
+      />
       {onRead && (
         <div className="absolute right-1 top-1 hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
           <IconButton label="Mark as read" onClick={onRead}>

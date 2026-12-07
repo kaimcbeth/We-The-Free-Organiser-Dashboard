@@ -1004,6 +1004,113 @@ function ChatComposer({
 
 const KEPT = new Set(["organiser", "local", "team"]);
 
+const TAG_NAMES: Record<string, string> = {
+  organiser: "Regional organiser",
+  local: "Local community",
+  team: "WTF team",
+  other: "Not relevant",
+};
+
+// The chat's category as a quiet drop-down: click it to sort the chat again
+// (Kai, 7 Dec 2026: "marked this chat as the wrong category").
+export function ChatTagPicker({
+  chat,
+  teams,
+  onSorted,
+  className = "",
+  short = false,
+}: {
+  short?: boolean;
+  chat: { id: string; tag: string | null; team?: string | null };
+  teams: { id: string; name: string }[];
+  onSorted?: (tag: string, team: string | null) => void;
+  className?: string;
+}) {
+  const supabase = useMemo(() => createClient(), []);
+  const [value, setValue] = useState(
+    chat.tag === "organiser"
+      ? `organiser:${chat.team ?? ""}`
+      : (chat.tag ?? ""),
+  );
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const label =
+    value === ""
+      ? "To sort"
+      : value.startsWith("organiser:")
+        ? [
+            "Regional organiser",
+            !short &&
+              teams.find((t) => t.id === value.slice(10))?.name.split(",")[0],
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : TAG_NAMES[value];
+
+  async function pick(v: string) {
+    const [tag, team] = v.startsWith("organiser:")
+      ? ["organiser", v.slice(10) || null]
+      : [v, null];
+    const before = value;
+    setValue(v);
+    setBusy(true);
+    setFailed(false);
+    const { error } = await supabase.rpc("beeper_tag_chat", {
+      p_chat: chat.id,
+      p_tag: tag,
+      p_team: team,
+    });
+    setBusy(false);
+    if (error) {
+      setValue(before);
+      setFailed(true);
+      return;
+    }
+    onSorted?.(tag, team);
+  }
+
+  return (
+    <label
+      className={`relative inline-flex cursor-pointer items-center gap-0.5 text-stone-500 hover:text-navy ${className}`}
+      title="Change this chat's category"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span className={busy ? "opacity-50" : ""}>
+        {failed ? "Couldn't change it" : label}
+      </span>
+      <span aria-hidden className="text-[9px]">
+        ▾
+      </span>
+      <select
+        aria-label="Chat category"
+        value={value}
+        disabled={busy}
+        onChange={(e) => pick(e.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {value === "" && (
+          <option value="" disabled>
+            To sort
+          </option>
+        )}
+        <optgroup label="Regional organiser">
+          <option value="organiser:">
+            Regional organiser (community not set)
+          </option>
+          {teams.map((t) => (
+            <option key={t.id} value={`organiser:${t.id}`}>
+              Regional organiser · {t.name}
+            </option>
+          ))}
+        </optgroup>
+        <option value="local">Local community</option>
+        <option value="team">WTF team</option>
+        <option value="other">Not relevant</option>
+      </select>
+    </label>
+  );
+}
+
 // Same choices as the Chats page (Kai, 13 Nov 2026).
 function SortChat({
   teams,
@@ -1252,7 +1359,16 @@ export function ChatReader({
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-bold">{chat.title}</h2>
               <p className="truncate text-[11px] text-stone-500">
-                {chat.network}
+                <ChatTagPicker
+                  chat={chat}
+                  teams={teams}
+                  onSorted={(t) => {
+                    setTag(t);
+                    onSorted?.(t);
+                    if (t === "other") onClose();
+                  }}
+                />
+                {chat.network && ` · ${chat.network}`}
                 {chat.at && ` · ${ago(chat.at, now)}`}
               </p>
             </div>

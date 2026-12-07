@@ -74,7 +74,7 @@ export default async function DeskPage() {
     supabase
       .from("beeper_chats")
       .select(
-        "chat_id, title, network, unread, tag, last_activity, preview, preview_mine, last_mine_at, last_theirs_at",
+        "chat_id, title, network, unread, tag, team_id, last_activity, preview, preview_mine, last_mine_at, last_theirs_at",
       )
       // Unread, plus kept chats you've replied to in the last day (Kai,
       // 7 Dec 2026: a chat vanished from the desk once he answered it).
@@ -174,6 +174,7 @@ export default async function DeskPage() {
       network: c.network,
       unread: c.unread,
       tag: c.tag,
+      team: c.team_id ?? null,
       at: c.last_activity,
       mineAt: c.last_mine_at,
       theirsAt: c.last_theirs_at,
