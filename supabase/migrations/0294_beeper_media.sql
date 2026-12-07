@@ -73,3 +73,9 @@ begin
   if position('excluded.reactions' in d) = 0 then raise exception 'beeper_sync patch failed'; end if;
   execute d;
 end $$;
+
+-- Backfill (8 Dec 2026, Kai: "Still not seeing images or names properly"):
+-- the helper fetches kept and recently read chats again, so messages it
+-- already had get names, photos, replies and reactions too.
+update beeper_chats set messages_synced_at = null
+ where tag in ('organiser','team','local') or (tag is null and peek_at > now() - interval '1 day');
