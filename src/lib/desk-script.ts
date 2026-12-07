@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-07g";
+export const DESK_SCRIPT_VERSION = "2026-12-08a";
 
 export function deskScript({
   url,
@@ -15,19 +15,26 @@ export function deskScript({
   apiKey: string;
   token: string;
 }) {
-  return `// Movement Hub: My Desk (version ${DESK_SCRIPT_VERSION})
+  return (
+    `// Movement Hub: My Desk (version ${DESK_SCRIPT_VERSION})
 // Sends your unread inbox and the next 7 days of your calendar to your desk
 // in the Hub every 5 minutes, and every minute sends the email replies you
 // wrote on your desk from your Gmail. Only you can see them there.
-// First time (and after each update): choose "start" in the menu above and
-// press Run, then allow it.
+// First time (and after each update): press + next to Services on the left,
+// add Gmail API, then choose "start" in the menu above and press Run, then
+// allow it.
 
 var HUB = ${JSON.stringify(url)};
 var KEY = ${JSON.stringify(apiKey)};
 var TOKEN = ${JSON.stringify(token)};
 var VERSION = ${JSON.stringify(DESK_SCRIPT_VERSION)};
 
-function start() {
+` + BODY
+  );
+}
+
+// The script itself (String.raw: written as plain JS, no escaping).
+const BODY = String.raw`function start() {
   stop();
   ScriptApp.newTrigger("tick").timeBased().everyMinutes(1).create();
   sync();
@@ -64,6 +71,144 @@ function sync() {
   }
 }
 
+// Gmail is read and sent through the Gmail API (the "Gmail API" service),
+// not GmailApp: GmailApp has a small daily allowance that ran out on
+// 8 Dec 2026 and stopped the desk for a day.
+function api() {
+  if (typeof Gmail === "undefined")
+    throw new Error("Turn on the Gmail API: in the Apps Script editor press + next to Services, pick Gmail API, then Add. Then run start again.");
+  return Gmail;
+}
+
+function myEmail() {
+  return String(Session.getActiveUser().getEmail() || "").toLowerCase();
+}
+
+function header(list, name) {
+  name = name.toLowerCase();
+  for (var i = 0; i < (list || []).length; i++)
+    if (String(list[i].name).toLowerCase() === name) return list[i].value || "";
+  return "";
+}
+function hdr(m, name) {
+  return header(m.payload && m.payload.headers, name);
+}
+
+function decode(data, charset) {
+  var bytes = Utilities.base64DecodeWebSafe(data);
+  try {
+    return Utilities.newBlob(bytes).getDataAsString(charset || "UTF-8");
+  } catch (e) {
+    return Utilities.newBlob(bytes).getDataAsString("UTF-8");
+  }
+}
+
+// The message's HTML, plain text and attachment parts.
+function parts(m) {
+  var out = { html: "", text: "", files: [] };
+  var walk = function (p) {
+    if (!p) return;
+    var type = String(p.mimeType || "").toLowerCase();
+    var cs = (header(p.headers, "Content-Type").match(/charset="?([^";\s]+)/i) || [])[1];
+    if (p.filename && p.body && (p.body.attachmentId || p.body.data)) out.files.push(p);
+    else if (type === "text/html" && p.body && p.body.data && !out.html) out.html = decode(p.body.data, cs);
+    else if (type === "text/plain" && p.body && p.body.data && !out.text) out.text = decode(p.body.data, cs);
+    (p.parts || []).forEach(walk);
+  };
+  walk(m.payload);
+  return out;
+}
+
+function hasLabel(m, label) {
+  return (m.labelIds || []).indexOf(label) >= 0;
+}
+
+// "A <a@x>, "Doe, J" <j@y>" → ["A <a@x>", "\"Doe, J\" <j@y>"]
+function splitAddresses(s) {
+  var out = [], cur = "", quoted = false, angle = false;
+  String(s || "").split("").forEach(function (c) {
+    if (c === '"') quoted = !quoted;
+    if (c === "<") angle = true;
+    if (c === ">") angle = false;
+    if (c === "," && !quoted && !angle) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = "";
+    } else cur += c;
+  });
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function emailOf(a) {
+  var m = String(a).match(/<([^>]+)>/);
+  return (m ? m[1] : String(a)).trim().toLowerCase();
+}
+// Keep addresses plain ASCII in headers: a name with other letters is left off.
+function cleanAddress(a) {
+  return /[^\x20-\x7e]/.test(a) ? emailOf(a) : a;
+}
+function uniqueAddresses(list, skip) {
+  var seen = {};
+  (skip || []).forEach(function (e) { seen[e] = true; });
+  return list.filter(function (a) {
+    var e = emailOf(a);
+    if (!e || seen[e]) return false;
+    seen[e] = true;
+    return true;
+  }).map(cleanAddress);
+}
+
+function encodeHeader(s) {
+  s = String(s || "");
+  return /[^\x20-\x7e]/.test(s)
+    ? "=?UTF-8?B?" + Utilities.base64Encode(s, Utilities.Charset.UTF_8) + "?="
+    : s;
+}
+function wrap76(b64) {
+  return b64.replace(/(.{76})/g, "$1\r\n");
+}
+function textPart(type, body) {
+  return "Content-Type: " + type + "; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
+    wrap76(Utilities.base64Encode(body || "", Utilities.Charset.UTF_8));
+}
+
+// A whole email as Gmail API "raw" (base64url of the MIME text).
+function mime(o) {
+  var head = ["MIME-Version: 1.0", "To: " + o.to.join(", ")];
+  if (o.cc && o.cc.length) head.push("Cc: " + o.cc.join(", "));
+  head.push("Subject: " + encodeHeader(o.subject));
+  if (o.inReplyTo) head.push("In-Reply-To: " + o.inReplyTo);
+  if (o.references) head.push("References: " + o.references);
+  var body;
+  if (!o.html && !(o.files || []).length) {
+    body = textPart("text/plain", o.text);
+  } else {
+    var alt = "alt" + Utilities.getUuid().replace(/-/g, "");
+    var mix = "mix" + Utilities.getUuid().replace(/-/g, "");
+    var inner = "Content-Type: multipart/alternative; boundary=" + alt + "\r\n\r\n" +
+      "--" + alt + "\r\n" + textPart("text/plain", o.text) + "\r\n" +
+      "--" + alt + "\r\n" + textPart("text/html", o.html || "") + "\r\n" +
+      "--" + alt + "--";
+    body = "Content-Type: multipart/mixed; boundary=" + mix + "\r\n\r\n" +
+      "--" + mix + "\r\n" + inner + "\r\n";
+    (o.files || []).forEach(function (f) {
+      var name = encodeHeader(f.name).replace(/"/g, "");
+      body += "--" + mix + "\r\nContent-Type: " + (f.type || "application/octet-stream") +
+        '; name="' + name + '"\r\nContent-Disposition: attachment; filename="' + name +
+        '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + wrap76(f.data) + "\r\n";
+    });
+    body += "--" + mix + "--";
+  }
+  return Utilities.base64EncodeWebSafe(head.join("\r\n") + "\r\n" + body);
+}
+
+function markThreadRead(g, threadId, archive) {
+  g.Users.Threads.modify(
+    { removeLabelIds: archive ? ["UNREAD", "INBOX"] : ["UNREAD"] },
+    "me",
+    threadId
+  );
+}
+
 // Replies written on the desk: send them (or save as Gmail drafts).
 function outbox() {
   var items = rpc("desk_outbox_take", {
@@ -71,28 +216,28 @@ function outbox() {
     p_account: Session.getActiveUser().getEmail(),
   }) || [];
   if (!items.length) return 0;
+  var g = api();
   var results = [];
   var sent = 0;
   items.forEach(function (it) {
     try {
-      var m = GmailApp.getMessageById(it.msg);
-      if (!m) throw new Error("Couldn't find that email in Gmail.");
+      var m;
+      try {
+        m = g.Users.Messages.get("me", it.msg, { format: "full" });
+      } catch (e) {
+        throw new Error("Couldn't find that email in Gmail.");
+      }
       if (it.mode === "read") {
-        m.getThread().markRead();
+        markThreadRead(g, m.threadId, false);
       } else if (it.mode === "archive") {
-        m.getThread().markRead().moveToArchive();
+        markThreadRead(g, m.threadId, true);
       } else if (it.mode === "forward" || it.mode === "forward_draft") {
-        forwardIt(m, it);
+        forwardIt(g, m, it);
         if (it.mode === "forward") sent++;
       } else {
-        var opts = it.cc ? { cc: it.cc } : {};
-        if (it.mode === "draft") {
-          if (it.all) m.createDraftReplyAll(it.body, opts);
-          else m.createDraftReply(it.body, opts);
-        } else {
-          if (it.all) m.replyAll(it.body, opts);
-          else m.reply(it.body, opts);
-          m.getThread().markRead();
+        replyIt(g, m, it);
+        if (it.mode !== "draft") {
+          markThreadRead(g, m.threadId, false);
           sent++;
         }
       }
@@ -105,51 +250,98 @@ function outbox() {
   return sent || results.length;
 }
 
+function replyIt(g, m, it) {
+  var me = myEmail();
+  var from = hdr(m, "Reply-To") || hdr(m, "From");
+  var to = splitAddresses(from);
+  var cc = [];
+  if (it.all) {
+    to = to.concat(splitAddresses(hdr(m, "To")));
+    cc = splitAddresses(hdr(m, "Cc"));
+  }
+  // Replying to your own email: it goes back to whoever you wrote to.
+  if (emailOf(hdr(m, "From")) === me) to = splitAddresses(hdr(m, "To")).concat(it.all ? to : []);
+  to = uniqueAddresses(to, [me]);
+  cc = uniqueAddresses(cc.concat(splitAddresses(it.cc)), [me].concat(to.map(emailOf)));
+  if (!to.length) throw new Error("Couldn't work out who to reply to.");
+  var subject = hdr(m, "Subject");
+  if (!/^re:/i.test(subject)) subject = "Re: " + subject;
+  var id = hdr(m, "Message-ID");
+  var raw = mime({
+    to: to,
+    cc: cc,
+    subject: subject,
+    inReplyTo: id,
+    references: (hdr(m, "References") + " " + id).trim(),
+    text: it.body,
+  });
+  var msg = { raw: raw, threadId: m.threadId };
+  if (it.mode === "draft") g.Users.Drafts.create({ message: msg }, "me");
+  else g.Users.Messages.send(msg, "me");
+}
+
 // Forward: your note on top, then the whole email (with its attachments).
-function forwardIt(m, it) {
+function forwardIt(g, m, it) {
   var esc = function (t) {
     return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   };
-  var head = "---------- Forwarded message ---------\\n" +
-    "From: " + m.getFrom() + "\\n" +
-    "Date: " + m.getDate() + "\\n" +
-    "Subject: " + m.getSubject() + "\\n" +
-    "To: " + m.getTo() + "\\n";
-  var note = it.body ? it.body + "\\n\\n" : "";
-  var html = (it.body ? "<div>" + esc(it.body).replace(/\\n/g, "<br>") + "</div><br>" : "") +
-    "<div>" + esc(head).replace(/\\n/g, "<br>") + "</div><br>" + m.getBody();
-  var subject = /^fwd?:/i.test(m.getSubject()) ? m.getSubject() : "Fwd: " + m.getSubject();
-  var opts = { htmlBody: html, attachments: m.getAttachments() };
-  if (it.cc) opts.cc = it.cc;
-  var text = note + head + "\\n" + m.getPlainBody();
-  if (it.mode === "forward_draft") GmailApp.createDraft(it.to, subject, text, opts);
-  else GmailApp.sendEmail(it.to, subject, text, opts);
+  var b = parts(m);
+  var head = "---------- Forwarded message ---------\n" +
+    "From: " + hdr(m, "From") + "\n" +
+    "Date: " + hdr(m, "Date") + "\n" +
+    "Subject: " + hdr(m, "Subject") + "\n" +
+    "To: " + hdr(m, "To") + "\n";
+  var note = it.body ? it.body + "\n\n" : "";
+  var original = b.html || "<div>" + esc(b.text).replace(/\n/g, "<br>") + "</div>";
+  var html = (it.body ? "<div>" + esc(it.body).replace(/\n/g, "<br>") + "</div><br>" : "") +
+    "<div>" + esc(head).replace(/\n/g, "<br>") + "</div><br>" + original;
+  var subject = /^fwd?:/i.test(hdr(m, "Subject")) ? hdr(m, "Subject") : "Fwd: " + hdr(m, "Subject");
+  var files = b.files.map(function (p) {
+    var data = p.body.data || g.Users.Messages.Attachments.get("me", m.id, p.body.attachmentId).data;
+    return {
+      name: p.filename,
+      type: p.mimeType,
+      data: Utilities.base64Encode(Utilities.base64DecodeWebSafe(data)),
+    };
+  });
+  var to = uniqueAddresses(splitAddresses(it.to), []);
+  if (!to.length) throw new Error("Who should this go to?");
+  var raw = mime({
+    to: to,
+    cc: uniqueAddresses(splitAddresses(it.cc), to.map(emailOf)),
+    subject: subject,
+    text: note + head + "\n" + (b.text || bodyText(b.html, "")),
+    html: html,
+    files: files,
+  });
+  if (it.mode === "forward_draft") g.Users.Drafts.create({ message: { raw: raw } }, "me");
+  else g.Users.Messages.send({ raw: raw }, "me");
 }
 
 // The email as readable text. Gmail's own plain version of an HTML-only
 // email runs paragraphs together ("year.So on…"), so HTML is turned into
 // text here: a new line for every paragraph, line break, row and list item.
-function bodyText(u) {
-  var html = u.getBody() || "";
+function bodyText(html, plain) {
+  html = html || "";
   var text;
-  if (/<(p|div|br|table|tr|li|h[1-6])[\\s>\\/]/i.test(html)) {
+  if (/<(p|div|br|table|tr|li|h[1-6])[\s>\/]/i.test(html)) {
     text = html
-      .replace(/<(head|style|script|title)[\\s\\S]*?<\\/\\1>/gi, "")
-      .replace(/<!--[\\s\\S]*?-->/g, "")
+      .replace(/<(head|style|script|title)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<!--[\s\S]*?-->/g, "")
       // Links keep their words: [Read the terms](https://…). Images go.
-      .replace(/<a\\b[^>]*?href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi, function (_, href, inner) {
-        var t = inner.replace(/<[^>]+>/g, "").replace(/\\s+/g, " ").trim();
+      .replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, function (_, href, inner) {
+        var t = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
         if (!t) return "";
         href = href.replace(/&amp;/g, "&");
         if (!/^https?:/i.test(href)) return t;
-        return "[" + t.replace(/[\\[\\]]/g, "") + "](" + href.replace(/[\\s)]/g, encodeURIComponent) + ")";
+        return "[" + t.replace(/[\[\]]/g, "") + "](" + href.replace(/[\s)]/g, encodeURIComponent) + ")";
       })
-      .replace(/<br\\s*\\/?>/gi, "\\n")
+      .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<li[^>]*>/gi, "• ")
-      .replace(/<\\/li>/gi, "\\n")
-      .replace(/<\\/(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)>/gi, "\\n\\n")
-      .replace(/<(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)[^>]*>/gi, "\\n")
-      .replace(/<\\/t[dh]>/gi, " ")
+      .replace(/<\/li>/gi, "\n")
+      .replace(/<\/(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)>/gi, "\n\n")
+      .replace(/<(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)[^>]*>/gi, "\n")
+      .replace(/<\/t[dh]>/gi, " ")
       .replace(/<[^>]+>/g, "")
       .replace(/&nbsp;/gi, " ")
       .replace(/&amp;/gi, "&")
@@ -161,63 +353,66 @@ function bodyText(u) {
       .replace(/&ndash;/gi, "–")
       .replace(/&mdash;/gi, "—")
       .replace(/&hellip;/gi, "…")
-      .replace(/&#(\\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
+      .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
       .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); })
-      .replace(/[\\u200b-\\u200d\\u034f\\ufeff]/g, "");
+      .replace(/[\u200b-\u200d\u034f\ufeff]/g, "");
   } else {
-    text = u.getPlainBody() || "";
+    text = plain || "";
   }
   return text
-    .replace(/\\r/g, "")
-    .replace(/[ \\t\\u00a0]+/g, " ")
-    .replace(/ *\\n */g, "\\n")
-    .replace(/\\n{3,}/g, "\\n\\n")
+    .replace(/\r/g, "")
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
+// Unread inbox threads: one list call, then one call per thread (the Gmail
+// API allows about a billion of these a day; GmailApp allowed far fewer).
 function emails() {
+  var g = api();
   var out = [];
-  var me = String(Session.getActiveUser().getEmail() || "").toLowerCase();
-  var threads = GmailApp.search("in:inbox is:unread", 0, 60);
-  threads.forEach(function (t) {
-    var all = t.getMessages();
+  var me = myEmail();
+  var list = g.Users.Threads.list("me", { q: "in:inbox is:unread", maxResults: 60 });
+  (list.threads || []).forEach(function (ts) {
+    var t = g.Users.Threads.get("me", ts.id, { format: "full" });
     // You've already replied (from your phone, another app…): mark it read
     // and leave it off the desk.
     // Drafts don't count: only a reply that was really sent.
-    var real = all.filter(function (m) { return !m.isDraft(); });
+    var real = (t.messages || []).filter(function (m) { return !hasLabel(m, "DRAFT"); });
     var last = real[real.length - 1];
-    if (me && last && String(last.getFrom()).toLowerCase().indexOf(me) >= 0) {
-      t.markRead();
+    if (me && last && String(hdr(last, "From")).toLowerCase().indexOf(me) >= 0) {
+      markThreadRead(g, t.id, false);
       return;
     }
-    var unread = real.filter(function (m) { return m.isUnread(); });
+    var unread = real.filter(function (m) { return hasLabel(m, "UNREAD"); });
     if (!unread.length) return;
     var m = unread[unread.length - 1];
-    var from = m.getFrom();
-    var match = from.match(/^\\s*"?([^"<]*?)"?\\s*<([^>]+)>/);
+    var from = hdr(m, "From");
+    var match = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
+    var newest = parts(m);
     out.push({
-      id: m.getId(),
-      thread: t.getId(),
+      id: m.id,
+      thread: t.id,
       fromName: match ? match[1].trim() : "",
       fromEmail: match ? match[2].trim() : from.trim(),
-      subject: m.getSubject(),
-      snippet: m.getPlainBody().replace(/\\s+/g, " ").slice(0, 500),
+      subject: hdr(m, "Subject"),
+      snippet: (newest.text || bodyText(newest.html, "")).replace(/\s+/g, " ").slice(0, 500),
       unread: unread.length,
-      at: m.getDate().toISOString(),
-      url: "https://mail.google.com/mail/u/0/#inbox/" + t.getId(),
+      at: new Date(Number(m.internalDate)).toISOString(),
+      url: "https://mail.google.com/mail/u/0/#inbox/" + t.id,
       // The whole of each unread message (up to 5), so you can read them on
       // your desk.
       messages: unread.slice(-5).map(function (u, i, list) {
+        var b = u === m ? newest : parts(u);
         var msg = {
-          from: u.getFrom(),
-          at: u.getDate().toISOString(),
-          body: bodyText(u).slice(0, 20000),
+          from: hdr(u, "From"),
+          at: new Date(Number(u.internalDate)).toISOString(),
+          body: bodyText(b.html, b.text).slice(0, 20000),
         };
         // The newest one as Gmail shows it (logos, headings, layout).
-        if (i === list.length - 1) {
-          var html = u.getBody() || "";
-          if (/<[a-z]/i.test(html) && html.length <= 150000) msg.html = html;
-        }
+        if (i === list.length - 1 && /<[a-z]/i.test(b.html) && b.html.length <= 150000)
+          msg.html = b.html;
         return msg;
       }),
     });
@@ -269,4 +464,3 @@ function rpc(name, body) {
   return text ? JSON.parse(text) : null;
 }
 `;
-}

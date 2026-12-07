@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: the desk script now reads and sends email through the Gmail API, which has a far bigger daily allowance, so email can't stop for a day again. Update the script and add Gmail API under Services (Setup shows how).",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: Setup has a short animated walkthrough of updating your desk script (it opens by itself when there's a newer version). The card headers are tidier too: one line, with the counts as quiet text.",
       },
       {

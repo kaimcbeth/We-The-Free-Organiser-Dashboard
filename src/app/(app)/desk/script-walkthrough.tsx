@@ -22,7 +22,7 @@ const SCENES = [
   },
   {
     title: "Save, then run start",
-    text: "Press save, pick start in the menu next to Debug and press Run.",
+    text: "Press save. If Services on the left doesn't list Gmail, press + next to it, pick Gmail API and Add. Then pick start in the menu next to Debug and press Run.",
   },
   {
     title: "Check there's one trigger",

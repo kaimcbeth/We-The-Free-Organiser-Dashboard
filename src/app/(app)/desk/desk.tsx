@@ -1596,6 +1596,10 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         </li>
         <li>Delete what&apos;s there and paste the script in. Save.</li>
         <li>
+          On the left, press <b>+</b> next to <b>Services</b>, pick{" "}
+          <b>Gmail API</b> and press Add (once per project).
+        </li>
+        <li>
           In the menu next to Debug, pick <b>start</b> and press Run. Google
           asks you to allow it to read your email and calendar and connect to an
           outside service: that&apos;s the Hub. Allow it.
