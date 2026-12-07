@@ -611,7 +611,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
       )}
       {!draft ? (
         <>
-          <div className="flex items-end gap-2">
+          <div className="rounded-xl border border-stone-200 bg-white focus-within:border-navy/40">
             <textarea
               value={ask}
               onChange={(e) => {
@@ -636,9 +636,17 @@ function EmailReply({ email }: { email: DeskEmail }) {
                     ? "Add a note, or tell me what to say and I'll write it"
                     : `Type your reply, or tell me what to say to ${first} and I'll write it`
               }
-              className="min-w-0 flex-1 resize-y rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+              className="block w-full resize-y rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm leading-relaxed placeholder:text-stone-400 focus:outline-none"
             />
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex items-center gap-2 px-2 pb-2">
+              <p className="min-w-0 flex-1 truncate pl-1 text-[11px] text-stone-400">
+                {ghost
+                  ? "Tab or Space uses the suggestion"
+                  : based
+                    ? "Change it to ask the AI for changes"
+                    : "Write it turns your note into an email"}
+              </p>
+              {ghost && <VoiceRate rating={rating(suggestion)} />}
               <button
                 type="button"
                 disabled={busy || (!ask.trim() && !ghost)}
@@ -654,7 +662,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
                     ? "Keep this reply and tell the AI what to change"
                     : "Write it with AI from what you typed"
                 }
-                className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                className="h-9 rounded-full border border-pink/40 px-4 text-sm font-semibold text-pink hover:bg-pink/5 disabled:opacity-40"
               >
                 {busy ? "Writing…" : ghost || based ? "Change it" : "Write it"}
               </button>
@@ -663,28 +671,15 @@ function EmailReply({ email }: { email: DeskEmail }) {
                 disabled={busy || (forward ? !to.trim() : !ask.trim())}
                 onClick={() => queue("send", ask)}
                 title={
-                  forward ? "Forward it now" : "Send exactly what you typed"
+                  forward ? "Forward it now" : "Send exactly what's in the box"
                 }
                 aria-label={forward ? "Forward it now" : "Send as is"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-white hover:bg-navy/90 disabled:opacity-30"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-white hover:bg-navy/90 disabled:opacity-30"
               >
                 <PlaneIcon />
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-stone-400">
-            {ghost && (
-              <span className="float-right ml-2">
-                <VoiceRate rating={rating(suggestion)} />
-              </span>
-            )}
-            {ghost
-              ? "Tab or Space to use the suggestion as it is, or Change it to ask the AI for changes. "
-              : based
-                ? "Change it lets you tell the AI what to add or change. "
-                : "Write it turns your note into an email. "}
-            The aeroplane sends exactly what&apos;s in the box.
-          </p>
         </>
       ) : (
         <>
