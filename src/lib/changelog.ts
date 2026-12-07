@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: Setup has a short animated walkthrough of updating your desk script (it opens by itself when there's a newer version). The card headers are tidier too: one line, with the counts as quiet text.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: star an email or chat to keep it at the top, or choose Reply later (tomorrow, in 3 days, next week or a date) to take it off the desk until then. It comes back at the top at 8 am that day; snoozed ones are folded under Snoozed at the bottom of each card.",
       },
       {

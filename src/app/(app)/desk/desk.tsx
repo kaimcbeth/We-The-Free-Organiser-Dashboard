@@ -13,6 +13,7 @@ import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
 import { VoiceMenu } from "./desk-voice";
+import { ScriptWalkthrough } from "./script-walkthrough";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
 import {
   SnoozeMenu,
@@ -656,10 +657,10 @@ export function Desk({
           <Card
             icon={<CheckIcon />}
             tint="bg-yellow/40 text-navy"
-            title="Actions due"
+            title="Actions"
             count={openActions.length}
             note={overdue ? `${overdue} overdue` : undefined}
-            more={{ href: "/tasks", label: "All actions" }}
+            more={{ href: "/tasks", label: "See all" }}
           >
             <Scroll>
               {openActions.length === 0 && (
@@ -1085,34 +1086,35 @@ function Card({
             className="flex items-center gap-2.5 hover:text-navy/70"
           >
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}
             >
               {icon}
             </span>
-            <h2 className="text-[15px] font-semibold tracking-tight">
+            <h2 className="whitespace-nowrap text-[15px] font-semibold tracking-tight">
               {title}
             </h2>
           </a>
         ) : (
           <>
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}
             >
               {icon}
             </span>
-            <h2 className="text-[15px] font-semibold tracking-tight">
+            <h2 className="whitespace-nowrap text-[15px] font-semibold tracking-tight">
               {title}
             </h2>
           </>
         )}
-        {count > 0 && !progress && (
-          <span className="rounded-full bg-stone-100 px-2 text-xs font-semibold text-stone-600">
-            {count}
-          </span>
-        )}
-        {note && (
-          <span className="rounded-full bg-red-50 px-2 text-xs font-semibold text-red-700">
-            {note}
+        {((count > 0 && !progress) || note) && (
+          // Kai, 8 Dec 2026: the badge + pill crowded the header ("clunky"),
+          // so the counts are one quiet line that shortens before it wraps.
+          <span className="min-w-0 truncate whitespace-nowrap text-xs text-stone-500">
+            {note ? (
+              <span className="font-semibold text-red-700">{note}</span>
+            ) : (
+              <b className="font-semibold">{count}</b>
+            )}
           </span>
         )}
         {more &&
@@ -1121,14 +1123,14 @@ function Card({
               href={more.href}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto text-xs text-stone-400 hover:text-navy"
+              className="ml-auto shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy"
             >
               {more.label} ↗
             </a>
           ) : (
             <Link
               href={more.href}
-              className="ml-auto text-xs text-stone-400 hover:text-navy"
+              className="ml-auto shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy"
             >
               {more.label}
             </Link>
@@ -1551,6 +1553,19 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
           )}
         </p>
       )}
+      {link?.lastSeenAt && (
+        <details
+          open={!!outdated}
+          className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"
+        >
+          <summary className="cursor-pointer text-sm font-semibold text-navy">
+            Watch how to update the script
+          </summary>
+          <div className="mt-3">
+            <ScriptWalkthrough />
+          </div>
+        </details>
+      )}
       <ol className="list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
         <li>
           {token ? "Copy the script below." : "Make your script."}{" "}
@@ -1575,7 +1590,8 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
           >
             script.google.com
           </a>{" "}
-          signed in as <b>kai@activism.wtf</b> (a new project opens). Name it
+          signed in to the Gmail account you want on the desk (a new project
+          opens; when updating, open your existing project instead). Name it
           &ldquo;Movement Hub desk&rdquo;.
         </li>
         <li>Delete what&apos;s there and paste the script in. Save.</li>
