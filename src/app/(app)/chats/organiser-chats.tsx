@@ -317,7 +317,15 @@ function Header({ children }: { children?: React.ReactNode }) {
       <Link href="/tasks" className="text-xs text-stone-500 hover:underline">
         ← Actions
       </Link>
-      <h1 className="mt-1 text-2xl font-bold">Chats</h1>
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Chats</h1>
+        <Link
+          href="/chats/stats"
+          className="text-xs text-stone-500 hover:underline"
+        >
+          Chat stats
+        </Link>
+      </div>
       {children}
     </div>
   );

@@ -10,7 +10,7 @@
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
 #   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
 
-$VERSION = "2026-12-08b-win"
+$VERSION = "2026-12-08c-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
 $BEEPER_URL = "http://127.0.0.1:23373"
 $ErrorActionPreference = "Stop"
@@ -159,6 +159,93 @@ function Get-Attachments($m, $chatID, $photos) {
     @{ type = $a.type; name = $a.fileName; w = $w; h = $h; gif = [bool]$a.isGif; sticker = [bool]$a.isSticker }
     $idx++
   }
+}
+
+# Community stats (0295): same as countStats in relay.js. Only each message's
+# id, time and sender id go to the Hub, never the text.
+function Get-Ms($t) {
+  if ($null -eq $t) { return 0 }
+  try {
+    if ($t -is [DateTime]) { return [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeMilliseconds() }
+    return [DateTimeOffset]::Parse([string]$t, [Globalization.CultureInfo]::InvariantCulture).ToUnixTimeMilliseconds()
+  } catch { return 0 }
+}
+function Get-Iso($t) {
+  if ($t -is [DateTime]) { return $t.ToUniversalTime().ToString("o") }
+  return [string]$t
+}
+function Invoke-CountStats($hub, $beeper, $link) {
+  try { $want = & $hub "beeper_stats_want" @{ p_token = $link } } catch { return }
+  if (-not $want -or -not @($want).Count) { return }
+  $script:statPages = 0
+  $maxPages = 8
+  $rows = New-Object System.Collections.ArrayList
+  $done = New-Object System.Collections.ArrayList
+  $get = {
+    param($chat, $cursor)
+    $script:statPages++
+    $path = "/v1/chats/" + [Uri]::EscapeDataString($chat) + "/messages"
+    if ($cursor) { $path += "?cursor=" + [Uri]::EscapeDataString($cursor) + "&direction=before" }
+    $r = & $beeper "GET" $path $null
+    if ($null -eq $r) { $r = @{ items = @(); hasMore = $false; oldestCursor = $null } }
+    return $r
+  }
+  foreach ($w in @($want)) {
+    if ($script:statPages -ge $maxPages) { break }
+    $d = @{ chat = $w.chat; newest = $null }
+    $newestMs = 0
+    $since = Get-Ms $w.since
+    $until = Get-Ms $w.until
+    $add = {
+      param($items, $from)
+      $oldest = [double]::MaxValue
+      foreach ($m in @($items)) {
+        if ($null -eq $m) { continue }
+        $t = Get-Ms $m.timestamp
+        if (-not $t) { continue }
+        if ($t -lt $oldest) { $oldest = $t }
+        if ($t -lt $from -or $m.isHidden -or $m.isDeleted) { continue }
+        $sid = $null; if ($m.senderID) { $sid = [string]$m.senderID }
+        [void]$rows.Add(@{ c = $w.chat; id = [string]$m.id; t = (Get-Iso $m.timestamp); s = $sid; me = [bool]$m.isSender })
+        if ($t -gt $script:newestMs) { $script:newestMs = $t; $d.newest = (Get-Iso $m.timestamp) }
+      }
+      return $oldest
+    }
+    $script:newestMs = 0
+    try {
+      $cursor = $null
+      $reached = $false
+      for ($i = 0; $i -lt 3 -and $script:statPages -lt $maxPages; $i++) {
+        $page = & $get $w.chat $cursor
+        $oldest = & $add $page.items $since
+        $cursor = $page.oldestCursor
+        if ($oldest -le $since -or -not $page.hasMore -or -not $cursor) { $reached = $true; break }
+      }
+      if (-not $reached -and $cursor) {
+        $d.reback = $true
+        $d.cursor = $cursor
+      } elseif ($w.back -and $script:statPages -lt $maxPages) {
+        $bc = $w.cursor
+        for ($j = 0; $j -lt 4 -and $script:statPages -lt $maxPages; $j++) {
+          $p = & $get $w.chat $bc
+          $old = & $add $p.items $until
+          if ($p.oldestCursor) { $bc = $p.oldestCursor }
+          if ($old -lt $until -or -not $p.hasMore -or -not $p.oldestCursor) { $d.backDone = $true; break }
+        }
+        $d.cursor = $bc
+      }
+    } catch {}
+    [void]$done.Add($d)
+  }
+  $k = 0
+  do {
+    $n = [Math]::Min(500, $rows.Count - $k)
+    $chunk = @(); if ($n -gt 0) { $chunk = $rows.GetRange($k, $n).ToArray() }
+    $last = ($k + 500 -ge $rows.Count)
+    $doneArg = @(); if ($last) { $doneArg = $done.ToArray() }
+    & $hub "beeper_stats_save" @{ p_token = $link; p_rows = $chunk; p_done = $doneArg } | Out-Null
+    $k += 500
+  } while ($k -lt $rows.Count)
 }
 
 function Main {
@@ -313,6 +400,7 @@ function Main {
   }
   if ($done.Count -gt 600) { $k = @($done.Keys | Select-Object -Last 400); $done = @{}; foreach ($x in $k) { $done[$x] = 1 } }
   try { Set-Content -Path $donePath -Value ($done | ConvertTo-Json -Compress) -Encoding UTF8 } catch {}
+  try { Invoke-CountStats $hub $beeper $config.link } catch {}
   return "ok"
 }
 

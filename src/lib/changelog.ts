@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "Chat stats: Chats → Chat stats shows how many messages your community's group chats get per day and per week, which groups are busiest and which have gone quiet. Pick the groups (for example the ones in your WhatsApp community) and set up the chats helper on your computer again. Only message times are counted, never what they say.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk chats show photos (tap one to see it big), the message each reply is answering, and reactions. Set up the chats helper again on your computer to get them.",
       },
       {

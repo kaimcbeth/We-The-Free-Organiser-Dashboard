@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-08b";
+var VERSION = "2026-12-08c";
 var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
@@ -100,6 +100,97 @@ function shrink(a, auth) {
     try {
       sh("rm -f " + q(raw) + " " + q(out) + " " + q(hfile));
     } catch (e) {}
+  }
+}
+
+// Community stats (0295): for the group chats picked on Chats → Stats, count
+// messages. Only each message's id, time and sender id go to the Hub (never
+// the text). New messages first, then history back to 90 days, a few pages a
+// run so each run stays short. Does nothing until the Hub has 0295.
+function countStats(hub, beeper, link) {
+  var want;
+  try {
+    want = hub("beeper_stats_want", { p_token: link });
+  } catch (e) {
+    return;
+  }
+  if (!want || !want.length) return;
+  var MAX_PAGES = 8;
+  var pages = 0;
+  var rows = [];
+  var done = [];
+  var ms = function (t) {
+    return Date.parse(t) || 0;
+  };
+  var get = function (chat, cursor) {
+    pages++;
+    return (
+      beeper(
+        "GET",
+        "/v1/chats/" +
+          encodeURIComponent(chat) +
+          "/messages" +
+          (cursor ? "?cursor=" + encodeURIComponent(cursor) + "&direction=before" : ""),
+      ) || {}
+    );
+  };
+  want.forEach(function (w) {
+    if (pages >= MAX_PAGES) return;
+    var d = { chat: w.chat, newest: null };
+    var since = ms(w.since);
+    var until = ms(w.until);
+    var add = function (items, from) {
+      var oldest = Infinity;
+      items.forEach(function (m) {
+        var t = ms(m.timestamp);
+        if (!t) return;
+        if (t < oldest) oldest = t;
+        if (t < from || m.isHidden || m.isDeleted) return;
+        rows.push({ c: w.chat, id: m.id, t: m.timestamp, s: m.senderID || null, me: !!m.isSender });
+        if (!d.newest || t > ms(d.newest)) d.newest = m.timestamp;
+      });
+      return oldest;
+    };
+    try {
+      // New messages: newest pages until one reaches what's already counted.
+      var cursor = null;
+      var reached = false;
+      for (var i = 0; i < 3 && pages < MAX_PAGES; i++) {
+        var page = get(w.chat, cursor);
+        var oldest = add(page.items || [], since);
+        cursor = page.oldestCursor || null;
+        if (oldest <= since || !page.hasMore || !cursor) {
+          reached = true;
+          break;
+        }
+      }
+      if (!reached && cursor) {
+        // Away too long: go back from here to the old newest on later runs.
+        d.reback = true;
+        d.cursor = cursor;
+      } else if (w.back && pages < MAX_PAGES) {
+        // History, carrying on from where the last run stopped.
+        var bc = w.cursor || null;
+        for (var j = 0; j < 4 && pages < MAX_PAGES; j++) {
+          var p = get(w.chat, bc);
+          var old = add(p.items || [], until);
+          bc = p.oldestCursor || bc;
+          if (old < until || !p.hasMore || !p.oldestCursor) {
+            d.backDone = true;
+            break;
+          }
+        }
+        d.cursor = bc;
+      }
+    } catch (e) {}
+    done.push(d);
+  });
+  for (var k = 0; k < rows.length || k === 0; k += 500) {
+    hub("beeper_stats_save", {
+      p_token: link,
+      p_rows: rows.slice(k, k + 500),
+      p_done: k + 500 >= rows.length ? done : [],
+    });
   }
 }
 
@@ -332,6 +423,9 @@ function main() {
   }
   try {
     writeFile(donePath, JSON.stringify(done));
+  } catch (e) {}
+  try {
+    countStats(hub, beeper, config.link);
   } catch (e) {}
   return "ok";
 }
