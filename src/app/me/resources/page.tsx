@@ -2,6 +2,7 @@ import { RESOURCE_SECTIONS } from "@/lib/resources";
 import { createClient } from "@/lib/supabase/server";
 import { ResourcesShare } from "@/components/resources-share";
 import { VCardWallet } from "@/components/vcard-wallet";
+import { OutreachFacts } from "@/components/outreach-facts";
 
 // Resources for members. Starts with the legal resources.
 export default async function MemberResourcesPage() {
@@ -59,6 +60,12 @@ export default async function MemberResourcesPage() {
           an AI practice tool.
         </p>
       </a>
+      <section>
+        <h2 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          Facts &amp; info for outreach
+        </h2>
+        <OutreachFacts />
+      </section>
       {groups.map((g) => (
         <section key={g}>
           <h2 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">

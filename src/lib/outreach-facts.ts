@@ -1,0 +1,28 @@
+// "Facts & info for outreach" in Resources (Kai, 7 Dec 2026: "start a thing
+// in the resource hub for facts and info for outreach"). Facts, research and
+// handbooks to have on hand for conversations at outreach.
+//
+// To add one: put the file in /files (not public/: those files are only for
+// signed-in people, served by src/app/files/[name]/route.ts), add it to
+// MEMBER_FILES there, then add a line here. A plain link (https://…) works
+// too.
+export type OutreachFact = {
+  title: string;
+  emoji?: string;
+  about: string;
+  file: string; // "/files/<name>" or a link
+  tip?: string; // small line under, e.g. "PDF · 24 pages"
+  tag?: string; // e.g. "Pre-release"
+};
+
+export const OUTREACH_FACTS: OutreachFact[] = [
+  {
+    title: "The Animal Advocate's Handbook: chapters 1 and 2",
+    emoji: "📘",
+    tag: "Pre-release",
+    about:
+      "Australian edition. Health on a vegan diet (athletes, children, pregnancy) and the nutrients people ask about, from B12 and calcium to protein, with the research behind each.",
+    file: "/files/animal-advocates-handbook",
+    tip: "PDF · 24 pages · for members only, please don't share it outside We The Free yet",
+  },
+];

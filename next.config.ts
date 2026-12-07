@@ -5,6 +5,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
+  // Members-only files (src/app/files/[name]) are read from /files at run time.
+  outputFileTracingIncludes: {
+    "/files/[name]": ["./files/**/*"],
+  },
   // The offline movie player (opened from a laptop's files) checks this page
   // for a newer version, so it may be read from anywhere.
   async headers() {

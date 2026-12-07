@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "New in Resources: Facts & info for outreach, starting with the pre-release of The Animal Advocate's Handbook (chapters 1 and 2: health and nutrients of concern). Members see it on their Resources tab too. Only people signed in to the Hub can open it.",
+      },
+      {
+        level: "organiser",
         text: "Nearby communities on Events is now saved for your community, and your public events link (Share on the Events tab) shows the same nearby communities' events, each labelled with its community.",
       },
       {

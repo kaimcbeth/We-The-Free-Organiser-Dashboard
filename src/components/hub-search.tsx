@@ -43,6 +43,11 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     words: "snacks lollies donuts",
   },
   {
+    label: "Facts & info for outreach",
+    href: "/resources/facts",
+    words: "handbook animal advocate health nutrition b12 protein research",
+  },
+  {
     label: "Movie player",
     href: "/resources/movie-player",
     words: "films laptops 3mmc movie challenge",

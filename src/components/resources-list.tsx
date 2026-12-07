@@ -394,6 +394,23 @@ export function ResourcesList({
           )}
           {has(
             q,
+            "facts info outreach handbook animal advocate health nutrition nutrients b12 protein calcium research pregnancy children athletes",
+          ) && (
+            <a
+              href={`${path.replace(/\/$/, "")}/facts`}
+              data-resource="facts"
+              className={RESOURCE_CARD}
+            >
+              <ResourceCardBody
+                emoji="📘"
+                title="Facts & info for outreach"
+                newKey="facts"
+                about="Facts and research for conversations, like The Animal Advocate's Handbook."
+              />
+            </a>
+          )}
+          {has(
+            q,
             "recommended prizes treats movie challenge biscuits cookies oreo biscoff lollies chips vegan reimbursement",
           ) && (
             <Pinnable k="prizes">
