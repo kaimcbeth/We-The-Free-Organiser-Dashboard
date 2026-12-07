@@ -1148,10 +1148,10 @@ function ReplyBar({ done, total }: { done: number; total: number }) {
     <div className="shrink-0 px-4 pb-2">
       <div className="flex items-baseline justify-between text-[11px] text-stone-500">
         <span className={all ? "font-semibold text-cyan-700" : ""}>
-          {all ? "All replied for today" : `${left} left to reply to today`}
+          {all ? "All clear for today" : `${left} left to clear today`}
         </span>
         <span>
-          {done} of {total} replied
+          {done} of {total} done
         </span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100">
@@ -1376,7 +1376,13 @@ export function ChatRow({
         </span>
         <span className="flex items-baseline justify-between gap-2 text-[11px] text-stone-500">
           <span className="flex min-w-0 items-baseline truncate">
-            <ChatTagPicker chat={c} teams={teams} onSorted={onSorted} short />
+            <ChatTagPicker
+              key={`${c.tag ?? ""}:${c.team ?? ""}`}
+              chat={c}
+              teams={teams}
+              onSorted={onSorted}
+              short
+            />
             {c.network && <span className="truncate">&nbsp;· {c.network}</span>}
           </span>
           <span className="shrink-0">{c.at ? ago(c.at, now) : ""}</span>

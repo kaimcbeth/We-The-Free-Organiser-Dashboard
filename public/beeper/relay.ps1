@@ -10,7 +10,7 @@
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
 #   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
 
-$VERSION = "2026-12-07b-win"
+$VERSION = "2026-12-08a-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
 $BEEPER_URL = "http://127.0.0.1:23373"
 $ErrorActionPreference = "Stop"
@@ -197,12 +197,27 @@ function Main {
     foreach ($chatID in @($res.want)) {
       if ($null -eq $chatID -or $fetched.ContainsKey($chatID)) { continue }
       $fetched[$chatID] = $true
+      # Sender names by Beeper id (Discord gives raw ids as senderName).
+      $names = @{}
+      foreach ($c in $chats) {
+        if ($c.id -eq $chatID) { foreach ($u in @($c.participants)) { if ($u) { $names[$u.id] = $u.name } } }
+      }
+      try {
+        $full = & $beeper "GET" ("/v1/chats/" + [Uri]::EscapeDataString($chatID) + "?maxParticipantCount=-1") $null
+        if ($full.participants) {
+          foreach ($u in @($full.participants.items)) {
+            if ($u -and $u.id) { $n = $u.fullName; if (-not $n) { $n = $u.username }; if ($n) { $names[$u.id] = $n } }
+          }
+        }
+      } catch {}
       try {
         $page = & $beeper "GET" ("/v1/chats/" + [Uri]::EscapeDataString($chatID) + "/messages") $null
         $msgs = @($page.items | Where-Object { $_ -and -not $_.isHidden -and -not $_.isDeleted } | Sort-Object { [string]$_.timestamp } -Descending | Select-Object -First 30)
         foreach ($m in $msgs) {
+          $sn = $m.senderName
+          if ((-not $sn -or $sn -match '^@\S+:\S+$') -and $m.senderID -and $names.ContainsKey($m.senderID)) { $sn = $names[$m.senderID] }
           [void]$pMessages.Add(@{
-              chatID = $chatID; id = $m.id; senderName = $m.senderName; isSender = [bool]$m.isSender
+              chatID = $chatID; id = $m.id; senderName = $sn; isSender = [bool]$m.isSender
               text = $m.text; hasAttachment = [bool]($m.attachments -and @($m.attachments).Count)
               timestamp = $m.timestamp
             })

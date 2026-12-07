@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-07b";
+var VERSION = "2026-12-08a";
 var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
@@ -174,13 +174,21 @@ function main() {
       if (fetched[chatID]) return;
       fetched[chatID] = true;
       var listed = byId[chatID];
-      if (listed && listed.type === "group") {
+      // Sender names by Beeper id (Discord gives raw ids as senderName).
+      var names = {};
+      (listed ? listed.participants : []).forEach(function (u) {
+        names[u.id] = u.name;
+      });
+      if (listed && listed.type !== "single") {
         try {
           var full = beeper(
             "GET",
             "/v1/chats/" + encodeURIComponent(chatID) + "?maxParticipantCount=-1",
           );
           var all = people(full);
+          all.forEach(function (u) {
+            names[u.id] = u.name;
+          });
           if (all.length) {
             listed.participants = all;
             pending.p_chats.push(listed);
@@ -201,7 +209,12 @@ function main() {
             pending.p_messages.push({
               chatID: chatID,
               id: m.id,
-              senderName: m.senderName || null,
+              senderName:
+                (m.senderName && !/^@[^ ]+:[^ ]+$/.test(m.senderName)
+                  ? m.senderName
+                  : names[m.senderID]) ||
+                m.senderName ||
+                null,
               isSender: !!m.isSender,
               text: m.text || null,
               hasAttachment: !!(m.attachments && m.attachments.length),

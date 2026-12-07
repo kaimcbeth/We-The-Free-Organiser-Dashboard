@@ -1267,7 +1267,13 @@ function SortChat({
           </button>
         </div>
       )}
-      {note && <p className="text-xs text-red-700">{note}</p>}
+      {note && (
+        <p
+          className={`text-xs ${note.startsWith("Couldn't") ? "text-red-700" : "text-stone-500"}`}
+        >
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -1345,13 +1351,14 @@ export function ChatReader({
 
   const [sortNote, setSortNote] = useState("");
   async function sortAs(t: string, team: string | null = null) {
-    setSortNote("");
+    setSortNote("Sorting…");
     const { error } = await supabase.rpc("beeper_tag_chat", {
       p_chat: chat.id,
       p_tag: t,
       p_team: team,
     });
     if (error) return setSortNote("Couldn't sort that. Try again.");
+    setSortNote("");
     setTag(t);
     onSorted?.(t);
     if (t === "other") onClose();
@@ -1400,7 +1407,7 @@ export function ChatReader({
   // helper (beeper_chats.participants) plus anyone tagged in the chat before.
   const [listed, setListed] = useState<Member[]>([]);
   useEffect(() => {
-    if (!kept) return;
+    if (!readable) return;
     let live = true;
     supabase
       .from("beeper_chats")
@@ -1414,7 +1421,7 @@ export function ChatReader({
     return () => {
       live = false;
     };
-  }, [supabase, kept, chat.id]);
+  }, [supabase, readable, chat.id, count]);
   const members = useMemo(() => {
     const seen = new Map<string, Member>();
     for (const m of listed) if (m.id && m.name) seen.set(m.id, m);
@@ -1427,6 +1434,12 @@ export function ChatReader({
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [listed, msgs]);
+  // Discord sends raw ids ("@discordgo_123:beeper.local") as sender names:
+  // look them up in the member list, else just say "Someone".
+  function senderName(n: string) {
+    if (!/^@\S+:\S+$/.test(n)) return n;
+    return members.find((m) => m.id === n)?.name ?? "Someone";
+  }
   const [tagged, setTagged] = useState<Member[]>([]);
   function withTags(body: string) {
     let out = body;
@@ -1508,7 +1521,8 @@ export function ChatReader({
               <h2 className="truncate font-bold">{chat.title}</h2>
               <p className="truncate text-[11px] text-stone-500">
                 <ChatTagPicker
-                  chat={chat}
+                  key={tag ?? ""}
+                  chat={{ ...chat, tag }}
                   teams={teams}
                   onSorted={(t) => {
                     setTag(t);
@@ -1580,7 +1594,7 @@ export function ChatReader({
                   >
                     {group && !m.is_mine && m.sender_name && (
                       <p className="text-[11px] font-semibold text-pink-ink">
-                        {m.sender_name}
+                        {senderName(m.sender_name)}
                       </p>
                     )}
                     <p className="whitespace-pre-wrap break-words">
