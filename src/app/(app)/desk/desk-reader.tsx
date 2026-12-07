@@ -6,6 +6,7 @@
 // chats show what the Beeper helper has brought in (sorted chats only).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ago, chatHref } from "@/lib/beeper";
@@ -181,7 +182,7 @@ export function EmailReader({
                     </p>
                   )}
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {m.body?.trim() || "(no text)"}
+                    {m.body?.trim() ? <EmailText text={m.body} /> : "(no text)"}
                   </p>
                 </section>
               ))}
@@ -194,13 +195,132 @@ export function EmailReader({
   );
 }
 
-type Sent = { id: number; mode: "send" | "draft"; started: number };
+// An email's text with its links tidied (Kai, 7 Dec 2026: long raw links
+// and image addresses made emails hard to read). [words](url) from the desk
+// script shows the words as the link; Gmail's "words [url]" gets a small
+// ↗ link; a [url] on its own (an image) is dropped; "* " lists get bullets.
+const LINKS =
+  /\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)]+)\)|(^|[ \t]*)\[(https?:\/\/[^\]\s]+)\]|(https?:\/\/[^\s<>"\]]+)/gm;
+
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "link";
+  }
+}
+
+function EmailText({ text }: { text: string }) {
+  const clean = text
+    .trim()
+    .replace(/^[ \t]*[*\-][ \t]+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n");
+  const out: ReactNode[] = [];
+  let at = 0;
+  let k = 0;
+  const link =
+    "text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink";
+  for (const m of clean.matchAll(LINKS)) {
+    const i = m.index ?? 0;
+    const before = clean.slice(at, i);
+    at = i + m[0].length;
+    if (m[2]) {
+      out.push(before);
+      out.push(
+        <a
+          key={k++}
+          href={m[2]}
+          target="_blank"
+          rel="noreferrer"
+          className={link}
+        >
+          {m[1]}
+        </a>,
+      );
+    } else if (m[4]) {
+      // At the start of a line = an image's address: leave it out.
+      const lineStart = i === 0 || clean[i - 1] === "\n";
+      out.push(before);
+      if (!lineStart)
+        out.push(
+          " ",
+          <a
+            key={k++}
+            href={m[4]}
+            target="_blank"
+            rel="noreferrer"
+            title={m[4]}
+            className={"text-xs " + link}
+          >
+            {hostOf(m[4])} ↗
+          </a>,
+        );
+    } else if (m[5]) {
+      const url = m[5].replace(/[.,;:!?]+$/, "");
+      at = i + url.length;
+      out.push(before);
+      out.push(
+        <a
+          key={k++}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          title={url}
+          className={link}
+        >
+          {url.length > 60 ? `${hostOf(url)} ↗` : url}
+        </a>,
+      );
+    }
+  }
+  out.push(clean.slice(at));
+  // Lines left empty by dropped images.
+  const joined = out.map((n, j) =>
+    typeof n === "string"
+      ? (j === 0 ? n.trimStart() : n).replace(/\n{3,}/g, "\n\n")
+      : n,
+  );
+  return <>{joined}</>;
+}
+
+type SendMode = "send" | "draft" | "forward" | "forward_draft";
+type Sent = { id: number; mode: SendMode; started: number; to?: string };
+
+// Plain paper aeroplane (Kai, 7 Dec 2026: "a little aeroplane for that direct
+// sending button").
+function PlaneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none">
+      <path
+        d="M21 3 3 10.5l7 2.5 2.5 7L21 3Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m10 13 4.5-4.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function EmailReply({ email }: { email: DeskEmail }) {
   const supabase = useMemo(() => createClient(), []);
   const first = (email.from_name || "").split(/\s+/)[0] || "them";
   const [ask, setAsk] = useState("");
   const [draft, setDraft] = useState("");
+  // Reply or Forward (Kai, 7 Dec 2026: "CC and forward in mydesk"), with
+  // optional CC on either.
+  const [forward, setForward] = useState(false);
+  const [to, setTo] = useState("");
+  const [cc, setCc] = useState("");
+  const [showCc, setShowCc] = useState(false);
+  // Suggested reply as grey text in the empty box, like chats (Kai, 7 Dec
+  // 2026). Tab or Space puts it in.
+  const [suggestion, setSuggestion] = useState("");
   const [change, setChange] = useState("");
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -225,6 +345,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
           msg: email.msg_id,
           instruction,
           ...(how === "change" ? { draft } : {}),
+          ...(forward && to.trim() ? { forward: to.trim() } : {}),
         },
       },
     });
@@ -236,25 +357,49 @@ function EmailReply({ email }: { email: DeskEmail }) {
     setChange("");
   }
 
-  async function queue(mode: "send" | "draft") {
-    if (!draft.trim()) return;
+  useEffect(() => {
+    let live = true;
+    supabase.functions
+      .invoke("desk-reply", {
+        body: { email: { msg: email.msg_id, suggest: true } },
+      })
+      .then(({ data }) => {
+        const reply = typeof data?.reply === "string" ? data.reply : "";
+        if (live) setSuggestion(reply);
+      });
+    return () => {
+      live = false;
+    };
+  }, [supabase, email.msg_id]);
+
+  async function queue(how: "send" | "draft", body = draft) {
+    const mode: SendMode = forward
+      ? how === "send"
+        ? "forward"
+        : "forward_draft"
+      : how;
+    if (!forward && !body.trim()) return;
+    if (forward && !to.trim())
+      return setError("Who should it go to? Add their email address.");
     setBusy(true);
     setError("");
-    const { data, error } = await supabase.rpc("desk_queue_reply", {
+    const { data, error } = await supabase.rpc("desk_queue_email", {
       p_msg: email.msg_id,
-      p_body: draft,
+      p_body: body,
       p_mode: mode,
-      p_all: all,
+      p_all: all && !forward,
+      p_cc: showCc ? cc : "",
+      p_to: forward ? to : "",
     });
     setBusy(false);
     if (error)
       return setError(
         /function|schema cache/i.test(error.message)
-          ? "Sending from the desk needs email_replies.sql pasted into Supabase first."
+          ? "Sending from the desk isn't switched on yet. Try again in a minute."
           : error.message.replace(/^.*?: /, "") ||
               "Couldn't send that. Try again.",
       );
-    setSent({ id: data as number, mode, started: Date.now() });
+    setSent({ id: data as number, mode, started: Date.now(), to: to.trim() });
     setState(null);
   }
 
@@ -319,19 +464,21 @@ function EmailReply({ email }: { email: DeskEmail }) {
               }}
               className="underline"
             >
-              Back to the reply
+              Back to the email
             </button>
           </p>
         ) : state?.done ? (
           <p className="font-medium text-green-700">
-            {sent.mode === "draft"
+            {sent.mode === "draft" || sent.mode === "forward_draft"
               ? "Saved in your Gmail drafts."
-              : `Sent to ${first}.`}
+              : sent.mode === "forward"
+                ? `Forwarded to ${sent.to}.`
+                : `Sent to ${first}.`}
           </p>
         ) : (
           <p className="flex flex-wrap items-center gap-2 text-stone-600">
             <span className="h-2 w-2 animate-pulse rounded-full bg-pink" />
-            {sent.mode === "draft"
+            {sent.mode === "draft" || sent.mode === "forward_draft"
               ? "Saving it in your Gmail drafts (within a minute)…"
               : "Sending from your Gmail (within a minute)…"}
             {!state?.taken && (
@@ -357,32 +504,135 @@ function EmailReply({ email }: { email: DeskEmail }) {
     );
   }
 
+  const addressBox =
+    "min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none";
+  const ghost = !forward && !ask && suggestion;
+
   return (
     <footer className="shrink-0 space-y-2 border-t border-stone-100 bg-stone-50 px-5 py-3">
-      {!draft ? (
-        <div className="flex items-end gap-2">
-          <textarea
-            value={ask}
-            onChange={(e) => setAsk(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                write("new");
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+        <span className="flex rounded-lg bg-stone-200/60 p-0.5">
+          {[false, true].map((f) => (
+            <button
+              key={String(f)}
+              type="button"
+              onClick={() => {
+                setForward(f);
+                setError("");
+              }}
+              className={
+                "rounded-md px-2.5 py-1 font-medium " +
+                (forward === f
+                  ? "bg-white text-navy shadow-sm"
+                  : "text-stone-500 hover:text-navy")
               }
-            }}
-            rows={2}
-            placeholder={`What do you want to tell ${first}? e.g. "I'll forward this to our EU RSL"`}
-            className="min-w-0 flex-1 resize-none rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+            >
+              {f ? "Forward" : "Reply"}
+            </button>
+          ))}
+        </span>
+        {!showCc && (
+          <button
+            type="button"
+            onClick={() => setShowCc(true)}
+            className="text-stone-400 hover:text-navy"
+          >
+            + CC
+          </button>
+        )}
+      </div>
+      {forward && (
+        <label className="flex items-center gap-2 text-xs text-stone-500">
+          <span className="w-6">To</span>
+          <input
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            type="text"
+            inputMode="email"
+            placeholder="name@example.com"
+            className={addressBox}
+          />
+        </label>
+      )}
+      {showCc && (
+        <label className="flex items-center gap-2 text-xs text-stone-500">
+          <span className="w-6">CC</span>
+          <input
+            value={cc}
+            onChange={(e) => setCc(e.target.value)}
+            type="text"
+            inputMode="email"
+            placeholder="Email addresses, separated by commas"
+            className={addressBox}
           />
           <button
             type="button"
-            disabled={busy || !ask.trim()}
-            onClick={() => write("new")}
-            className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            onClick={() => {
+              setShowCc(false);
+              setCc("");
+            }}
+            aria-label="Remove CC"
+            className="px-1 text-stone-400 hover:text-navy"
           >
-            {busy ? "Writing…" : "Write it"}
+            ×
           </button>
-        </div>
+        </label>
+      )}
+      {!draft ? (
+        <>
+          <div className="flex items-end gap-2">
+            <textarea
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              onKeyDown={(e) => {
+                if (ghost && (e.key === "Tab" || e.key === " ")) {
+                  e.preventDefault();
+                  setAsk(suggestion);
+                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  write("new");
+                }
+              }}
+              rows={ghost ? 6 : 3}
+              placeholder={
+                ghost
+                  ? suggestion
+                  : forward
+                    ? "Add a note, or tell me what to say and I'll write it"
+                    : `Type your reply, or tell me what to say to ${first} and I'll write it`
+              }
+              className="min-w-0 flex-1 resize-y rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
+            />
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || !ask.trim()}
+                onClick={() => write("new")}
+                title="Write it with AI from what you typed"
+                className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                {busy ? "Writing…" : "Write it"}
+              </button>
+              <button
+                type="button"
+                disabled={busy || (forward ? !to.trim() : !ask.trim())}
+                onClick={() => queue("send", ask)}
+                title={
+                  forward ? "Forward it now" : "Send exactly what you typed"
+                }
+                aria-label={forward ? "Forward it now" : "Send as is"}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-white hover:bg-navy/90 disabled:opacity-30"
+              >
+                <PlaneIcon />
+              </button>
+            </div>
+          </div>
+          <p className="text-[11px] text-stone-400">
+            {ghost ? "Tab or Space to use the suggestion. " : ""}
+            Write it turns your note into an email; the aeroplane sends exactly
+            what you typed.
+          </p>
+        </>
       ) : (
         <>
           <textarea
@@ -421,7 +671,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
               onClick={() => queue("send")}
               className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >
-              Send
+              {forward ? "Forward" : "Send"}
             </button>
             <button
               type="button"
@@ -431,7 +681,12 @@ function EmailReply({ email }: { email: DeskEmail }) {
             >
               Save as Gmail draft
             </button>
-            <label className="flex items-center gap-1.5 text-xs text-stone-600">
+            <label
+              className={
+                "flex items-center gap-1.5 text-xs text-stone-600" +
+                (forward ? " hidden" : "")
+              }
+            >
               <input
                 type="checkbox"
                 checked={all}

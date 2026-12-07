@@ -19,6 +19,11 @@
 // instruction, draft?}} writes the email reply from Kai's note (or changes
 // `draft` as the note asks). Nothing is sent from here either: the desk
 // queues it in desk_outbox and Kai's desk script sends it from Gmail.
+//
+// v4 (Kai, 7 Dec 2026: "a greyed out suggested autofill for emails same as
+// we do for the messages", and CC/forward): {email: {msg, suggest: true}}
+// guesses a reply with no note ("" when none is needed);
+// {email: {msg, instruction, forward: "to"}} writes a note for a forward.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -195,8 +200,13 @@ Write the reply Kai would send. ${RULES}`,
         typeof body.email.draft === "string"
           ? body.email.draft.slice(0, 8000)
           : "";
+      // suggest: a reply guessed with no note from Kai (grey text in the
+      // empty box, like chats). forward: a short note on top of a forward.
+      const suggest = body.email.suggest === true;
+      const forwardTo =
+        typeof body.email.forward === "string" ? clip(body.email.forward, 300) : "";
       if (!msg) return json({ error: "No email." }, 400);
-      if (!instruction && !draft)
+      if (!suggest && !instruction && !draft)
         return json({ error: "Say what you want to tell them." }, 400);
 
       // Own row (RLS). `messages` arrives with email_replies.sql; before
@@ -239,13 +249,18 @@ ${thread}
 
 ${
   draft
-    ? `Kai's current draft of the reply:\n\n${draft}\n\nChange the draft as Kai asks: "${instruction}". Keep everything else as it is.`
-    : `What Kai wants to say, in his own quick words: "${instruction}"\n\nTurn that into the reply he'd send.`
+    ? `Kai's current draft:\n\n${draft}\n\nChange the draft as Kai asks: "${instruction}". Keep everything else as it is.`
+    : suggest
+      ? `Kai hasn't said anything yet. Write the reply he'd most likely send: a short acknowledgement or answer using only what's in the email. If it needs his decision or facts he hasn't given, acknowledge it and say he'll get back to them. If the email needs no reply (newsletters, receipts, notifications, automated messages), reply with exactly: NONE`
+      : forwardTo
+        ? `Kai is forwarding this email to ${forwardTo}. What he wants to say to them, in his own quick words: "${instruction}"\n\nTurn that into the short note that goes on top of the forward (greet them by first name if the address gives it, else "Hi,"). Write to ${forwardTo}, not to the sender.`
+        : `What Kai wants to say, in his own quick words: "${instruction}"\n\nTurn that into the reply he'd send.`
 }
 
 Rules: say what Kai asked for, nothing more. Don't add facts, dates, promises, offers or questions he didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "Kai" underneath. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
 
       const reply = await ask(key, prompt, 1200);
+      if (suggest) return json({ reply: reply ?? "" });
       if (!reply) return json({ error: "Couldn't write that just now." }, 502);
       return json({ reply });
     }

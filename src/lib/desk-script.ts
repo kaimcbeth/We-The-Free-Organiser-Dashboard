@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-07b";
+export const DESK_SCRIPT_VERSION = "2026-12-07e";
 
 export function deskScript({
   url,
@@ -78,14 +78,20 @@ function outbox() {
         m.getThread().markRead();
       } else if (it.mode === "archive") {
         m.getThread().markRead().moveToArchive();
-      } else if (it.mode === "draft") {
-        if (it.all) m.createDraftReplyAll(it.body);
-        else m.createDraftReply(it.body);
+      } else if (it.mode === "forward" || it.mode === "forward_draft") {
+        forwardIt(m, it);
+        if (it.mode === "forward") sent++;
       } else {
-        if (it.all) m.replyAll(it.body);
-        else m.reply(it.body);
-        m.getThread().markRead();
-        sent++;
+        var opts = it.cc ? { cc: it.cc } : {};
+        if (it.mode === "draft") {
+          if (it.all) m.createDraftReplyAll(it.body, opts);
+          else m.createDraftReply(it.body, opts);
+        } else {
+          if (it.all) m.replyAll(it.body, opts);
+          else m.reply(it.body, opts);
+          m.getThread().markRead();
+          sent++;
+        }
       }
       results.push({ id: it.id, ok: true });
     } catch (e) {
@@ -94,6 +100,76 @@ function outbox() {
   });
   rpc("desk_outbox_done", { p_token: TOKEN, p_results: results });
   return sent || results.length;
+}
+
+// Forward: your note on top, then the whole email (with its attachments).
+function forwardIt(m, it) {
+  var esc = function (t) {
+    return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  };
+  var head = "---------- Forwarded message ---------\\n" +
+    "From: " + m.getFrom() + "\\n" +
+    "Date: " + m.getDate() + "\\n" +
+    "Subject: " + m.getSubject() + "\\n" +
+    "To: " + m.getTo() + "\\n";
+  var note = it.body ? it.body + "\\n\\n" : "";
+  var html = (it.body ? "<div>" + esc(it.body).replace(/\\n/g, "<br>") + "</div><br>" : "") +
+    "<div>" + esc(head).replace(/\\n/g, "<br>") + "</div><br>" + m.getBody();
+  var subject = /^fwd?:/i.test(m.getSubject()) ? m.getSubject() : "Fwd: " + m.getSubject();
+  var opts = { htmlBody: html, attachments: m.getAttachments() };
+  if (it.cc) opts.cc = it.cc;
+  var text = note + head + "\\n" + m.getPlainBody();
+  if (it.mode === "forward_draft") GmailApp.createDraft(it.to, subject, text, opts);
+  else GmailApp.sendEmail(it.to, subject, text, opts);
+}
+
+// The email as readable text. Gmail's own plain version of an HTML-only
+// email runs paragraphs together ("year.So on…"), so HTML is turned into
+// text here: a new line for every paragraph, line break, row and list item.
+function bodyText(u) {
+  var html = u.getBody() || "";
+  var text;
+  if (/<(p|div|br|table|tr|li|h[1-6])[\\s>\\/]/i.test(html)) {
+    text = html
+      .replace(/<(head|style|script|title)[\\s\\S]*?<\\/\\1>/gi, "")
+      .replace(/<!--[\\s\\S]*?-->/g, "")
+      // Links keep their words: [Read the terms](https://…). Images go.
+      .replace(/<a\\b[^>]*?href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi, function (_, href, inner) {
+        var t = inner.replace(/<[^>]+>/g, "").replace(/\\s+/g, " ").trim();
+        if (!t) return "";
+        href = href.replace(/&amp;/g, "&");
+        if (!/^https?:/i.test(href)) return t;
+        return "[" + t.replace(/[\\[\\]]/g, "") + "](" + href.replace(/[\\s)]/g, encodeURIComponent) + ")";
+      })
+      .replace(/<br\\s*\\/?>/gi, "\\n")
+      .replace(/<li[^>]*>/gi, "• ")
+      .replace(/<\\/li>/gi, "\\n")
+      .replace(/<\\/(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)>/gi, "\\n\\n")
+      .replace(/<(p|div|tr|h[1-6]|table|blockquote|ul|ol|section|center)[^>]*>/gi, "\\n")
+      .replace(/<\\/t[dh]>/gi, " ")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&ldquo;|&rdquo;/gi, '"')
+      .replace(/&ndash;/gi, "–")
+      .replace(/&mdash;/gi, "—")
+      .replace(/&hellip;/gi, "…")
+      .replace(/&#(\\d+);/g, function (_, n) { return String.fromCharCode(Number(n)); })
+      .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCharCode(parseInt(n, 16)); })
+      .replace(/[\\u200b-\\u200d\\u034f\\ufeff]/g, "");
+  } else {
+    text = u.getPlainBody() || "";
+  }
+  return text
+    .replace(/\\r/g, "")
+    .replace(/[ \\t\\u00a0]+/g, " ")
+    .replace(/ *\\n */g, "\\n")
+    .replace(/\\n{3,}/g, "\\n\\n")
+    .trim();
 }
 
 function emails() {
@@ -121,7 +197,7 @@ function emails() {
         return {
           from: u.getFrom(),
           at: u.getDate().toISOString(),
-          body: u.getPlainBody().replace(/\\r/g, "").replace(/\\n{3,}/g, "\\n\\n").slice(0, 20000),
+          body: bodyText(u).slice(0, 20000),
         };
       }),
     });

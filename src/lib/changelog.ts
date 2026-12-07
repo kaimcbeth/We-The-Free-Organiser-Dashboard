@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "god",
+        text: "My desk emails: type a reply and send it as is with the paper aeroplane, or press Write it to have it written for you. A suggested reply shows in grey (Tab or Space to use it). CC anyone, or Forward the email with a note. Emails read properly now: paragraphs kept, links show their words, image addresses hidden. Needs the updated desk script (Setup).",
+      },
+      {
+        level: "god",
         text: 'My desk: reply to emails right on the desk. Say what you want in a few words ("tell Neil I\'ll forward this to our EU RSL"), it writes the email, then Send or Save as a Gmail draft. Mark as read and Archive too.',
       },
       {
