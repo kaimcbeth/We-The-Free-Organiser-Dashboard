@@ -327,7 +327,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
   // for AI changes instead of treating it as a note (Kai, 7 Dec 2026: "use
   // the autoreply as a base but have ai writing modification").
   const [based, setBased] = useState(false);
-  // The last thing the AI wrote (Write it / Redo), to tell what Kai sent
+  // The last thing the AI wrote (Write it / Modify), to tell what Kai sent
   // as is from what he wrote or changed (My Voice learning).
   const [written, setWritten] = useState("");
   const changeBox = useRef<HTMLInputElement>(null);
@@ -710,7 +710,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
               onClick={() => write("change")}
               className="rounded-xl px-3 py-1.5 text-sm font-medium text-navy ring-1 ring-stone-200 hover:bg-white disabled:opacity-40"
             >
-              {busy ? "Writing…" : "Redo"}
+              {busy ? "Writing…" : "Modify"}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
