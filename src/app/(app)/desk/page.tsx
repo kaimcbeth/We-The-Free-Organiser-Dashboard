@@ -50,7 +50,9 @@ export default async function DeskPage() {
   ] = await Promise.all([
     supabase
       .from("desk_links")
-      .select("token, last_seen_at, script_version, account, last_error")
+      .select(
+        "token, last_seen_at, script_version, account, last_error, old_script_version, old_script_seen_at",
+      )
       .maybeSingle(),
     supabase
       .from("desk_emails")
@@ -162,6 +164,8 @@ export default async function DeskPage() {
               version: link.script_version,
               account: link.account,
               error: link.last_error,
+              oldVersion: link.old_script_version,
+              oldSeenAt: link.old_script_seen_at,
             }
           : null
       }
