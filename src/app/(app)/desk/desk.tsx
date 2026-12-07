@@ -472,6 +472,12 @@ export function Desk({
             tint="bg-cyan/15 text-cyan-800"
             title="Today"
             count={todays.length}
+            titleHref="https://calendar.google.com/calendar/u/0/r/week"
+            more={{
+              href: "https://calendar.google.com/calendar/u/0/r/week",
+              label: "Calendar",
+              external: true,
+            }}
           >
             <Scroll>
               {todays.length === 0 && (
@@ -863,8 +869,11 @@ function Card({
   note,
   more,
   progress,
+  titleHref,
   children,
 }: {
+  // Kai, 7 Dec 2026: "let me open my full calendar if I click this".
+  titleHref?: string;
   progress?: { done: number; total: number };
   icon: React.ReactNode;
   tint: string;
@@ -877,12 +886,35 @@ function Card({
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
       <div className="flex shrink-0 items-center gap-2.5 px-4 pb-2 pt-3.5">
-        <span
-          className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
-        >
-          {icon}
-        </span>
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        {titleHref ? (
+          <a
+            href={titleHref}
+            target="_blank"
+            rel="noreferrer"
+            title="Open your full calendar"
+            className="flex items-center gap-2.5 hover:text-navy/70"
+          >
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
+            >
+              {icon}
+            </span>
+            <h2 className="text-[15px] font-semibold tracking-tight">
+              {title}
+            </h2>
+          </a>
+        ) : (
+          <>
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-lg ${tint}`}
+            >
+              {icon}
+            </span>
+            <h2 className="text-[15px] font-semibold tracking-tight">
+              {title}
+            </h2>
+          </>
+        )}
         {count > 0 && (
           <span className="rounded-full bg-stone-100 px-2 text-xs font-semibold text-stone-600">
             {count}

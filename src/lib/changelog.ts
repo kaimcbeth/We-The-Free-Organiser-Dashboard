@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: click Today (or Calendar ↗) to open your full Google Calendar in a new tab.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: the Hub's top bar tucks away so the desk gets the whole screen. Move the mouse to the very top of the window to bring it back.",
       },
       {
