@@ -1,6 +1,8 @@
 // My desk (Kai, 27 Nov 2026; built 3 Dec 2026; 0273): Claude reads Kai's new
 // unread emails and unread Beeper chats and flags the pressing ones with a
 // one-line reason (deadline, money, safety, someone waiting on him).
+// v7 (7 Dec 2026, 0287): also a one-line gist for every item ("a brief
+// preview … a summary of the message"), shown on the desk rows.
 // Called by desk_sync after each Apps Script post, and every 5 minutes by
 // pg_cron `desk-flag` (new chats arrive without a sync). verify_jwt off: it
 // only ever reads what hasn't been flagged yet (desk_flag_queue), so calling
@@ -27,7 +29,12 @@ type Chat = {
   preview: string | null;
 };
 type Item = { user_id: string; emails: Email[]; chats: Chat[] };
-type Verdict = { id: string; pressing: boolean; reason?: string };
+type Verdict = {
+  id: string;
+  pressing: boolean;
+  reason?: string;
+  gist?: string;
+};
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), {
@@ -69,6 +76,8 @@ Pressing means at least one of:
 
 Not pressing: newsletters, marketing, notifications, automated emails, receipts that need nothing, group chatter, FYIs, thanks, things that can wait a few days. When unsure, say not pressing. Only use what's written; don't guess.
 
+For every item give a gist: one line under 12 words saying what they want or are telling ${who.first}, not a copy of the message (e.g. "Asking if Saturday's picnic is still on", "Sharing photos from the potluck", "Newsletter about a Melbourne protest"). Write it about them, plain Australian English, no dashes.
+
 For every item give a verdict. For pressing ones, a reason: one short line under 12 words, plain Australian English, saying what's needed (e.g. "Venue needs an answer by Friday", "Grant payment details requested", "Ruben is waiting on your OK"). No dashes.
 
 ${e ? `EMAILS\n\n${e}\n\n` : ""}${c ? `CHATS\n\n${c}` : ""}
@@ -105,8 +114,9 @@ async function judge(key: string, item: Item, now: string, who: Who) {
                     id: { type: "string" },
                     pressing: { type: "boolean" },
                     reason: { type: "string" },
+                    gist: { type: "string" },
                   },
-                  required: ["id", "pressing"],
+                  required: ["id", "pressing", "gist"],
                 },
               },
               chats: {
@@ -117,8 +127,9 @@ async function judge(key: string, item: Item, now: string, who: Who) {
                     id: { type: "string" },
                     pressing: { type: "boolean" },
                     reason: { type: "string" },
+                    gist: { type: "string" },
                   },
-                  required: ["id", "pressing"],
+                  required: ["id", "pressing", "gist"],
                 },
               },
             },
@@ -144,7 +155,9 @@ async function judge(key: string, item: Item, now: string, who: Who) {
   // Anything it skipped counts as not pressing, so it isn't asked again.
   const fill = (ids: string[], got: Verdict[] = []) => {
     const by = new Map(got.map((v) => [v.id, v]));
-    return ids.map((id) => by.get(id) ?? { id, pressing: false, reason: "" });
+    return ids.map(
+      (id) => by.get(id) ?? { id, pressing: false, reason: "", gist: "" },
+    );
   };
   return {
     emails: fill(

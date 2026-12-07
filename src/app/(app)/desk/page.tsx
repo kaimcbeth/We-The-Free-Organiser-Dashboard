@@ -60,7 +60,7 @@ export default async function DeskPage() {
     supabase
       .from("desk_emails")
       .select(
-        "msg_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason",
+        "msg_id, from_name, from_email, subject, snippet, unread, received_at, url, flag, flag_reason, gist",
       )
       .is("replied_at", null)
       .order("received_at", { ascending: false })
@@ -85,7 +85,7 @@ export default async function DeskPage() {
       .limit(200),
     supabase
       .from("desk_chat_flags")
-      .select("chat_id, activity, flag, flag_reason"),
+      .select("chat_id, activity, flag, flag_reason, flagged_at, gist"),
     supabase
       .from("beeper_links")
       .select("last_seen_at, beeper_ok")
@@ -110,7 +110,7 @@ export default async function DeskPage() {
     supabase
       .from("desk_outbox")
       .select("msg_id, created_at")
-      .in("mode", ["send", "forward"])
+      .in("mode", ["send", "forward", "read", "archive"])
       .is("error", null)
       .gte("created_at", new Date(now - 36 * 3600e3).toISOString()),
   ]);
@@ -180,6 +180,8 @@ export default async function DeskPage() {
       preview: c.preview_mine ? null : c.preview,
       flag: current ? f.flag : null,
       reason: current ? f.flag_reason : null,
+      gist: current ? f.gist : null,
+      readAt: current && f.flag === "read" ? f.flagged_at : null,
     };
   });
 

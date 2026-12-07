@@ -25,6 +25,8 @@ export type DeskEmail = {
   url: string | null;
   flag: "pressing" | "not" | "dismissed" | null;
   flag_reason: string | null;
+  // One line from the AI on what it's about (0287).
+  gist?: string | null;
 };
 export type DeskEvent = {
   event_id: string;
@@ -48,6 +50,9 @@ export type DeskChat = {
   preview: string | null;
   flag: string | null;
   reason: string | null;
+  gist?: string | null;
+  // Marked as read on the desk (0287), for this activity.
+  readAt?: string | null;
 };
 export type DeskAction = {
   id: string;
@@ -157,15 +162,18 @@ export function Desk({
   // Replied from the desk (Kai, 7 Dec 2026: chats were slow to clear while
   // Beeper caught up): treated as replied at once, until the sync agrees.
   const [sentAt, setSentAt] = useState<Record<string, string>>({});
+  const [readNow, setReadNow] = useState<Record<string, string>>({});
   const chats = useMemo(
     () =>
       chatsIn.map((c) => {
+        if (readNow[c.id] && !c.readAt)
+          c = { ...c, flag: "read", readAt: readNow[c.id] };
         const at = sentAt[c.id];
         if (!at || (c.mineAt && c.mineAt >= at)) return c;
         if (c.theirsAt && c.theirsAt > at) return c;
         return { ...c, unread: 0, mineAt: at };
       }),
-    [chatsIn, sentAt],
+    [chatsIn, sentAt, readNow],
   );
   const readingEmail =
     reading?.kind === "email"
@@ -215,6 +223,23 @@ export function Desk({
     };
   }, []);
 
+  // Kai, 7 Dec 2026: "mark as read for some chats that don't require a
+  // reply". Off the list until something new arrives.
+  function chatRead(id: string) {
+    setReadNow((m) => ({ ...m, [id]: new Date().toISOString() }));
+    setToast("Marked as read");
+    supabase.rpc("desk_chat_read", { p_chat: id }).then(({ error }) => {
+      if (error) {
+        setReadNow((m) => {
+          const n = { ...m };
+          delete n[id];
+          return n;
+        });
+        setToast("Couldn't mark that as read");
+      }
+    });
+  }
+
   function dismiss(kind: "email" | "chat", id: string) {
     setHidden((h) => new Set(h).add(`${kind}:${id}`));
     // Supabase requests are lazy: .then() makes it run.
@@ -239,10 +264,15 @@ export function Desk({
   const openActions = actions.filter((a) => !done.has(a.id));
   const overdue = openActions.filter((a) => Date.parse(a.dueAt) < now).length;
   const waiting = (c: DeskChat) =>
-    c.unread > 0 || (!!c.theirsAt && (!c.mineAt || c.theirsAt > c.mineAt));
+    c.flag !== "read" &&
+    (c.unread > 0 || (!!c.theirsAt && (!c.mineAt || c.theirsAt > c.mineAt)));
   const keptChats = chats.filter((c) => c.tag !== "other" && waiting(c));
-  const repliedChats = chats.filter((c) => c.tag !== "other" && !waiting(c));
-  const otherChats = chats.filter((c) => c.tag === "other" && c.unread > 0);
+  const repliedChats = chats.filter(
+    (c) => c.tag !== "other" && !waiting(c) && c.flag !== "read",
+  );
+  const otherChats = chats.filter(
+    (c) => c.tag === "other" && c.unread > 0 && c.flag !== "read",
+  );
 
   const emailLive =
     link?.lastSeenAt && now - Date.parse(link.lastSeenAt) < 20 * 60_000;
@@ -300,18 +330,21 @@ export function Desk({
   const inbox = emails.filter((e) => !gone.has(e.msg_id));
 
   // Today's replies (Kai, 7 Dec 2026: "a progress bar … how many I still
-  // have to reply to for the day"). Emails: what arrived today and is still
-  // on the desk, plus what you replied to from the desk today. Chats: sorted
-  // chats where they wrote today; replied once yours is the latest.
+  // have to reply to for the day"; then "why does it say 3 … when there are
+  // clearly more unread?"). Left = everything still waiting on you; done =
+  // what you replied to, marked read or archived today.
   const isToday = (iso?: string | null) => !!iso && dayKey(iso, tz) === today;
-  const emailsDone = new Set(
-    sentEmails.filter((s) => isToday(s.at)).map((s) => s.msg),
-  ).size;
-  const emailsLeft = inbox.filter((e) => isToday(e.received_at)).length;
-  const chatsToday = chats.filter(
-    (c) => c.tag && c.tag !== "other" && isToday(c.theirsAt),
-  );
-  const chatsDone = chatsToday.filter((c) => !waiting(c)).length;
+  const emailsDone = new Set([
+    ...sentEmails.filter((s) => isToday(s.at)).map((s) => s.msg),
+    ...gone,
+  ]).size;
+  const emailsLeft = inbox.length;
+  const chatsDone = chats.filter(
+    (c) =>
+      c.tag !== "other" &&
+      !waiting(c) &&
+      (isToday(c.readAt) || (isToday(c.mineAt) && isToday(c.theirsAt))),
+  ).length;
 
   // Kai, 6 Dec 2026: "look more modern, looks like a mid two thousands flash
   // game atm". Clean cards on a soft grey background (was a wooden desk with
@@ -607,7 +640,7 @@ export function Desk({
                           </span>
                         ) : (
                           <span className="line-clamp-1 text-xs text-stone-500">
-                            {e.snippet}
+                            {e.gist || e.snippet}
                           </span>
                         )}
                       </button>
@@ -637,7 +670,7 @@ export function Desk({
             tint="bg-[#2f7cf6]/10 text-[#2f7cf6]"
             title="Chats"
             count={keptChats.length}
-            progress={{ done: chatsDone, total: chatsToday.length }}
+            progress={{ done: chatsDone, total: chatsDone + keptChats.length }}
             more={{ href: "/chats", label: "Open" }}
           >
             <Scroll>
@@ -655,6 +688,7 @@ export function Desk({
                       c.flag === "pressing" && !hidden.has(`chat:${c.id}`)
                     }
                     onOpen={() => setReading({ kind: "chat", id: c.id })}
+                    onRead={() => chatRead(c.id)}
                   />
                 ))}
               </ul>
@@ -732,6 +766,14 @@ export function Desk({
           chat={readingChat}
           now={now}
           teams={chatTeams}
+          onRead={
+            readingChat.flag !== "read"
+              ? () => {
+                  chatRead(readingChat.id);
+                  setReading(null);
+                }
+              : undefined
+          }
           onSent={() =>
             setSentAt((m) => ({
               ...m,
@@ -1062,14 +1104,16 @@ function ChatRow({
   now,
   flagged,
   onOpen,
+  onRead,
 }: {
   c: DeskChat;
   now: number;
   flagged: boolean;
   onOpen: () => void;
+  onRead?: () => void;
 }) {
   return (
-    <li>
+    <li className="group relative">
       <button
         type="button"
         onClick={onOpen}
@@ -1101,13 +1145,20 @@ function ChatRow({
             {c.reason}
           </span>
         ) : (
-          c.preview && (
+          (c.gist || c.preview) && (
             <span className="line-clamp-1 text-xs text-stone-500">
-              {chatText(c.preview)}
+              {c.gist || chatText(c.preview)}
             </span>
           )
         )}
       </button>
+      {onRead && (
+        <div className="absolute right-1 top-1 hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
+          <IconButton label="Mark as read" onClick={onRead}>
+            <ReadIcon />
+          </IconButton>
+        </div>
+      )}
     </li>
   );
 }

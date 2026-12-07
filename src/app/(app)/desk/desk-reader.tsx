@@ -1084,8 +1084,10 @@ export function ChatReader({
   onClose,
   onSorted,
   onSent,
+  onRead,
   onNotPressing,
 }: {
+  onRead?: () => void;
   onSent?: () => void;
   chat: DeskChat;
   now: number;
@@ -1254,6 +1256,16 @@ export function ChatReader({
                 {chat.at && ` · ${ago(chat.at, now)}`}
               </p>
             </div>
+            {onRead && (
+              <button
+                type="button"
+                onClick={onRead}
+                title="No reply needed: take it off the desk"
+                className="text-sm text-stone-500 hover:text-navy"
+              >
+                Mark as read
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

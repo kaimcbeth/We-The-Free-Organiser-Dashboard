@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: each email and chat shows a one-line AI summary of what they want instead of the raw message. Chats that don't need a reply have Mark as read (hover the row, or at the top of the chat), and the progress bars now count everything waiting on you, with replies, mark as read and archive counting as done.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: the row of tiles along the top (Pressing, Next up, Overdue, Due today, Unread) is gone, so the four cards get the whole screen. Pressing emails and chats still have a pink dot in their lists.",
       },
       {
