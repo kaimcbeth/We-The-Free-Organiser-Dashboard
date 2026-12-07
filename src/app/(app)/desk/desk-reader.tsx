@@ -1210,11 +1210,11 @@ function SortChat({
   const btn =
     "rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-navy hover:border-navy";
   return (
-    <div className="space-y-2 rounded-xl bg-white p-3 shadow-sm">
-      <p className="text-xs text-stone-600">
-        Sort this chat to see the whole conversation and reply here.
-      </p>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="shrink-0 space-y-1.5 border-b border-stone-100 bg-amber-50/60 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-medium text-stone-600">
+          Sort this chat:
+        </span>
         <button
           type="button"
           onClick={() =>
@@ -1306,6 +1306,15 @@ export function ChatReader({
   const bottom = useRef<HTMLDivElement>(null);
   const [tag, setTag] = useState(chat.tag);
   const kept = !!tag && KEPT.has(tag);
+  // Not sorted yet: read it (and reply) first (Kai, 7 Dec 2026: "read
+  // messages before I categorise"). Opening it asks the computer for the
+  // messages; they're kept for a day unless the chat gets sorted.
+  const peeking = !tag;
+  const readable = kept || peeking;
+  useEffect(() => {
+    if (!peeking) return;
+    supabase.rpc("beeper_peek", { p_chat: chat.id }).then(() => {});
+  }, [supabase, peeking, chat.id]);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -1318,7 +1327,7 @@ export function ChatReader({
 
   // Just sorted and nothing here yet: look every 3 s until the computer
   // sends the conversation through.
-  const waitingForChat = kept && (msgs?.length ?? 0) === 0;
+  const waitingForChat = readable && (msgs?.length ?? 0) === 0;
   useEffect(() => {
     const first = setTimeout(load, 0);
     const t = setInterval(load, waitingForChat ? 3_000 : 10_000);
@@ -1328,14 +1337,15 @@ export function ChatReader({
     };
   }, [load, waitingForChat]);
 
+  const [sortNote, setSortNote] = useState("");
   async function sortAs(t: string, team: string | null = null) {
-    setNote("");
+    setSortNote("");
     const { error } = await supabase.rpc("beeper_tag_chat", {
       p_chat: chat.id,
       p_tag: t,
       p_team: team,
     });
-    if (error) return setNote("Couldn't sort that. Try again.");
+    if (error) return setSortNote("Couldn't sort that. Try again.");
     setTag(t);
     onSorted?.(t);
     if (t === "other") onClose();
@@ -1349,7 +1359,7 @@ export function ChatReader({
   const last = msgs?.[msgs.length - 1];
   const lastId = last && !last.is_mine ? last.message_id : "";
   useEffect(() => {
-    if (!kept || !lastId) return;
+    if (!readable || !lastId) return;
     let live = true;
     supabase.functions
       .invoke("desk-reply", { body: { chat: chat.id } })
@@ -1361,7 +1371,7 @@ export function ChatReader({
     return () => {
       live = false;
     };
-  }, [supabase, kept, chat.id, lastId]);
+  }, [supabase, readable, chat.id, lastId]);
   const suggestion = ghost && ghost.after === lastId ? ghost.text : "";
 
   const group = new Set(msgs?.map((m) => m.sender_name)).size > 2;
@@ -1527,6 +1537,9 @@ export function ChatReader({
               {chat.reason}
             </p>
           )}
+          {peeking && (
+            <SortChat teams={teams} onSort={sortAs} note={sortNote} />
+          )}
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-stone-50 px-3 py-3">
             {msgs === null ? (
               <p className="text-sm text-stone-500">Opening…</p>
@@ -1537,13 +1550,16 @@ export function ChatReader({
                     {chatText(chat.preview)}
                   </p>
                 )}
-                {kept ? (
+                {readable ? (
                   <p className="text-xs text-stone-500">
                     Loading the conversation… It comes through your computer
                     within a minute while Beeper is linked.
                   </p>
                 ) : (
-                  <SortChat teams={teams} onSort={sortAs} note={note} />
+                  <p className="text-xs text-stone-500">
+                    Marked not relevant, so the conversation isn&apos;t kept.
+                    Change the category above to read it here.
+                  </p>
                 )}
               </div>
             ) : (
@@ -1575,7 +1591,7 @@ export function ChatReader({
             )}
             <div ref={bottom} />
           </div>
-          {kept ? (
+          {readable ? (
             <ChatComposer
               text={text}
               setText={setText}

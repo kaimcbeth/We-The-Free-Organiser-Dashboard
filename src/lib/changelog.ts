@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: open a chat you haven't sorted yet and you can read the whole conversation and reply before choosing its category.",
+      },
+      {
+        level: "regional_lead",
         text: 'My Desk: Assistant (in the top bar). Type something like "Book a call with Neil on Thursday at 3" and it fills in a Google Calendar event, with guests from your email, for you to check and save.',
       },
       {
