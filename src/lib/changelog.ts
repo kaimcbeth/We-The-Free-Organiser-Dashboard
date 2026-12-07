@@ -51,7 +51,11 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
-        text: "My Desk: sort an unsorted chat right in its pop-up (Regional organiser, Local team, WTF team or Not relevant) and the whole conversation loads there, no trip to the Chats page.",
+        text: 'My Desk: chats you\'ve replied to stay on the desk for a day under "Replied in the last day", instead of vanishing once you answer. The "Local team" chat category is now "Local community".',
+      },
+      {
+        level: "regional_lead",
+        text: "My Desk: sort an unsorted chat right in its pop-up (Regional organiser, Local community, WTF team or Not relevant) and the whole conversation loads there, no trip to the Chats page.",
       },
       {
         level: "regional_lead",

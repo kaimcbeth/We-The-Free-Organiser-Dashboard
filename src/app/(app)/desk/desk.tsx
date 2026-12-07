@@ -70,7 +70,7 @@ const DESK_COOKIE = "wtf-desk=1; path=/; max-age=31536000; samesite=lax";
 const TAG_LABEL: Record<string, string> = {
   organiser: "Regional organiser",
   team: "WTF team",
-  local: "Local team",
+  local: "Local community",
   other: "Not relevant",
 };
 
@@ -242,8 +242,9 @@ export function Desk({
 
   const openActions = actions.filter((a) => !done.has(a.id));
   const overdue = openActions.filter((a) => Date.parse(a.dueAt) < now).length;
-  const keptChats = chats.filter((c) => c.tag !== "other");
-  const otherChats = chats.filter((c) => c.tag === "other");
+  const keptChats = chats.filter((c) => c.tag !== "other" && c.unread > 0);
+  const repliedChats = chats.filter((c) => c.tag !== "other" && !c.unread);
+  const otherChats = chats.filter((c) => c.tag === "other" && c.unread > 0);
 
   const dueToday = openActions.filter(
     (a) => Date.parse(a.dueAt) >= now && dayKey(a.dueAt, tz) === today,
@@ -727,6 +728,24 @@ export function Desk({
                   />
                 ))}
               </ul>
+              {repliedChats.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
+                    Replied in the last day ({repliedChats.length})
+                  </summary>
+                  <ul className="mt-1 space-y-1">
+                    {repliedChats.map((c) => (
+                      <ChatRow
+                        key={c.id}
+                        c={c}
+                        now={now}
+                        flagged={false}
+                        onOpen={() => setReading({ kind: "chat", id: c.id })}
+                      />
+                    ))}
+                  </ul>
+                </details>
+              )}
               {otherChats.length > 0 && (
                 <details className="mt-3">
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
@@ -1113,9 +1132,11 @@ function ChatRow({
             )}
             <span className="truncate">{c.title}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
-            {c.unread}
-          </span>
+          {c.unread > 0 && (
+            <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
+              {c.unread}
+            </span>
+          )}
         </span>
         <span className="flex items-baseline justify-between gap-2 text-[11px] text-stone-500">
           <span className="truncate">

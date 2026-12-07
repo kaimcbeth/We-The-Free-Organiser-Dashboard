@@ -75,7 +75,11 @@ export default async function DeskPage() {
       .select(
         "chat_id, title, network, unread, tag, last_activity, preview, preview_mine",
       )
-      .gt("unread", 0)
+      // Unread, plus kept chats you've replied to in the last day (Kai,
+      // 7 Dec 2026: a chat vanished from the desk once he answered it).
+      .or(
+        `unread.gt.0,and(tag.in.(organiser,local,team),last_mine_at.gt.${new Date(now - 864e5).toISOString()})`,
+      )
       .order("last_activity", { ascending: false, nullsFirst: false })
       .limit(200),
     supabase

@@ -73,7 +73,7 @@ const KEPT: Kept[] = ["organiser", "local", "team"];
 // Kai, 13 Nov 2026: Regional Organiser / Local Team / WTF Team / Not relevant.
 const CATEGORY: Record<Kept | "other", string> = {
   organiser: "Regional organiser",
-  local: "Local team",
+  local: "Local community",
   team: "WTF team",
   other: "Not relevant",
 };
@@ -228,7 +228,7 @@ export function OrganiserChats({
             {(
               [
                 ["organiser", "Regional organisers", counts.organiser],
-                ["local", "Local team", counts.local],
+                ["local", "Local community", counts.local],
                 ["team", "WTF team", counts.team],
                 ["sort", "To sort", counts.sort],
                 ["other", "Not relevant", counts.other],
@@ -645,7 +645,7 @@ function ChatRow({
               onClick={() => onTag("local", null)}
               className="rounded-lg bg-pink/20 px-3 py-1 text-xs font-semibold text-navy"
             >
-              Local team
+              Local community
             </button>
             <button
               type="button"

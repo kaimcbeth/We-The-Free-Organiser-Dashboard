@@ -833,7 +833,7 @@ function SortChat({
           Regional organiser
         </button>
         <button type="button" onClick={() => onSort("local")} className={btn}>
-          Local team
+          Local community
         </button>
         <button type="button" onClick={() => onSort("team")} className={btn}>
           WTF team
@@ -905,6 +905,8 @@ export function ChatReader({
   );
   // Tab/Space put the suggestion in (for My Voice learning: edited vs typed).
   const [fromSuggestion, setFromSuggestion] = useState(false);
+  // The suggestion service failed for this message (e.g. out of AI credit).
+  const [noSuggest, setNoSuggest] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [tag, setTag] = useState(chat.tag);
   const kept = !!tag && KEPT.has(tag);
@@ -955,9 +957,10 @@ export function ChatReader({
     let live = true;
     supabase.functions
       .invoke("desk-reply", { body: { chat: chat.id } })
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         const reply = typeof data?.reply === "string" ? data.reply : "";
         if (live && reply) setGhost({ after: lastId, text: reply });
+        if (live) setNoSuggest(error ? lastId : "");
       });
     return () => {
       live = false;
@@ -1116,7 +1119,9 @@ export function ChatReader({
                   {note ||
                     (suggestion && !text
                       ? "Tab or Space to use the suggestion, Enter to send"
-                      : "Enter to send, Shift + Enter for a new line")}
+                      : noSuggest && noSuggest === lastId && !text
+                        ? "No suggested reply right now. Enter to send"
+                        : "Enter to send, Shift + Enter for a new line")}
                   {suggestion && !note && (
                     <VoiceRate
                       rating={{
