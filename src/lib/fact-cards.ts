@@ -8,7 +8,7 @@ export type FactCard = {
   kind: "fact" | "objection";
   topic: Topic;
   question: string | null;
-  headline: string;
+  headline: string | null; // a quick fact's title; objections use question
   answer: string;
   source_label: string | null;
   source_url: string | null;
@@ -44,9 +44,12 @@ export function sortFacts<T extends FactCard>(facts: T[]): T[] {
     (a, b) =>
       topicOrder(a.topic) - topicOrder(b.topic) ||
       a.sort_order - b.sort_order ||
-      a.headline.localeCompare(b.headline),
+      titleOf(a).localeCompare(titleOf(b)),
   );
 }
+
+export const titleOf = (f: Pick<FactCard, "question" | "headline">) =>
+  f.question ?? f.headline ?? "";
 
 export const factPath = (slug: string) => `/facts/${slug}`;
 

@@ -12,7 +12,7 @@ export async function generateMetadata({
   if (!f) return { title: "Facts for outreach · We The Free" };
   return {
     title: `${f.question ?? f.headline} · We The Free`,
-    description: f.question ? `${f.headline} ${f.answer}` : f.answer,
+    description: f.answer,
   };
 }
 

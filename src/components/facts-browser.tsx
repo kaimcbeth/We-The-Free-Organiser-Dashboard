@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  titleOf,
   TOPICS,
   factPath,
   matchesFact,
@@ -227,7 +228,7 @@ function Card({
           {topic?.emoji}
         </span>
         <span className="min-w-0 flex-1 font-semibold leading-snug">
-          {objection ? `“${f.question}”` : f.headline}
+          {objection ? `“${f.question}”` : titleOf(f)}
         </span>
         <span
           aria-hidden
@@ -238,14 +239,7 @@ function Card({
       </button>
       {open && (
         <div className="border-t border-stone-100 px-4 pb-4 pt-3">
-          {objection && (
-            <p className="text-lg font-bold leading-snug text-pink-ink">
-              {f.headline}
-            </p>
-          )}
-          <p
-            className={`${objection ? "mt-1.5" : ""} text-[15px] leading-relaxed text-stone-700`}
-          >
+          <p className="text-[15px] leading-relaxed text-stone-700">
             {f.answer}
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -274,10 +268,10 @@ function ShareButton({ fact: f }: { fact: FactCard }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   async function share() {
     const url = `${location.origin}${factPath(f.slug)}`;
-    const text = f.question ? `${f.question} ${f.headline}` : f.headline;
+    const text = titleOf(f);
     if (navigator.share) {
       try {
-        await navigator.share({ title: f.headline, text, url });
+        await navigator.share({ title: text, text, url });
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;

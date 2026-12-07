@@ -133,7 +133,7 @@ function Editor({
     kind: row.kind,
     topic: row.topic,
     question: row.question ?? "",
-    headline: row.headline,
+    headline: row.headline ?? "",
     answer: row.answer,
     source_label: row.source_label ?? "",
     source_url: row.source_url ?? "",
@@ -146,14 +146,21 @@ function Editor({
     f.kind !== row.kind ||
     f.topic !== row.topic ||
     f.question !== (row.question ?? "") ||
-    f.headline !== row.headline ||
+    f.headline !== (row.headline ?? "") ||
     f.answer !== row.answer ||
     f.source_label !== (row.source_label ?? "") ||
     f.source_url !== (row.source_url ?? "");
 
   async function save(status: Status) {
-    if (!f.headline.trim() || !f.answer.trim()) {
-      setError("A card needs a one-liner and an answer.");
+    const objection = f.kind === "objection";
+    if (objection ? !f.question.trim() : !f.headline.trim()) {
+      setError(
+        objection ? "Add what someone asks." : "Add a title for the fact.",
+      );
+      return;
+    }
+    if (!f.answer.trim()) {
+      setError("Add the answer to say out loud.");
       return;
     }
     if (f.source_url.trim() && !/^https?:\/\//.test(f.source_url.trim())) {
@@ -165,8 +172,8 @@ function Editor({
     const values = {
       kind: f.kind,
       topic: f.topic,
-      question: f.kind === "objection" ? f.question.trim() || null : null,
-      headline: f.headline.trim(),
+      question: objection ? f.question.trim() : null,
+      headline: objection ? null : f.headline.trim(),
       answer: f.answer.trim(),
       source_label: f.source_label.trim() || null,
       source_url: f.source_url.trim() || null,
@@ -178,7 +185,7 @@ function Editor({
           .from("outreach_facts")
           .insert({
             ...values,
-            slug: `${slugify(values.question ?? values.headline)}-${Math.random().toString(36).slice(2, 6)}`,
+            slug: `${slugify(values.question ?? values.headline ?? "card")}-${Math.random().toString(36).slice(2, 6)}`,
             origin: "hub",
           })
           .select("*")
@@ -250,24 +257,25 @@ function Editor({
         )}
       </div>
 
-      {f.kind === "objection" && (
+      {f.kind === "objection" ? (
         <label className={`${label} mt-3`}>
           What someone asks
           <input
             value={f.question}
             onChange={(e) => setF({ ...f, question: e.target.value })}
-            className={input}
+            className={`${input} font-semibold`}
+          />
+        </label>
+      ) : (
+        <label className={`${label} mt-3`}>
+          Title
+          <input
+            value={f.headline}
+            onChange={(e) => setF({ ...f, headline: e.target.value })}
+            className={`${input} font-semibold`}
           />
         </label>
       )}
-      <label className={`${label} mt-3`}>
-        One-liner
-        <input
-          value={f.headline}
-          onChange={(e) => setF({ ...f, headline: e.target.value })}
-          className={`${input} font-semibold`}
-        />
-      </label>
       <label className={`${label} mt-3`}>
         Answer to say out loud (2–3 sentences)
         <textarea
