@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: the Hub's top bar tucks away so the desk gets the whole screen. Move the mouse to the very top of the window to bring it back.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: each email and chat shows a one-line AI summary of what they want instead of the raw message. Chats that don't need a reply have Mark as read (hover the row, or at the top of the chat), and the progress bars now count everything waiting on you, with replies, mark as read and archive counting as done.",
       },
       {
