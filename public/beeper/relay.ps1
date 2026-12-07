@@ -10,7 +10,7 @@
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
 #   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
 
-$VERSION = "2026-12-07a-win"
+$VERSION = "2026-12-07b-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
 $BEEPER_URL = "http://127.0.0.1:23373"
 $ErrorActionPreference = "Stop"
@@ -149,9 +149,19 @@ function Main {
         $preview = @{ text = $ptext; isSender = [bool]$p.isSender; timestamp = $p.timestamp }
       }
       $unread = 0; if ($c.unreadCount) { $unread = $c.unreadCount }
+      # Group members for @-tagging from the Hub (ids as in matrix.to mentions).
+      $people = New-Object System.Collections.ArrayList
+      if ($c.participants) {
+        foreach ($u in @($c.participants.items)) {
+          if ($null -eq $u -or -not $u.id -or $u.isSelf) { continue }
+          $n = $u.fullName; if (-not $n) { $n = $u.username }
+          if ($n) { [void]$people.Add(@{ id = $u.id; name = $n }) }
+        }
+      }
       [void]$chats.Add(@{
           id = $c.id; accountID = $c.accountID; network = $c.network; title = $c.title; type = $c.type
           lastActivity = $c.lastActivity; unreadCount = $unread; preview = $preview
+          participants = $people.ToArray()
         })
     }
   } catch {

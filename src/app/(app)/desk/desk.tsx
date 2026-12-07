@@ -77,13 +77,6 @@ type DeskLink = {
 // to "/" here while this cookie is set).
 const DESK_COOKIE = "wtf-desk=1; path=/; max-age=31536000; samesite=lax";
 
-const TAG_LABEL: Record<string, string> = {
-  organiser: "Regional organiser",
-  team: "WTF team",
-  local: "Local community",
-  other: "Not relevant",
-};
-
 function dayKey(iso: string, tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(
     new Date(iso),
@@ -1138,7 +1131,7 @@ function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
   );
 }
 
-function ChatRow({
+export function ChatRow({
   c,
   now,
   flagged,
@@ -1157,10 +1150,18 @@ function ChatRow({
 }) {
   return (
     <li className="group relative">
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onOpen}
-        className={`block w-full rounded-lg px-2 py-2 text-left hover:bg-stone-50 ${flagged ? "bg-pink/5" : ""}`}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+        className={`block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-stone-50 ${flagged ? "bg-pink/5" : ""}`}
       >
         <span className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
@@ -1176,12 +1177,9 @@ function ChatRow({
           )}
         </span>
         <span className="flex items-baseline justify-between gap-2 text-[11px] text-stone-500">
-          <span className="truncate">
-            {/* Room for the category picker drawn over this line. */}
-            <span className="invisible">
-              {c.tag ? TAG_LABEL[c.tag] : "To sort"} ▾
-            </span>
-            {c.network && ` · ${c.network}`}
+          <span className="flex min-w-0 items-baseline truncate">
+            <ChatTagPicker chat={c} teams={teams} onSorted={onSorted} short />
+            {c.network && <span className="truncate">&nbsp;· {c.network}</span>}
           </span>
           <span className="shrink-0">{c.at ? ago(c.at, now) : ""}</span>
         </span>
@@ -1196,14 +1194,7 @@ function ChatRow({
             </span>
           )
         )}
-      </button>
-      <ChatTagPicker
-        chat={c}
-        teams={teams}
-        onSorted={onSorted}
-        short
-        className="absolute left-2 top-[1.75rem] text-[11px] leading-normal"
-      />
+      </div>
       {onRead && (
         <div className="absolute right-1 top-1 hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5 lg:group-hover:flex">
           <IconButton label="Mark as read" onClick={onRead}>

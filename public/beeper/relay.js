@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-11-13a";
+var VERSION = "2026-12-07b";
 var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
@@ -105,6 +105,19 @@ function main() {
     return r.text ? JSON.parse(r.text) : null;
   };
 
+  // Group members for @-tagging from the Hub (ids as in matrix.to mentions).
+  var people = function (c) {
+    var items = (c.participants && c.participants.items) || [];
+    return items
+      .filter(function (u) {
+        return u && u.id && !u.isSelf && (u.fullName || u.username);
+      })
+      .map(function (u) {
+        return { id: u.id, name: u.fullName || u.username };
+      });
+  };
+  var byId = {};
+
   var chats;
   try {
     var list = beeper("GET", "/v1/chats?limit=100");
@@ -114,7 +127,7 @@ function main() {
       })
       .map(function (c) {
         var p = c.preview;
-        return {
+        return (byId[c.id] = {
           id: c.id,
           accountID: c.accountID,
           network: c.network,
@@ -122,6 +135,7 @@ function main() {
           type: c.type,
           lastActivity: c.lastActivity || null,
           unreadCount: c.unreadCount || 0,
+          participants: people(c),
           preview: p
             ? {
                 text: p.text || (p.attachments && p.attachments.length ? "📎 Attachment" : ""),
@@ -129,7 +143,7 @@ function main() {
                 timestamp: p.timestamp,
               }
             : null,
-        };
+        });
       });
   } catch (e) {
     hub("beeper_status", { p_token: config.link, p_ok: false, p_error: String(e.message) });
@@ -159,6 +173,20 @@ function main() {
     (res.want || []).forEach(function (chatID) {
       if (fetched[chatID]) return;
       fetched[chatID] = true;
+      var listed = byId[chatID];
+      if (listed && listed.type === "group") {
+        try {
+          var full = beeper(
+            "GET",
+            "/v1/chats/" + encodeURIComponent(chatID) + "?maxParticipantCount=-1",
+          );
+          var all = people(full);
+          if (all.length) {
+            listed.participants = all;
+            pending.p_chats.push(listed);
+          }
+        } catch (e) {}
+      }
       try {
         var page = beeper("GET", "/v1/chats/" + encodeURIComponent(chatID) + "/messages");
         (page.items || [])
@@ -183,7 +211,7 @@ function main() {
       } catch (e) {}
     });
 
-    if (!pending.p_sent.length && !pending.p_messages.length) break;
+    if (!pending.p_sent.length && !pending.p_messages.length && !pending.p_chats.length) break;
   }
   return "ok";
 }
