@@ -83,11 +83,13 @@ export function OrganiserChats({
   teams,
   link: initialLink,
   initialChat,
+  initialSetup = false,
 }: {
   now: number;
   teams: ChatTeam[];
   link: LinkState;
   initialChat: string | null;
+  initialSetup?: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [now, setNow] = useState(serverNow);
@@ -95,7 +97,7 @@ export function OrganiserChats({
   const [chats, setChats] = useState<Chat[] | null>(null);
   const [tab, setTab] = useState<Tab>("organiser");
   const [open, setOpen] = useState<string | null>(initialChat);
-  const [setup, setSetup] = useState(false);
+  const [setup, setSetup] = useState(initialSetup);
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
@@ -330,9 +332,13 @@ function Status({
       <button
         type="button"
         onClick={onSetup}
-        className="text-xs text-stone-400 underline-offset-2 hover:underline"
+        className={
+          stale
+            ? "rounded-full bg-navy px-3 py-1 text-xs font-medium text-white hover:bg-navy/90"
+            : "text-xs text-stone-400 underline-offset-2 hover:underline"
+        }
       >
-        Set up
+        {stale ? "Set up again" : "Set up"}
       </button>
     </p>
   );

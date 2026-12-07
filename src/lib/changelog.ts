@@ -50,6 +50,10 @@ export const CHANGELOG: Release[] = [
     title: "Reply to emails from My Desk",
     changes: [
       {
+        level: "regional_lead",
+        text: 'My Desk: when your chats stop syncing, a "Reconnect chats" link appears next to the Chats status and takes you straight to the setup steps. On Chats, the setup button says "Set up again" when your Mac has gone quiet.',
+      },
+      {
         level: "organiser",
         text: "Equipment guide: the hand trolley now links to the one to buy, the Saxon 160kg folding hand trolley from Bunnings ($79).",
       },

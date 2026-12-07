@@ -340,6 +340,14 @@ export function Desk({
                 beeper?.lastSeenAt ? ago(beeper.lastSeenAt, now) : "not set up"
               }
             />
+            {!chatsLive && (
+              <Link
+                href="/chats?setup=1"
+                className="font-medium text-pink-ink hover:underline"
+              >
+                Reconnect chats
+              </Link>
+            )}
             <span className="hidden h-4 w-px bg-stone-200 sm:block" />
             <button
               type="button"

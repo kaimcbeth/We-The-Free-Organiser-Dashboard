@@ -9,7 +9,7 @@ import { isGlobal } from "@/lib/roles";
 // "I can mark which chats are organisers and which are not"). The RSL's
 // Beeper chats, synced by a helper on their Mac (public/beeper, 0231).
 export default async function ChatsPage({ searchParams }: PageProps<"/chats">) {
-  const { chat } = await searchParams;
+  const { chat, setup } = await searchParams;
   const { supabase, organiser } = await requireOrganiser();
   // God can open it while previewing too (the chats are always their own).
   const allowed =
@@ -94,6 +94,7 @@ export default async function ChatsPage({ searchParams }: PageProps<"/chats">) {
           : null
       }
       initialChat={typeof chat === "string" ? chat : null}
+      initialSetup={setup === "1"}
     />
   );
 }
