@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AddressInput } from "./address-input";
 import { ago, chatHref } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
 import { howWritten, learnVoice } from "@/lib/desk-learn";
@@ -575,12 +576,10 @@ function EmailReply({ email }: { email: DeskEmail }) {
       {forward && (
         <label className="flex items-center gap-2 text-xs text-stone-500">
           <span className="w-6">To</span>
-          <input
+          <AddressInput
             value={to}
-            onChange={(e) => setTo(e.target.value)}
-            type="text"
-            inputMode="email"
-            placeholder="name@example.com"
+            onChange={setTo}
+            placeholder="Name or email"
             className={addressBox}
           />
         </label>
@@ -588,12 +587,11 @@ function EmailReply({ email }: { email: DeskEmail }) {
       {showCc && (
         <label className="flex items-center gap-2 text-xs text-stone-500">
           <span className="w-6">CC</span>
-          <input
+          <AddressInput
+            multi
             value={cc}
-            onChange={(e) => setCc(e.target.value)}
-            type="text"
-            inputMode="email"
-            placeholder="Email addresses, separated by commas"
+            onChange={setCc}
+            placeholder="Name or email, separated by commas"
             className={addressBox}
           />
           <button

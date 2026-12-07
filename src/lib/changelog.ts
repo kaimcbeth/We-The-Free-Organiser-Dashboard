@@ -59,6 +59,14 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "regional_lead",
+        text: "CC and Forward on My Desk suggest your regular contacts as you type: people you've CC'd or forwarded to, people in your inbox and organisers.",
+      },
+      {
+        level: "regional_lead",
+        text: "Email replies on My Desk keep an email tone: they learn from emails you've sent, and no longer pick up emoji from your chats.",
+      },
+      {
+        level: "regional_lead",
         text: "My Voice keeps learning from what you send on My Desk: every chat and email reply becomes an example. What you write or change yourself counts most; suggestions sent exactly as they were count less.",
       },
       {
