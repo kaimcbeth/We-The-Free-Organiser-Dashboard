@@ -58,6 +58,14 @@ export const CHANGELOG: Release[] = [
         text: "Nearby communities on Events is now saved for your community, and your public events link (Share on the Events tab) shows the same nearby communities' events, each labelled with its community.",
       },
       {
+        level: "regional_lead",
+        text: "My Voice keeps learning from what you send on My Desk: every chat and email reply becomes an example. What you write or change yourself counts most; suggestions sent exactly as they were count less.",
+      },
+      {
+        level: "regional_lead",
+        text: "Small thumbs under each suggested reply: sounds like me, or doesn't (with an optional why). Your ratings and notes shape the next suggestions, and you can review them under My voice.",
+      },
+      {
         level: "god",
         text: "My Desk emails: like the grey suggested reply but want more in it? Press Change it, then tell the AI what to add or change (Redo as often as you like) before sending.",
       },

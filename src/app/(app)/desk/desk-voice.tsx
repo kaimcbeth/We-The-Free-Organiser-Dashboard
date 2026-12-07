@@ -32,6 +32,8 @@ const SOURCE: Record<string, string> = {
   messenger: "Messenger",
   instagram: "Instagram",
   paste: "Pasted",
+  hub_chat: "Sent chat",
+  hub_email: "Sent email",
 };
 
 const plural = (n: number, one: string, many = one + "s") =>
@@ -177,6 +179,11 @@ export function VoiceMenu() {
         your own messages are kept, each with the message you were answering.
         Only you can see them.
       </p>
+      <p className="mt-1 text-xs text-stone-500">
+        It also learns from what you send on the desk: replies you write or
+        change count the most, suggestions sent as they are count less. Use the
+        small thumbs under a suggestion to tell it what sounds like you.
+      </p>
 
       {missing ? (
         <p className="mt-4 rounded-lg bg-yellow/40 p-3 text-sm">
@@ -186,6 +193,8 @@ export function VoiceMenu() {
       ) : (
         <>
           <Saved summary={summary} total={total} onRemove={remove} />
+
+          <Reviews />
 
           <TryIt total={total} />
 
@@ -368,6 +377,112 @@ function Saved({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+type Review = {
+  id: number;
+  kind: "chat" | "email";
+  chat: string | null;
+  suggestion: string;
+  verdict: "good" | "bad";
+  note: string | null;
+  created_at: string;
+};
+
+// Suggestions you've rated (Kai, 7 Dec 2026: "review autoreplies … to help
+// tune the voice further"). Hidden until there is one.
+function Reviews() {
+  const supabase = useMemo(() => createClient(), []);
+  const [rows, setRows] = useState<Review[]>([]);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    supabase
+      .from("desk_voice_feedback")
+      .select("id, kind, chat, suggestion, verdict, note, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100)
+      .then(({ data }) => setRows((data ?? []) as Review[]));
+  }, [supabase]);
+  if (!rows.length) return null;
+  const good = rows.filter((r) => r.verdict === "good").length;
+  const shown = all ? rows : rows.slice(0, 5);
+
+  async function remove(id: number) {
+    setRows((r) => r.filter((x) => x.id !== id));
+    await supabase.from("desk_voice_feedback").delete().eq("id", id);
+  }
+  async function saveNote(id: number, note: string) {
+    setRows((r) => r.map((x) => (x.id === id ? { ...x, note } : x)));
+    await supabase
+      .from("desk_voice_feedback")
+      .update({ note: note.trim().slice(0, 500) || null })
+      .eq("id", id);
+  }
+
+  return (
+    <section className="mt-5">
+      <h3 className="font-semibold">Your reviews</h3>
+      <p className="text-xs text-stone-500">
+        {good} sound like you, {rows.length - good} don&apos;t. Suggestions lean
+        towards the first and away from the second, and your notes are read
+        every time.
+      </p>
+      <ul className="mt-2 divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
+        {shown.map((r) => (
+          <li key={r.id} className="space-y-1 px-3 py-2">
+            <p className="flex items-center gap-2 text-xs">
+              <span
+                className={
+                  "rounded-full px-2 py-0.5 font-medium " +
+                  (r.verdict === "good"
+                    ? "bg-cyan/20 text-navy"
+                    : "bg-pink/15 text-pink-ink")
+                }
+              >
+                {r.verdict === "good" ? "Sounds like me" : "Not me"}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-stone-500">
+                {r.kind === "email" ? "Email" : "Chat"}
+                {r.chat ? ` · ${r.chat}` : ""}
+              </span>
+              <button
+                type="button"
+                onClick={() => remove(r.id)}
+                className="text-stone-400 hover:text-pink"
+              >
+                Remove
+              </button>
+            </p>
+            <p className="line-clamp-3 whitespace-pre-wrap text-stone-700">
+              {r.suggestion}
+            </p>
+            <input
+              defaultValue={r.note ?? ""}
+              onBlur={(e) => {
+                if (e.target.value !== (r.note ?? ""))
+                  saveNote(r.id, e.target.value);
+              }}
+              placeholder={
+                r.verdict === "good"
+                  ? "Add a note (optional): what's right about it"
+                  : "Add a note (optional): what's off about it"
+              }
+              className="w-full rounded-md border border-transparent bg-stone-50 px-2 py-1 text-xs placeholder:text-stone-400 focus:border-stone-200 focus:outline-none"
+            />
+          </li>
+        ))}
+      </ul>
+      {rows.length > 5 && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="mt-1 text-xs text-stone-500 hover:text-navy"
+        >
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
     </section>
   );
 }

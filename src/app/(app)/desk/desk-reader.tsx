@@ -11,6 +11,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ago, chatHref } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
+import { howWritten, learnVoice } from "@/lib/desk-learn";
+import { VoiceRate } from "./voice-rate";
 
 type FullMessage = { from?: string; at?: string; body?: string };
 type ChatMsg = {
@@ -325,6 +327,9 @@ function EmailReply({ email }: { email: DeskEmail }) {
   // for AI changes instead of treating it as a note (Kai, 7 Dec 2026: "use
   // the autoreply as a base but have ai writing modification").
   const [based, setBased] = useState(false);
+  // The last thing the AI wrote (Write it / Redo), to tell what Kai sent
+  // as is from what he wrote or changed (My Voice learning).
+  const [written, setWritten] = useState("");
   const changeBox = useRef<HTMLInputElement>(null);
   function startChanging(text: string) {
     setDraft(text);
@@ -365,6 +370,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
     if (error || !reply)
       return setError("Couldn't write that just now. Try again.");
     setDraft(reply);
+    setWritten(reply);
     setChange("");
   }
 
@@ -410,6 +416,14 @@ function EmailReply({ email }: { email: DeskEmail }) {
           : error.message.replace(/^.*?: /, "") ||
               "Couldn't send that. Try again.",
       );
+    if (mode === "send")
+      learnVoice(supabase, {
+        kind: "email",
+        chat: email.subject,
+        prompt: email.snippet ?? "",
+        body,
+        how: howWritten(body, [suggestion, written], draft ? true : based),
+      });
     setSent({ id: data as number, mode, started: Date.now(), to: to.trim() });
     setState(null);
   }
@@ -518,6 +532,12 @@ function EmailReply({ email }: { email: DeskEmail }) {
   const addressBox =
     "min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none";
   const ghost = !forward && !ask && suggestion;
+  const rating = (text: string) => ({
+    kind: "email" as const,
+    chat: email.subject,
+    prompt: email.snippet ?? "",
+    suggestion: text,
+  });
 
   return (
     <footer className="shrink-0 space-y-2 border-t border-stone-100 bg-stone-50 px-5 py-3">
@@ -653,6 +673,11 @@ function EmailReply({ email }: { email: DeskEmail }) {
             </div>
           </div>
           <p className="text-[11px] text-stone-400">
+            {ghost && (
+              <span className="float-right ml-2">
+                <VoiceRate rating={rating(suggestion)} />
+              </span>
+            )}
             {ghost
               ? "Tab or Space to use the suggestion as it is, or Change it to ask the AI for changes. "
               : based
@@ -723,7 +748,8 @@ function EmailReply({ email }: { email: DeskEmail }) {
               />
               Reply all
             </label>
-            <span className="ml-auto flex gap-3 text-xs text-stone-400">
+            <span className="ml-auto flex items-center gap-3 text-xs text-stone-400">
+              {written && <VoiceRate rating={rating(written)} />}
               <button type="button" onClick={copy} className="hover:text-navy">
                 {copied ? "Copied" : "Copy"}
               </button>
@@ -732,6 +758,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
                 onClick={() => {
                   setDraft("");
                   setChange("");
+                  setWritten("");
                 }}
                 className="hover:text-navy"
               >
@@ -770,6 +797,8 @@ export function ChatReader({
   const [ghost, setGhost] = useState<{ after: string; text: string } | null>(
     null,
   );
+  // Tab/Space put the suggestion in (for My Voice learning: edited vs typed).
+  const [fromSuggestion, setFromSuggestion] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const kept = !!chat.tag && KEPT.has(chat.tag);
 
@@ -814,6 +843,17 @@ export function ChatReader({
   const suggestion = ghost && ghost.after === lastId ? ghost.text : "";
 
   const group = new Set(msgs?.map((m) => m.sender_name)).size > 2;
+  // What Kai is answering: their messages since his last one (up to 3).
+  const answering = (() => {
+    const list = msgs ?? [];
+    let i = list.length;
+    while (i > 0 && !list[i - 1].is_mine) i--;
+    return list
+      .slice(i)
+      .slice(-3)
+      .map((m) => m.body ?? "")
+      .join("\n");
+  })();
 
   async function send() {
     const body = text.trim();
@@ -826,7 +866,15 @@ export function ChatReader({
     });
     setBusy(false);
     if (error) return setNote("Couldn't send that. Try again.");
+    learnVoice(supabase, {
+      kind: "chat",
+      chat: chat.title,
+      prompt: answering,
+      body,
+      how: howWritten(body, [suggestion], fromSuggestion),
+    });
     setText("");
+    setFromSuggestion(false);
     setGhost(null);
     setNote("Sending through your Mac…");
     load();
@@ -911,7 +959,10 @@ export function ChatReader({
               <div className="flex items-end gap-2">
                 <textarea
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    if (!e.target.value) setFromSuggestion(false);
+                  }}
                   onKeyDown={(e) => {
                     if (
                       suggestion &&
@@ -920,6 +971,7 @@ export function ChatReader({
                     ) {
                       e.preventDefault();
                       setText(suggestion);
+                      setFromSuggestion(true);
                     } else if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       send();
@@ -938,12 +990,22 @@ export function ChatReader({
                   Send
                 </button>
               </div>
-              <p className="mt-1 flex justify-between px-1 text-[11px] text-stone-400">
-                <span>
+              <p className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] text-stone-400">
+                <span className="flex min-w-0 items-center gap-2">
                   {note ||
                     (suggestion && !text
                       ? "Tab or Space to use the suggestion, Enter to send"
                       : "Enter to send, Shift + Enter for a new line")}
+                  {suggestion && !note && (
+                    <VoiceRate
+                      rating={{
+                        kind: "chat",
+                        chat: chat.title,
+                        prompt: answering,
+                        suggestion,
+                      }}
+                    />
+                  )}
                 </span>
                 {onNotPressing && (
                   <button

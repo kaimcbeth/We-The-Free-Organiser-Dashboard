@@ -251,7 +251,7 @@ export function guessMe(convos: Conversation[], saved: string[]): string[] {
 }
 
 // cyrb53: a small, fast string hash (no need for crypto here).
-function hash(s: string): string {
+export function hash(s: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {

@@ -7,6 +7,8 @@
 // person's own name and role from who.ts). verify_jwt on.
 // Needs ANTHROPIC_API_KEY; optional DESK_REPLY_MODEL (default Sonnet).
 //
+// v8 (7 Dec 2026): learns from sent replies (desk_voice.how) and ratings
+// (desk_voice_feedback); see WEIGHT and feedbackText.
 // v2 (Kai, 4 Dec 2026: "upload lots of examples of my voice to tune the
 // auto-replies … show how much it changes depending on how many examples"):
 // reads Kai's own examples from desk_voice (own rows), picks the ones most
@@ -47,7 +49,29 @@ type Example = {
   body: string;
   sent_at: string | null;
   hash: string;
+  source?: string;
+  // v5: who wrote a reply sent from the desk (typed / edited / ai), or
+  // "liked" for a suggestion rated "sounds like me". null = imported.
+  how?: string | null;
 };
+type Feedback = {
+  kind: string;
+  prompt: string | null;
+  suggestion: string;
+  verdict: "good" | "bad";
+  note: string | null;
+};
+
+// v5 (Kai, 7 Dec 2026: "learn from what i send … whether i write it myself
+// or have an auto generation"): what Kai wrote or changed counts most,
+// suggestions sent unchanged least (else the model just copies itself).
+const WEIGHT: Record<string, number> = {
+  edited: 1.6,
+  typed: 1.4,
+  liked: 1.2,
+  ai: 0.5,
+};
+const weight = (e: Example) => WEIGHT[e.how ?? ""] ?? 1;
 
 const words = (s: string) =>
   new Set(
@@ -63,7 +87,12 @@ const STOP = new Set(
 
 // Up to `max` examples: the closest to what's being answered, then the
 // most recent.
-function pick(pool: Example[], about: string, max = 80): Example[] {
+function pick(
+  pool: Example[],
+  about: string,
+  max = 80,
+  prefer?: string,
+): Example[] {
   if (pool.length <= max) return pool;
   const want = words(about);
   const scored = pool
@@ -71,14 +100,24 @@ function pick(pool: Example[], about: string, max = 80): Example[] {
       const have = words(`${e.prompt ?? ""} ${e.body}`);
       let hit = 0;
       for (const w of want) if (have.has(w)) hit++;
-      return { e, i, score: want.size ? hit / Math.sqrt(have.size + 4) : 0 };
+      const base = want.size ? hit / Math.sqrt(have.size + 4) : 0;
+      return {
+        e,
+        i,
+        score: base * weight(e) * (prefer && e.source === prefer ? 1.5 : 1),
+      };
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.round(max * 0.6));
   const chosen = new Set(scored.map((x) => x.e.hash));
+  // Most recent, Kai's own words before suggestions he sent unchanged.
   const recent = [...pool]
-    .sort((a, b) => (b.sent_at ?? "").localeCompare(a.sent_at ?? ""))
+    .sort(
+      (a, b) =>
+        Number(a.how === "ai") - Number(b.how === "ai") ||
+        (b.sent_at ?? "").localeCompare(a.sent_at ?? ""),
+    )
     .filter((e) => !chosen.has(e.hash))
     .slice(0, max - chosen.size);
   return [...scored.map((x) => x.e), ...recent];
@@ -98,6 +137,38 @@ ${list
 Copy ${K}'s style from these examples: length, capitals, punctuation, emoji, greetings, sign-offs, the words ${K} uses. They beat any general guidance below about style.
 
 `;
+}
+
+// Suggestions Kai rated "doesn't sound like me", and every note he left.
+function feedbackText(list: Feedback[], kind: string, K = "Kai") {
+  const misses = list
+    .filter((f) => f.verdict === "bad" && f.kind === kind)
+    .slice(0, 12);
+  const notes = [
+    ...new Set(list.map((f) => clip(f.note, 200)).filter(Boolean)),
+  ].slice(0, 25);
+  if (!misses.length && !notes.length) return "";
+  return `${
+    misses.length
+      ? `Earlier suggestions ${K} said do NOT sound like ${K} (don't write like these):
+
+${misses
+  .map(
+    (f) =>
+      `${f.prompt ? `Them: ${clip(f.prompt, 200)}\n` : ""}Suggested: ${clip(f.suggestion, 400)}${f.note ? `\nWhy not: ${clip(f.note, 200)}` : ""}`,
+  )
+  .join("\n---\n")}
+
+`
+      : ""
+  }${
+    notes.length
+      ? `${K}'s own notes on how ${K} writes (follow these):
+${notes.map((n) => `- ${n}`).join("\n")}
+
+`
+      : ""
+  }`;
 }
 
 async function ask(key: string, prompt: string, maxTokens = 300) {
@@ -167,13 +238,41 @@ Deno.serve(async (req) => {
     for (let page = 0; page < 3; page++) {
       const { data, error } = await asUser
         .from("desk_voice")
-        .select("prompt, body, sent_at, hash")
+        .select("prompt, body, sent_at, hash, source, how")
         .order("sent_at", { ascending: false, nullsFirst: false })
         .range(page * 1000, page * 1000 + 999);
       if (error || !data?.length) break; // table not there yet = no examples
       examples.push(...(data as Example[]));
       if (data.length < 1000) break;
     }
+    if (!examples.length) {
+      // Before 0282 (no `how` column yet).
+      const { data } = await asUser
+        .from("desk_voice")
+        .select("prompt, body, sent_at, hash")
+        .order("sent_at", { ascending: false, nullsFirst: false })
+        .limit(3000);
+      examples.push(...((data ?? []) as Example[]));
+    }
+
+    // Kai's ratings of earlier suggestions (newest 80). Liked ones become
+    // examples; misses and notes steer away.
+    const { data: fb } = await asUser
+      .from("desk_voice_feedback")
+      .select("kind, prompt, suggestion, verdict, note")
+      .order("created_at", { ascending: false })
+      .limit(80);
+    const feedback = (fb ?? []) as Feedback[];
+    for (const f of feedback)
+      if (f.verdict === "good")
+        examples.push({
+          prompt: f.prompt,
+          body: f.suggestion,
+          sent_at: null,
+          hash: `fb:${f.suggestion.slice(0, 60)}`,
+          source: f.kind === "email" ? "hub_email" : "hub_chat",
+          how: "liked",
+        });
 
     if (body?.preview) {
       const message = clip(body.preview.message, 600);
@@ -252,7 +351,7 @@ Write the reply ${K} would send. ${RULES}`,
               .join("\n\n---\n\n")
           : `From: ${e.from_name ?? ""} <${e.from_email ?? ""}>\n\n${e.snippet ?? ""}`;
 
-      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40), K)}You're writing an email reply for ${who.intro}. The examples above are ${K}'s chat messages: use them for ${K}'s tone and words, but this is an email, so write in full sentences.
+      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40, "hub_email"), K)}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. The examples above are mostly ${K}'s chat messages (some are emails ${K} sent): use them for ${K}'s tone and words, but this is an email, so write in full sentences.
 
 The email ${K} is answering (subject "${clip(e.subject, 200)}"):
 
@@ -311,7 +410,15 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
       .slice(-3)
       .map((m) => m.body ?? "")
       .join(" ");
-    const prompt = `${examplesText(pick(examples, about), K)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
+    const prompt = `${examplesText(
+      pick(
+        examples.filter((x) => x.source !== "hub_email"),
+        about,
+        80,
+        "hub_chat",
+      ),
+      K,
+    )}${feedbackText(feedback, "chat", K)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
 
 ${lines}
 
