@@ -41,6 +41,9 @@ export type DeskChat = {
   unread: number;
   tag: string | null;
   at: string | null;
+  // Last message from you / from them (for today's progress bar).
+  mineAt?: string | null;
+  theirsAt?: string | null;
   preview: string | null;
   flag: string | null;
   reason: string | null;
@@ -121,7 +124,9 @@ export function Desk({
   outbox = [],
   wrongAccount = null,
   chatTeams = [],
+  sentEmails = [],
 }: {
+  sentEmails?: { msg: string; at: string }[];
   chatTeams?: { id: string; name: string }[];
   outbox?: OutboxItem[];
   wrongAccount?: { account: string; home: string | null } | null;
@@ -242,8 +247,10 @@ export function Desk({
 
   const openActions = actions.filter((a) => !done.has(a.id));
   const overdue = openActions.filter((a) => Date.parse(a.dueAt) < now).length;
-  const keptChats = chats.filter((c) => c.tag !== "other" && c.unread > 0);
-  const repliedChats = chats.filter((c) => c.tag !== "other" && !c.unread);
+  const waiting = (c: DeskChat) =>
+    c.unread > 0 || (!!c.theirsAt && (!c.mineAt || c.theirsAt > c.mineAt));
+  const keptChats = chats.filter((c) => c.tag !== "other" && waiting(c));
+  const repliedChats = chats.filter((c) => c.tag !== "other" && !waiting(c));
   const otherChats = chats.filter((c) => c.tag === "other" && c.unread > 0);
 
   const dueToday = openActions.filter(
@@ -308,6 +315,20 @@ export function Desk({
   }, [toast]);
 
   const inbox = emails.filter((e) => !gone.has(e.msg_id));
+
+  // Today's replies (Kai, 7 Dec 2026: "a progress bar … how many I still
+  // have to reply to for the day"). Emails: what arrived today and is still
+  // on the desk, plus what you replied to from the desk today. Chats: sorted
+  // chats where they wrote today; replied once yours is the latest.
+  const isToday = (iso?: string | null) => !!iso && dayKey(iso, tz) === today;
+  const emailsDone = new Set(
+    sentEmails.filter((s) => isToday(s.at)).map((s) => s.msg),
+  ).size;
+  const emailsLeft = inbox.filter((e) => isToday(e.received_at)).length;
+  const chatsToday = chats.filter(
+    (c) => c.tag && c.tag !== "other" && isToday(c.theirsAt),
+  );
+  const chatsDone = chatsToday.filter((c) => !waiting(c)).length;
 
   // Kai, 6 Dec 2026: "look more modern, looks like a mid two thousands flash
   // game atm". Clean cards on a soft grey background (was a wooden desk with
@@ -622,6 +643,7 @@ export function Desk({
             tint="bg-pink/10 text-pink-ink"
             title="Inbox"
             count={inbox.length}
+            progress={{ done: emailsDone, total: emailsDone + emailsLeft }}
             more={{
               href: "https://mail.google.com/mail/u/0/#inbox",
               label: "Gmail",
@@ -708,6 +730,7 @@ export function Desk({
             tint="bg-[#2f7cf6]/10 text-[#2f7cf6]"
             title="Chats"
             count={keptChats.length}
+            progress={{ done: chatsDone, total: chatsToday.length }}
             more={{ href: "/chats", label: "Open" }}
           >
             <Scroll>
@@ -865,8 +888,10 @@ function Card({
   count,
   note,
   more,
+  progress,
   children,
 }: {
+  progress?: { done: number; total: number };
   icon: React.ReactNode;
   tint: string;
   title: string;
@@ -913,8 +938,33 @@ function Card({
             </Link>
           ))}
       </div>
+      {progress && progress.total > 0 && <ReplyBar {...progress} />}
       {children}
     </section>
+  );
+}
+
+// How many of today's replies are done (fills as you reply).
+function ReplyBar({ done, total }: { done: number; total: number }) {
+  const left = total - done;
+  const all = left <= 0;
+  return (
+    <div className="shrink-0 px-4 pb-2">
+      <div className="flex items-baseline justify-between text-[11px] text-stone-500">
+        <span className={all ? "font-semibold text-cyan-700" : ""}>
+          {all ? "All replied for today" : `${left} left to reply to today`}
+        </span>
+        <span>
+          {done} of {total} replied
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100">
+        <div
+          className={`h-full rounded-full transition-all ${all ? "bg-cyan" : "bg-pink"}`}
+          style={{ width: `${Math.round((done / total) * 100)}%` }}
+        />
+      </div>
+    </div>
   );
 }
 

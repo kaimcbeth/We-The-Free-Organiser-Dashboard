@@ -49,6 +49,7 @@ export default async function DeskPage() {
     { data: me },
     { data: outbox },
     { data: guard },
+    { data: sentEmails },
   ] = await Promise.all([
     supabase
       .from("desk_links")
@@ -73,12 +74,12 @@ export default async function DeskPage() {
     supabase
       .from("beeper_chats")
       .select(
-        "chat_id, title, network, unread, tag, last_activity, preview, preview_mine",
+        "chat_id, title, network, unread, tag, last_activity, preview, preview_mine, last_mine_at, last_theirs_at",
       )
       // Unread, plus kept chats you've replied to in the last day (Kai,
       // 7 Dec 2026: a chat vanished from the desk once he answered it).
       .or(
-        `unread.gt.0,and(tag.in.(organiser,local,team),last_mine_at.gt.${new Date(now - 864e5).toISOString()})`,
+        `unread.gt.0,and(tag.in.(organiser,local,team),last_mine_at.gt.${new Date(now - 864e5).toISOString()}),and(tag.in.(organiser,local,team),last_theirs_at.gt.${new Date(now - 36 * 3600e3).toISOString()})`,
       )
       .order("last_activity", { ascending: false, nullsFirst: false })
       .limit(200),
@@ -105,6 +106,13 @@ export default async function DeskPage() {
       .from("desk_links")
       .select("home_account, wrong_account, wrong_account_at")
       .maybeSingle(),
+    // Emails replied to from the desk lately, for today's progress bar.
+    supabase
+      .from("desk_outbox")
+      .select("msg_id, created_at")
+      .in("mode", ["send", "forward"])
+      .is("error", null)
+      .gte("created_at", new Date(now - 36 * 3600e3).toISOString()),
   ]);
 
   // Actions: overdue first, then due in the next 7 days, across Sydney, RSL
@@ -167,6 +175,8 @@ export default async function DeskPage() {
       unread: c.unread,
       tag: c.tag,
       at: c.last_activity,
+      mineAt: c.last_mine_at,
+      theirsAt: c.last_theirs_at,
       preview: c.preview_mine ? null : c.preview,
       flag: current ? f.flag : null,
       reason: current ? f.flag_reason : null,
@@ -199,6 +209,10 @@ export default async function DeskPage() {
           ? { lastSeenAt: beeper.last_seen_at, ok: beeper.beeper_ok }
           : null
       }
+      sentEmails={(sentEmails ?? []).map((o) => ({
+        msg: o.msg_id,
+        at: o.created_at,
+      }))}
       outbox={(outbox ?? []).map((o) => ({
         id: o.id,
         mode: o.mode,

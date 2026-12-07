@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: a progress bar on the Inbox and Chats cards shows how many of today's emails and chats you've replied to and how many are left.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: chat replies work like email now. The grey suggestion goes in with Tab or Space, the paper aeroplane sends what's in the box as is, Write it turns a quick note into a message, and Change it / Modify asks the AI for changes before you send.",
       },
       {
