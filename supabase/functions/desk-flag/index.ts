@@ -7,6 +7,11 @@
 // pg_cron `desk-flag` (new chats arrive without a sync). verify_jwt off: it
 // only ever reads what hasn't been flagged yet (desk_flag_queue), so calling
 // it again costs nothing.
+// v8 (7 Dec 2026, Kai: "$10 … got used up super quickly"): runs on Claude
+// Haiku (DESK_FLAG_MODEL, not ANTHROPIC_MODEL, which is Opus for writing),
+// with thinking off; stamps desk_links.flag_run_at before each run and
+// flag_fail_at when the API fails, which desk_flag_queue uses to wait 3 min
+// between runs and 30 min after a failure (0291).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { whoIs, type Who } from "./who.ts";
@@ -94,8 +99,9 @@ async function judge(key: string, item: Item, now: string, who: Who) {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
+      model: Deno.env.get("DESK_FLAG_MODEL") ?? "claude-haiku-5-5",
       max_tokens: 4000,
+      thinking: { type: "disabled" },
       messages: [
         { role: "user", content: prompt(item.emails, item.chats, now, who) },
       ],
@@ -198,8 +204,18 @@ Deno.serve(async (req) => {
 
   const done: Record<string, { emails: number; chats: number }> = {};
   for (const item of queue) {
+    await supabase
+      .from("desk_links")
+      .update({ flag_run_at: new Date().toISOString() })
+      .eq("user_id", item.user_id);
     const v = await judge(key, item, now, await whoIs(supabase, item.user_id));
-    if (!v) continue;
+    if (!v) {
+      await supabase
+        .from("desk_links")
+        .update({ flag_fail_at: new Date().toISOString() })
+        .eq("user_id", item.user_id);
+      continue;
+    }
     const { error: e } = await supabase.rpc("desk_save_flags", {
       p_user: item.user_id,
       p_emails: v.emails,
