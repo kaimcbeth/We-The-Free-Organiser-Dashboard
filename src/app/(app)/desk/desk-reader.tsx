@@ -321,6 +321,17 @@ function EmailReply({ email }: { email: DeskEmail }) {
   // Suggested reply as grey text in the empty box, like chats (Kai, 7 Dec
   // 2026). Tab or Space puts it in.
   const [suggestion, setSuggestion] = useState("");
+  // The box holds the suggestion (Tab/Space): the pink button then opens it
+  // for AI changes instead of treating it as a note (Kai, 7 Dec 2026: "use
+  // the autoreply as a base but have ai writing modification").
+  const [based, setBased] = useState(false);
+  const changeBox = useRef<HTMLInputElement>(null);
+  function startChanging(text: string) {
+    setDraft(text);
+    setAsk("");
+    setBased(false);
+    setTimeout(() => changeBox.current?.focus(), 50);
+  }
   const [change, setChange] = useState("");
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -583,11 +594,15 @@ function EmailReply({ email }: { email: DeskEmail }) {
           <div className="flex items-end gap-2">
             <textarea
               value={ask}
-              onChange={(e) => setAsk(e.target.value)}
+              onChange={(e) => {
+                setAsk(e.target.value);
+                if (!e.target.value) setBased(false);
+              }}
               onKeyDown={(e) => {
                 if (ghost && (e.key === "Tab" || e.key === " ")) {
                   e.preventDefault();
                   setAsk(suggestion);
+                  setBased(true);
                 } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   write("new");
@@ -606,12 +621,22 @@ function EmailReply({ email }: { email: DeskEmail }) {
             <div className="flex flex-col items-center gap-2">
               <button
                 type="button"
-                disabled={busy || !ask.trim()}
-                onClick={() => write("new")}
-                title="Write it with AI from what you typed"
+                disabled={busy || (!ask.trim() && !ghost)}
+                onClick={() =>
+                  ghost
+                    ? startChanging(suggestion)
+                    : based
+                      ? startChanging(ask)
+                      : write("new")
+                }
+                title={
+                  ghost || based
+                    ? "Keep this reply and tell the AI what to change"
+                    : "Write it with AI from what you typed"
+                }
                 className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
               >
-                {busy ? "Writing…" : "Write it"}
+                {busy ? "Writing…" : ghost || based ? "Change it" : "Write it"}
               </button>
               <button
                 type="button"
@@ -628,9 +653,12 @@ function EmailReply({ email }: { email: DeskEmail }) {
             </div>
           </div>
           <p className="text-[11px] text-stone-400">
-            {ghost ? "Tab or Space to use the suggestion. " : ""}
-            Write it turns your note into an email; the aeroplane sends exactly
-            what you typed.
+            {ghost
+              ? "Tab or Space to use the suggestion as it is, or Change it to ask the AI for changes. "
+              : based
+                ? "Change it lets you tell the AI what to add or change. "
+                : "Write it turns your note into an email. "}
+            The aeroplane sends exactly what&apos;s in the box.
           </p>
         </>
       ) : (
@@ -652,7 +680,8 @@ function EmailReply({ email }: { email: DeskEmail }) {
                   write("change");
                 }
               }}
-              placeholder="Change it: e.g. shorter, warmer, add that I'm away next week"
+              ref={changeBox}
+              placeholder="Tell the AI what to change: e.g. add a bit more about the venue, shorter, warmer"
               className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm placeholder:text-stone-400 focus:border-navy/40 focus:outline-none"
             />
             <button

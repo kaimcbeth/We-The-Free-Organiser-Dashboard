@@ -50,6 +50,10 @@ export const CHANGELOG: Release[] = [
     title: "Reply to emails from My desk",
     changes: [
       {
+        level: "god",
+        text: "My desk emails: like the grey suggested reply but want more in it? Press Change it, then tell the AI what to add or change (Redo as often as you like) before sending.",
+      },
+      {
         level: "regional_lead",
         text: "My desk is now a tab in the Hub for Regional Support Leads and Community Managers: your own email, calendar, chats and actions due on one wide page. Setup on the desk connects your Gmail.",
       },
