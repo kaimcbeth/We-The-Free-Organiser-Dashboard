@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-07a";
+export const DESK_SCRIPT_VERSION = "2026-12-07b";
 
 export function deskScript({
   url,
@@ -121,7 +121,7 @@ function emails() {
         return {
           from: u.getFrom(),
           at: u.getDate().toISOString(),
-          body: u.getPlainBody().replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").slice(0, 20000),
+          body: u.getPlainBody().replace(/\\r/g, "").replace(/\\n{3,}/g, "\\n\\n").slice(0, 20000),
         };
       }),
     });
