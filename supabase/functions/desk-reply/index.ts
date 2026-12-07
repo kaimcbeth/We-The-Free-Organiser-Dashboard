@@ -3,7 +3,8 @@
 // the chat and then hit enter to send"). Returns one short reply in Kai's
 // voice from the chat's recent messages. Nothing is sent from here: the desk
 // shows it as grey text, Kai accepts it with Tab, then sends it himself.
-// God accounts only (the desk is God only). verify_jwt on.
+// God, Community Managers and RSLs (0280; v5, 7 Dec 2026: prompts use the
+// person's own name and role from who.ts). verify_jwt on.
 // Needs ANTHROPIC_API_KEY; optional DESK_REPLY_MODEL (default Sonnet).
 //
 // v2 (Kai, 4 Dec 2026: "upload lots of examples of my voice to tune the
@@ -26,6 +27,7 @@
 // {email: {msg, instruction, forward: "to"}} writes a note for a forward.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { whoIs, type Who } from "./who.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -82,18 +84,18 @@ function pick(pool: Example[], about: string, max = 80): Example[] {
   return [...scored.map((x) => x.e), ...recent];
 }
 
-function examplesText(list: Example[]) {
+function examplesText(list: Example[], K = "Kai") {
   if (!list.length) return "";
-  return `Real examples of how Kai writes (the message he was answering, then his reply):
+  return `Real examples of how ${K} writes (the message ${K} was answering, then ${K}'s reply):
 
 ${list
   .map(
     (e) =>
-      `${e.prompt ? `Them: ${clip(e.prompt, 300)}\n` : ""}Kai: ${e.body.slice(0, 500)}`,
+      `${e.prompt ? `Them: ${clip(e.prompt, 300)}\n` : ""}${K}: ${e.body.slice(0, 500)}`,
   )
   .join("\n---\n")}
 
-Copy Kai's style from these examples: length, capitals, punctuation, emoji, greetings, sign-offs, the words he uses. They beat any general guidance below about style.
+Copy ${K}'s style from these examples: length, capitals, punctuation, emoji, greetings, sign-offs, the words ${K} uses. They beat any general guidance below about style.
 
 `;
 }
@@ -126,7 +128,8 @@ async function ask(key: string, prompt: string, maxTokens = 300) {
   return text === "NONE" ? "" : text.slice(0, maxTokens > 300 ? 8000 : 1000);
 }
 
-const RULES = `Usually one or two short sentences, like a real text. Australian spelling. No em dashes. Don't promise things, dates or money Kai hasn't already agreed to; if it needs his decision, acknowledge and say he'll get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
+const rules = (K: string) =>
+  `Usually one or two short sentences, like a real text. Australian spelling. No em dashes. Don't promise things, dates or money ${K} hasn't already agreed to; if it needs ${K}'s decision, acknowledge and say ${K} will get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -144,12 +147,18 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "Not set up." }, 500);
 
-    const { data: me } = await asUser
+    const { data: allowed } = await asUser
       .from("organisers")
-      .select("access")
+      .select("id")
       .eq("id", user.id)
+      .or(
+        "access.in.(god,community_manager,regional_lead),lead_region_id.not.is.null",
+      )
       .maybeSingle();
-    if (me?.access !== "god") return json({ error: "Not allowed." }, 403);
+    if (!allowed) return json({ error: "Not allowed." }, 403);
+    const who: Who = await whoIs(asUser, user.id);
+    const K = who.first;
+    const RULES = rules(K);
 
     const body = await req.json();
 
@@ -181,11 +190,11 @@ Deno.serve(async (req) => {
           const used = pick(shuffled.slice(0, n), message);
           const reply = await ask(
             key,
-            `${examplesText(used)}You're writing a suggested reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). Someone has just sent him this:
+            `${examplesText(used, K)}You're writing a suggested reply for ${who.intro}. Someone has just sent ${K} this:
 
 Them: ${message}
 
-Write the reply Kai would send. ${RULES}`,
+Write the reply ${K} would send. ${RULES}`,
           );
           return { n, used: used.length, reply: reply ?? "" };
         }),
@@ -204,7 +213,9 @@ Write the reply Kai would send. ${RULES}`,
       // empty box, like chats). forward: a short note on top of a forward.
       const suggest = body.email.suggest === true;
       const forwardTo =
-        typeof body.email.forward === "string" ? clip(body.email.forward, 300) : "";
+        typeof body.email.forward === "string"
+          ? clip(body.email.forward, 300)
+          : "";
       if (!msg) return json({ error: "No email." }, 400);
       if (!suggest && !instruction && !draft)
         return json({ error: "Say what you want to tell them." }, 400);
@@ -241,23 +252,23 @@ Write the reply Kai would send. ${RULES}`,
               .join("\n\n---\n\n")
           : `From: ${e.from_name ?? ""} <${e.from_email ?? ""}>\n\n${e.snippet ?? ""}`;
 
-      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40))}You're writing an email reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). The examples above are his chat messages: use them for his tone and words, but this is an email, so write in full sentences.
+      const prompt = `${examplesText(pick(examples, `${instruction} ${e.snippet ?? ""}`, 40), K)}You're writing an email reply for ${who.intro}. The examples above are ${K}'s chat messages: use them for ${K}'s tone and words, but this is an email, so write in full sentences.
 
-The email he's answering (subject "${clip(e.subject, 200)}"):
+The email ${K} is answering (subject "${clip(e.subject, 200)}"):
 
 ${thread}
 
 ${
   draft
-    ? `Kai's current draft:\n\n${draft}\n\nChange the draft as Kai asks: "${instruction}". Keep everything else as it is.`
+    ? `${K}'s current draft:\n\n${draft}\n\nChange the draft as ${K} asks: "${instruction}". Keep everything else as it is.`
     : suggest
-      ? `Kai hasn't said anything yet. Write the reply he'd most likely send: a short acknowledgement or answer using only what's in the email. If it needs his decision or facts he hasn't given, acknowledge it and say he'll get back to them. If the email needs no reply (newsletters, receipts, notifications, automated messages), reply with exactly: NONE`
+      ? `${K} hasn't said anything yet. Write the reply ${K} would most likely send: a short acknowledgement or answer using only what's in the email. If it needs ${K}'s decision or facts ${K} hasn't given, acknowledge it and say ${K} will get back to them. If the email needs no reply (newsletters, receipts, notifications, automated messages), reply with exactly: NONE`
       : forwardTo
-        ? `Kai is forwarding this email to ${forwardTo}. What he wants to say to them, in his own quick words: "${instruction}"\n\nTurn that into the short note that goes on top of the forward (greet them by first name if the address gives it, else "Hi,"). Write to ${forwardTo}, not to the sender.`
-        : `What Kai wants to say, in his own quick words: "${instruction}"\n\nTurn that into the reply he'd send.`
+        ? `${K} is forwarding this email to ${forwardTo}. What ${K} wants to say to them, in ${K}'s own quick words: "${instruction}"\n\nTurn that into the short note that goes on top of the forward (greet them by first name if the address gives it, else "Hi,"). Write to ${forwardTo}, not to the sender.`
+        : `What ${K} wants to say, in ${K}'s own quick words: "${instruction}"\n\nTurn that into the reply ${K} would send.`
 }
 
-Rules: say what Kai asked for, nothing more. Don't add facts, dates, promises, offers or questions he didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "Kai" underneath. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
+Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, offers or questions ${K} didn't give. Greet them by first name (e.g. "Hi Neil,"), keep it warm, clear and short (usually 2 to 5 sentences), then sign off on its own line with something like "Cheers," and "${K}" underneath. Australian spelling. No em dashes. No subject line. Reply with only the email text.`;
 
       const reply = await ask(key, prompt, 1200);
       if (suggest) return json({ reply: reply ?? "" });
@@ -287,15 +298,11 @@ Rules: say what Kai asked for, nothing more. Don't add facts, dates, promises, o
     // Nothing to answer when Kai spoke last.
     if (msgs[msgs.length - 1].is_mine) return json({ reply: "" });
 
-    const who: Record<string, string> = {
-      organiser: "a regional organiser Kai supports",
-      team: "the We The Free staff team",
-      local: "Kai's local Sydney team",
-    };
+    const tagOf = who.tags;
     const lines = msgs
       .map(
         (m) =>
-          `${m.is_mine ? "Kai" : clip(m.sender_name, 40) || "Them"}: ${clip(m.body, 600) || (m.has_attachment ? "[attachment]" : "")}`,
+          `${m.is_mine ? K : clip(m.sender_name, 40) || "Them"}: ${clip(m.body, 600) || (m.has_attachment ? "[attachment]" : "")}`,
       )
       .join("\n");
 
@@ -304,11 +311,11 @@ Rules: say what Kai asked for, nothing more. Don't add facts, dates, promises, o
       .slice(-3)
       .map((m) => m.body ?? "")
       .join(" ");
-    const prompt = `${examplesText(pick(examples, about))}You're writing a suggested reply for Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). This is his ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && who[chat.tag] ? ` with ${who[chat.tag]}` : ""}.
+    const prompt = `${examplesText(pick(examples, about), K)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
 
 ${lines}
 
-Write the next message Kai would send. Match how Kai writes. ${RULES}`;
+Write the next message ${K} would send. Match how ${K} writes. ${RULES}`;
 
     const reply = await ask(key, prompt);
     if (reply === null) return json({ error: "No suggestion right now." }, 502);

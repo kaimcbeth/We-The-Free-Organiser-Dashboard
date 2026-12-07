@@ -50,6 +50,14 @@ export const CHANGELOG: Release[] = [
     title: "Reply to emails from My desk",
     changes: [
       {
+        level: "regional_lead",
+        text: "My desk is now a tab in the Hub for Regional Support Leads and Community Managers: your own email, calendar, chats and actions due on one wide page. Setup on the desk connects your Gmail.",
+      },
+      {
+        level: "god",
+        text: "My desk's top row now shows what's pressing beside the day at a glance: next up, overdue actions, due today and unread.",
+      },
+      {
         level: "god",
         text: "My desk emails: type a reply and send it as is with the paper aeroplane, or press Write it to have it written for you. A suggested reply shows in grey (Tab or Space to use it). CC anyone, or Forward the email with a note. Emails read properly now: paragraphs kept, links show their words, image addresses hidden. Needs the updated desk script (Setup).",
       },

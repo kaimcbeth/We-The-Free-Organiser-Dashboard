@@ -17,6 +17,7 @@ import { loadRegionChoices } from "@/lib/rsl-teams";
 import { signPhotos } from "@/lib/photos";
 import { Avatar } from "@/components/avatar";
 import { NavLinks } from "./nav-links";
+import { showDeskTab } from "@/lib/desk";
 import { PinsProvider } from "@/components/nav-pins-context";
 import { EventsViewSwitch } from "./events-view-switch";
 import { InsightsViewSwitch } from "./insights-view-switch";
@@ -218,6 +219,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </div>
             <NavLinks
               openTasks={openTasks ?? 0}
+              desk={showDeskTab(organiser)}
               isGod={isGlobal(organiser.role)}
             />
           </header>

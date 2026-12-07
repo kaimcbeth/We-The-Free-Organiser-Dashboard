@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -151,17 +151,37 @@ export function Desk({
   // Landing page cookie + fresh data every minute while the tab is open.
   useEffect(() => {
     document.cookie = DESK_COOKIE;
-    // The desk covers the whole window, so the page behind mustn't scroll.
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const id = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, 60_000);
-    return () => {
-      clearInterval(id);
-      document.body.style.overflow = prev;
-    };
+    return () => clearInterval(id);
   }, [router]);
+
+  // On a computer the desk fills the window under the Hub's top bar and the
+  // cards scroll inside themselves (Kai, 7 Dec 2026: "keep it desktop
+  // dimensions"). Phones and tablets just stack.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      if (window.innerWidth < 1024) {
+        el.style.height = "";
+        return;
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.max(620, window.innerHeight - top - 12)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    const header = document.querySelector("header");
+    if (header) ro.observe(header);
+    return () => {
+      window.removeEventListener("resize", fit);
+      ro.disconnect();
+    };
+  }, []);
 
   function dismiss(kind: "email" | "chat", id: string) {
     setHidden((h) => new Set(h).add(`${kind}:${id}`));
@@ -215,6 +235,14 @@ export function Desk({
   const overdue = openActions.filter((a) => Date.parse(a.dueAt) < now).length;
   const keptChats = chats.filter((c) => c.tag !== "other");
   const otherChats = chats.filter((c) => c.tag === "other");
+
+  const dueToday = openActions.filter(
+    (a) => Date.parse(a.dueAt) >= now && dayKey(a.dueAt, tz) === today,
+  ).length;
+  const nextUp = todays.find(
+    (e) => !e.all_day && Date.parse(e.ends_at ?? e.starts_at) > now,
+  );
+  const unreadChats = keptChats.reduce((n, c) => n + (c.unread ?? 0), 0);
 
   const emailLive =
     link?.lastSeenAt && now - Date.parse(link.lastSeenAt) < 20 * 60_000;
@@ -277,74 +305,75 @@ export function Desk({
   // whole window (its own slim bar replaces the Hub's header); on a computer
   // the four cards scroll inside themselves, on a phone they stack.
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[#f3f4f7] text-navy">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-black/5 bg-white px-4 py-2.5 sm:px-6">
-        <h1 className="flex items-baseline gap-2">
-          <span className="text-lg font-bold tracking-tight">My desk</span>
-          <span className="text-sm text-stone-500">
-            {dayName(new Date(now).toISOString(), tz)}
-          </span>
-        </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
-          <Status
-            live={!!emailLive}
-            label="Email"
-            detail={
-              link?.error
-                ? "script hit a problem"
-                : link?.lastSeenAt
-                  ? ago(link.lastSeenAt, now)
-                  : "not set up"
-            }
-          />
-          <Status
-            live={!!chatsLive}
-            label="Chats"
-            detail={
-              beeper?.lastSeenAt ? ago(beeper.lastSeenAt, now) : "not set up"
-            }
-          />
-          <span className="hidden h-4 w-px bg-stone-200 sm:block" />
-          <button
-            type="button"
-            onClick={() => setSetup(true)}
-            className="font-medium hover:text-navy"
-          >
-            Setup
-          </button>
-          <button
-            type="button"
-            onClick={() => setVoice(true)}
-            className="font-medium hover:text-navy"
-          >
-            My voice
-          </button>
-          <Link
-            href="/"
-            className="rounded-full bg-navy px-3 py-1 font-semibold text-white hover:bg-navy/90"
-          >
-            Hub
-          </Link>
-        </div>
-      </header>
+    // Inside the Hub now (Kai, 7 Dec 2026: "a section IN the hub"), as wide
+    // as the window rather than the Hub's narrow column.
+    <div
+      ref={box}
+      className="ml-[calc(50%-min(calc(50vw-0.75rem),900px))] flex w-[min(calc(100vw-1.5rem),1800px)] flex-col text-navy"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl bg-[#f3f4f7] p-3 ring-1 ring-black/5 sm:p-4 lg:overflow-hidden">
+        <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-1">
+          <h1 className="flex items-baseline gap-2">
+            <span className="text-lg font-bold tracking-tight">My desk</span>
+            <span className="text-sm text-stone-500">
+              {dayName(new Date(now).toISOString(), tz)}
+            </span>
+          </h1>
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
+            <Status
+              live={!!emailLive}
+              label="Email"
+              detail={
+                link?.error
+                  ? "script hit a problem"
+                  : link?.lastSeenAt
+                    ? ago(link.lastSeenAt, now)
+                    : "not set up"
+              }
+            />
+            <Status
+              live={!!chatsLive}
+              label="Chats"
+              detail={
+                beeper?.lastSeenAt ? ago(beeper.lastSeenAt, now) : "not set up"
+              }
+            />
+            <span className="hidden h-4 w-px bg-stone-200 sm:block" />
+            <button
+              type="button"
+              onClick={() => setSetup(true)}
+              className="font-medium hover:text-navy"
+            >
+              Setup
+            </button>
+            <button
+              type="button"
+              onClick={() => setVoice(true)}
+              className="font-medium hover:text-navy"
+            >
+              My voice
+            </button>
+          </div>
+        </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5 lg:overflow-hidden">
-        {/* Pressing: a strip of small cards along the top. */}
-        <section aria-label="Pressing" className="shrink-0">
-          <div className="mb-2 flex items-center gap-2 px-1">
-            <span className="h-2 w-2 rounded-full bg-pink" />
-            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">
-              Pressing
-            </h2>
-            {pressing.length > 0 && (
-              <span className="rounded-full bg-pink px-1.5 text-[11px] font-bold text-white">
+        {/* Top row (Kai, 7 Dec 2026: "not using that space at the top
+            well"): pressing cards on the left, the day at a glance filling
+            the rest. */}
+        <section
+          aria-label="Pressing and at a glance"
+          className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-stretch"
+        >
+          <div className="flex min-w-0 gap-3 overflow-x-auto pb-1 lg:max-w-[60%]">
+            <div className="flex w-24 shrink-0 flex-col justify-center rounded-xl bg-pink px-3 py-2.5 text-white shadow-sm">
+              <span className="text-3xl font-black leading-none">
                 {pressing.length}
               </span>
-            )}
-          </div>
-          <div className="flex gap-3 overflow-x-auto pb-1">
+              <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em]">
+                Pressing
+              </span>
+            </div>
             {pressing.length === 0 ? (
-              <p className="rounded-xl bg-white px-4 py-3 text-sm text-stone-500 shadow-sm ring-1 ring-black/5">
+              <p className="flex items-center rounded-xl bg-white px-4 py-3 text-sm text-stone-500 shadow-sm ring-1 ring-black/5">
                 Nothing pressing right now.
               </p>
             ) : (
@@ -385,6 +414,42 @@ export function Desk({
                 </div>
               ))
             )}
+          </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+            <Glance
+              label="Next up"
+              big={
+                nextUp
+                  ? nextUp.all_day
+                    ? "All day"
+                    : Date.parse(nextUp.starts_at) <= now
+                      ? "Now"
+                      : time(nextUp.starts_at, tz)
+                  : "Clear"
+              }
+              small={
+                nextUp ? nextUp.title : "Nothing else in your calendar today"
+              }
+              tone="cyan"
+            />
+            <Glance
+              label="Overdue actions"
+              big={String(overdue)}
+              small={overdue ? "Oldest first in Actions due" : "All caught up"}
+              tone={overdue ? "red" : "plain"}
+            />
+            <Glance
+              label="Due today"
+              big={String(dueToday)}
+              small={`${openActions.length} due this week`}
+              tone="yellow"
+            />
+            <Glance
+              label="Unread"
+              big={String(inbox.length + unreadChats)}
+              small={`${inbox.length} email${inbox.length === 1 ? "" : "s"} · ${unreadChats} chat message${unreadChats === 1 ? "" : "s"}`}
+              tone="plain"
+            />
           </div>
         </section>
 
@@ -635,7 +700,7 @@ export function Desk({
       </div>
 
       {toast && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex justify-center px-4">
           <p className="rounded-full bg-navy px-4 py-2 text-sm text-white shadow-lg">
             {toast}
           </p>
@@ -699,7 +764,7 @@ function Modal({
 }) {
   return (
     <div
-      className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-navy/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-navy/40 p-4 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -872,6 +937,38 @@ function ArchiveIcon() {
       <rect x="3" y="4" width="18" height="5" rx="1" />
       <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
     </svg>
+  );
+}
+
+function Glance({
+  label,
+  big,
+  small,
+  tone,
+}: {
+  label: string;
+  big: string;
+  small: string;
+  tone: "cyan" | "red" | "yellow" | "plain";
+}) {
+  const accent = {
+    cyan: "text-cyan-700",
+    red: "text-red-600",
+    yellow: "text-amber-600",
+    plain: "text-navy",
+  }[tone];
+  return (
+    <div className="flex min-w-0 flex-col justify-center rounded-xl bg-white px-4 py-2.5 shadow-sm ring-1 ring-black/5">
+      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-400">
+        {label}
+      </span>
+      <span className={`truncate text-2xl font-black leading-tight ${accent}`}>
+        {big}
+      </span>
+      <span className="truncate text-xs text-stone-500" title={small}>
+        {small}
+      </span>
+    </div>
   );
 }
 

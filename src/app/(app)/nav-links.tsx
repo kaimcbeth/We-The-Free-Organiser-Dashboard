@@ -13,9 +13,18 @@ type NavLink = {
   label: string;
   match: (p: string) => boolean;
   pinned?: boolean;
+  desk?: boolean; // only for people with My desk
 };
 
 const LINKS: NavLink[] = [
+  // My desk as a tab (Kai, 7 Dec 2026), RSLs and Community Managers only.
+  {
+    key: "desk",
+    href: "/desk",
+    label: "My desk",
+    match: (p) => p.startsWith("/desk"),
+    desk: true,
+  },
   {
     key: "events",
     href: "/",
@@ -54,8 +63,10 @@ const LINKS: NavLink[] = [
 
 export function NavLinks({
   openTasks = 0,
+  desk = false,
 }: {
   openTasks?: number;
+  desk?: boolean;
   isGod?: boolean; // FB groups moved to Resources; kept for callers
 }) {
   const path = usePathname();
@@ -79,7 +90,8 @@ export function NavLinks({
   // A pinned page lights up its own tab, not Resources.
   const onPinned = pinned.some((x) => x.match(path));
   const hidden = ctx?.hidden ?? [];
-  const main = LINKS.filter((l) => !l.key || !hidden.includes(l.key));
+  const mine = LINKS.filter((l) => !l.desk || desk);
+  const main = mine.filter((l) => !l.key || !hidden.includes(l.key));
   const saved = preview ?? ctx?.order ?? [];
   const rank = (k: string | undefined, i: number) => {
     const at = k ? saved.indexOf(k) : -1;
@@ -161,12 +173,18 @@ export function NavLinks({
         </button>
       </nav>
       {/* Outside the nav, which doesn't wrap its text. */}
-      {editing && <PinSheet onClose={() => setEditing(false)} />}
+      {editing && <PinSheet links={mine} onClose={() => setEditing(false)} />}
     </>
   );
 }
 
-function PinSheet({ onClose }: { onClose: () => void }) {
+function PinSheet({
+  links,
+  onClose,
+}: {
+  links: NavLink[];
+  onClose: () => void;
+}) {
   const ctx = usePins();
   if (!ctx) return null;
   const { pins, hidden, rsl, toggle, toggleMain, error } = ctx;
@@ -180,28 +198,30 @@ function PinSheet({ onClose }: { onClose: () => void }) {
         to put them in any order.
       </p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-        {LINKS.filter((l) => l.key).map((l) => {
-          const on = !hidden.includes(l.key!);
-          return (
-            <li key={l.key}>
-              <button
-                type="button"
-                onClick={() => toggleMain(l.key!)}
-                aria-pressed={on}
-                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium ring-1 transition-colors ${
-                  on
-                    ? "bg-navy text-white ring-navy"
-                    : "bg-white text-navy ring-stone-200 hover:ring-navy/40"
-                }`}
-              >
-                <PinIcon
-                  className={`h-4 w-4 shrink-0 ${on ? "text-cyan" : "text-stone-400"}`}
-                />
-                {l.label}
-              </button>
-            </li>
-          );
-        })}
+        {links
+          .filter((l) => l.key)
+          .map((l) => {
+            const on = !hidden.includes(l.key!);
+            return (
+              <li key={l.key}>
+                <button
+                  type="button"
+                  onClick={() => toggleMain(l.key!)}
+                  aria-pressed={on}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium ring-1 transition-colors ${
+                    on
+                      ? "bg-navy text-white ring-navy"
+                      : "bg-white text-navy ring-stone-200 hover:ring-navy/40"
+                  }`}
+                >
+                  <PinIcon
+                    className={`h-4 w-4 shrink-0 ${on ? "text-cyan" : "text-stone-400"}`}
+                  />
+                  {l.label}
+                </button>
+              </li>
+            );
+          })}
         {options.map((p) => {
           const on = pins.includes(p.key);
           return (

@@ -7,6 +7,7 @@
 // it again costs nothing.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { whoIs, type Who } from "./who.ts";
 
 type Email = {
   id: string;
@@ -37,13 +38,8 @@ const json = (b: unknown, status = 200) =>
 const clip = (s: string | null | undefined, n: number) =>
   (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-const TAGS: Record<string, string> = {
-  organiser: "a regional organiser Kai supports",
-  team: "the We The Free staff team",
-  local: "Kai's local Sydney team",
-};
-
-function prompt(emails: Email[], chats: Chat[], now: string) {
+function prompt(emails: Email[], chats: Chat[], now: string, who: Who) {
+  const TAGS = who.tags;
   const e = emails
     .map(
       (m) =>
@@ -63,13 +59,13 @@ function prompt(emails: Email[], chats: Chat[], now: string) {
     })
     .join("\n\n");
 
-  return `You're helping Kai McBeth, community manager at We The Free (a grassroots animal rights movement; he runs WTF Sydney and supports organisers across Oceania). It is now ${now}. Below are his unread emails and unread chats. Decide which ones are pressing: things he should deal with today.
+  return `You're helping ${who.intro}. It is now ${now}. Below are ${who.first}'s unread emails and unread chats. Decide which ones are pressing: things ${who.first} should deal with today.
 
 Pressing means at least one of:
 - a deadline soon (today, tomorrow, this week) or something time-sensitive
 - money: payments, invoices, grants, refunds, bank details, donations
 - safety or wellbeing: someone hurt, unsafe, in distress, an incident, police, harassment
-- a real person waiting on him personally for an answer or decision
+- a real person waiting on ${who.first} personally for an answer or decision
 
 Not pressing: newsletters, marketing, notifications, automated emails, receipts that need nothing, group chatter, FYIs, thanks, things that can wait a few days. When unsure, say not pressing. Only use what's written; don't guess.
 
@@ -80,7 +76,7 @@ ${e ? `EMAILS\n\n${e}\n\n` : ""}${c ? `CHATS\n\n${c}` : ""}
 Answer by calling the verdicts tool with every id.`;
 }
 
-async function judge(key: string, item: Item, now: string) {
+async function judge(key: string, item: Item, now: string, who: Who) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -91,7 +87,9 @@ async function judge(key: string, item: Item, now: string) {
     body: JSON.stringify({
       model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
       max_tokens: 4000,
-      messages: [{ role: "user", content: prompt(item.emails, item.chats, now) }],
+      messages: [
+        { role: "user", content: prompt(item.emails, item.chats, now, who) },
+      ],
       tools: [
         {
           name: "verdicts",
@@ -146,9 +144,7 @@ async function judge(key: string, item: Item, now: string) {
   // Anything it skipped counts as not pressing, so it isn't asked again.
   const fill = (ids: string[], got: Verdict[] = []) => {
     const by = new Map(got.map((v) => [v.id, v]));
-    return ids.map(
-      (id) => by.get(id) ?? { id, pressing: false, reason: "" },
-    );
+    return ids.map((id) => by.get(id) ?? { id, pressing: false, reason: "" });
   };
   return {
     emails: fill(
@@ -189,7 +185,7 @@ Deno.serve(async (req) => {
 
   const done: Record<string, { emails: number; chats: number }> = {};
   for (const item of queue) {
-    const v = await judge(key, item, now);
+    const v = await judge(key, item, now, await whoIs(supabase, item.user_id));
     if (!v) continue;
     const { error: e } = await supabase.rpc("desk_save_flags", {
       p_user: item.user_id,

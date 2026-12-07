@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireOrganiser } from "@/lib/organiser";
+import { canUseDesk } from "@/lib/desk";
 import { loadRslTeams } from "@/lib/rsl-teams";
 import { loadMyTasks, loadRegionTasks, loadTeamTasks } from "@/lib/tasks";
 import type { TaskRow } from "@/components/task-card";
@@ -12,16 +13,17 @@ import {
 } from "./desk";
 
 // My desk (Kai, 27 Nov 2026; plan in Project doc claude/my_desk_plan.md;
-// 0273): Kai's own page, his landing page in the Hub. Pressing strip, then
+// 0273): Kai's own page, his landing page in the Hub. Since 7 Dec 2026
+// (0280) every RSL and Community Manager has their own, as a Hub tab. Pressing strip, then
 // Today's calendar · Actions due · Inbox · Chats.
 export default async function DeskPage() {
   const { supabase, user, organiser } = await requireOrganiser();
-  if (organiser.access !== "god")
+  if (!canUseDesk(organiser))
     return (
       <div className="space-y-3">
         <h1 className="text-2xl font-bold">My desk</h1>
         <p className="text-sm text-stone-600">
-          This page is just for Kai.{" "}
+          My desk is for Regional Support Leads and Community Managers.{" "}
           <Link href="/" className="underline">
             Back to Events
           </Link>

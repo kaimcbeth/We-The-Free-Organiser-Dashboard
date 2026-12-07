@@ -46,7 +46,7 @@ function Frame({
   }, [onClose]);
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center bg-navy/40 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/40 p-3 backdrop-blur-sm sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
