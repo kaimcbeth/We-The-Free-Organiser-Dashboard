@@ -129,7 +129,7 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "regional_lead",
-        text: "Summarise a chat: the past day, week or month in a few lines, with anything waiting on you. Add to agenda is gone from chats.",
+        text: "Summarise a chat: the past day, week, month or from the start in a few lines, with anything waiting on you. Add to agenda is gone from chats.",
       },
     ],
   },

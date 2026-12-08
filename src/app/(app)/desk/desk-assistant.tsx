@@ -67,7 +67,32 @@ export function calendarLink(e: NonNullable<Proposal["event"]>, tz: string) {
 const field =
   "w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm focus:border-navy/40 focus:outline-none";
 
-type Turn = { q: string; a: Proposal | null; error?: string };
+type Turn = { q: string; a: Proposal | null; error?: string; pet?: boolean };
+
+// Easter eggs (Kai, 8 Dec 2026): "treat" or "walk" gives zoomies, "Cliff"
+// (the other dog) a sulk. A short message aimed at her ("want a treat?",
+// "walkies!", "Cliff") gets a bark instead of an answer (Kai: "if treat is
+// mentioned don't have actually reply"); anything longer or about work
+// ("are the treats for Saturday ordered?") is still answered (Kai: "don't
+// make it ignore genuine questions").
+const TREAT = /\b(treats?|treaties|walks?|walkies|walky|walking)\b/i;
+const CLIFF = /\bcliff\b/i;
+const WORK =
+  /\b(event|events|stall|prizes?|order(ed)?|buy|bought|budget|cost|price|donuts?|krispy|movie|challenge|saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|today|email|chat|meeting|organisers?|members?|community|where|when|how much|how many)\b/i;
+const WOOF = [
+  "Woof!",
+  "*happy wiggles*",
+  "Woof woof!",
+  "*spins in a circle*",
+  "*tail goes everywhere*",
+];
+const HMPH = ["Hmph.", "*turns away*", "*grumbles*"];
+function petTalk(q: string): "treat" | "cliff" | null {
+  if (q.split(/\s+/).filter(Boolean).length > 6 || WORK.test(q)) return null;
+  if (CLIFF.test(q)) return "cliff";
+  if (TREAT.test(q)) return "treat";
+  return null;
+}
 
 // Lana sits in the bottom-right corner of My Desk (Kai, 8 Dec 2026: "just
 // have Lana in the bottom right corner and when you hover it says ask
@@ -137,19 +162,34 @@ export function DeskAssistant({ tz }: { tz: string }) {
     // lookup = the Gmail search finished: answer the last question again.
     const q = lookup ? (last?.q ?? "") : (what ?? text).trim();
     if (!q || busy) return;
-    if (
-      !lookup &&
-      /\b(treats?|treaties|walks?|walkies|walky|walking)\b/i.test(q)
-    ) {
+    const cliff = !lookup && CLIFF.test(q);
+    if (!lookup && !cliff && TREAT.test(q)) {
       setZoomies(true);
       setTimeout(() => setZoomies(false), 3200);
     }
-    if (!lookup && /\bcliff\b/i.test(q)) {
+    if (cliff) {
       setPout(true);
       setTimeout(() => setPout(false), 4000);
     }
+    const pet = lookup ? null : petTalk(q);
+    if (pet) {
+      const pick = pet === "cliff" ? HMPH : WOOF;
+      setText("");
+      setTurns((ts) => [
+        ...ts,
+        {
+          q,
+          pet: true,
+          a: {
+            kind: "answer",
+            message: pick[Math.floor(Math.random() * pick.length)],
+          },
+        },
+      ]);
+      return;
+    }
     const earlier = (lookup ? turns.slice(0, -1) : turns)
-      .filter((t) => t.a?.message)
+      .filter((t) => t.a?.message && !t.pet)
       .slice(-6)
       .map((t) => ({ q: t.q, a: t.a!.message }));
     setBusy(true);

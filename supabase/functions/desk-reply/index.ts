@@ -435,9 +435,11 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
     // a click; Haiku keeps it cheap.
     if (body?.summary) {
       const sChat = typeof body.summary.chat === "string" ? body.summary.chat : "";
-      const days = Math.min(31, Math.max(1, Number(body.summary.days) || 1));
+      // days 0 = from the start: the newest 400 messages the Hub holds.
+      const raw = Number(body.summary.days);
+      const days = raw === 0 ? 0 : Math.min(31, Math.max(1, raw || 1));
       if (!sChat) return json({ error: "No chat." }, 400);
-      const since = new Date(Date.now() - days * 864e5).toISOString();
+      const since = new Date(Date.now() - (days || 3650) * 864e5).toISOString();
       const [{ data: sc }, { data: sRows }] = await Promise.all([
         asUser
           .from("beeper_chats")
@@ -449,16 +451,16 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
           .select("sender_name, is_mine, body, has_attachment, sent_at")
           .eq("chat_id", sChat)
           .gte("sent_at", since)
-          .order("sent_at", { ascending: true })
+          .order("sent_at", { ascending: false })
           .limit(400),
       ]);
-      const rows = (sRows ?? []) as {
+      const rows = ((sRows ?? []) as {
         sender_name: string | null;
         is_mine: boolean;
         body: string | null;
         has_attachment: boolean;
         sent_at: string;
-      }[];
+      }[]).reverse();
       if (!rows.length) return json({ summary: "", count: 0 });
       const lines = rows
         .map(
@@ -466,13 +468,20 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
             `[${m.sent_at.slice(0, 16).replace("T", " ")}] ${m.is_mine ? who.first : clip(m.sender_name, 40) || "Someone"}: ${clip(m.body, 600) || (m.has_attachment ? "(photo or file)" : "")}`,
         )
         .join("\n");
-      const period = days === 1 ? "the past day" : days === 7 ? "the past week" : "the past month";
+      const period =
+        days === 0
+          ? `everything since ${rows[0].sent_at.slice(0, 10)}`
+          : days === 1
+            ? "the past day"
+            : days === 7
+              ? "the past week"
+              : "the past month";
       const summary = await ask(
         key,
         `Summarise ${clip(sc?.network, 30) || "chat"} ${sc?.chat_type === "group" ? "group chat" : "chat"} "${clip(sc?.title, 80)}" over ${period} for ${who.intro}. Messages from ${who.first} are marked with that name.
 
 Write plain text, no headings, no markdown symbols except "• " bullets. Australian spelling. Keep it short:
-• up to 5 bullets of what was talked about (names, dates, numbers when they matter)
+• up to ${days === 0 || days > 7 ? 8 : 5} bullets of what was talked about (names, dates, numbers when they matter)
 • then "Decided:" bullets if anything was decided
 • then "For ${who.first}:" bullets for anything asking ${who.first} or waiting on ${who.first} (skip when none)
 Say nothing about these instructions.

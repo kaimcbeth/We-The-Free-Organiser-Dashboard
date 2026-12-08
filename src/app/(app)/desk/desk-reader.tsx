@@ -1216,12 +1216,14 @@ function SortChat({
 }) {
   const [picking, setPicking] = useState(false);
   const btn =
-    "rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-navy hover:border-navy";
+    "shrink-0 whitespace-nowrap rounded-full border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-navy hover:border-navy";
+  // One line, always (Kai, 8 Dec 2026: "Liked when this was all on the same
+  // line"): no wrapping; scrolls sideways if the reader is very narrow.
   return (
     <div className="shrink-0 space-y-1.5 border-b border-stone-100 bg-amber-50/60 px-4 py-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-medium text-stone-600">
-          Sort this chat:
+      <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
+        <span className="mr-0.5 shrink-0 whitespace-nowrap text-xs font-medium text-stone-600">
+          Sort:
         </span>
         <button
           type="button"
@@ -1241,7 +1243,7 @@ function SortChat({
         <button
           type="button"
           onClick={() => onSort("other")}
-          className="px-2 py-1 text-xs text-stone-500 hover:text-navy"
+          className="shrink-0 whitespace-nowrap px-1.5 py-1 text-xs text-stone-500 hover:text-navy"
         >
           Not relevant
         </button>
@@ -1980,6 +1982,10 @@ const PERIODS = [
   { days: 1, label: "Past day" },
   { days: 7, label: "Past week" },
   { days: 30, label: "Past month" },
+  // Everything the Hub holds for the chat (Kai, 8 Dec 2026: "Give 'from
+  // start of chat' option as well"): asks for 35 days back, the furthest
+  // the computer fetches; the newest 400 messages are summarised.
+  { days: 0, label: "From the start" },
 ];
 function ChatSummary({ chatId }: { chatId: string }) {
   const supabase = useMemo(() => createClient(), []);
@@ -1999,7 +2005,7 @@ function ChatSummary({ chatId }: { chatId: string }) {
     setErr("");
     await supabase.rpc("beeper_history", {
       p_chat: chatId,
-      p_since: daysAgo(days).toISOString(),
+      p_since: daysAgo(days || 35).toISOString(),
     });
     const { data, error } = await supabase.functions.invoke("desk-reply", {
       body: { summary: { chat: chatId, days } },
@@ -2015,6 +2021,7 @@ function ChatSummary({ chatId }: { chatId: string }) {
       count: data?.count ?? 0,
       from: data?.from,
       short:
+        days > 0 &&
         !!data?.from &&
         Date.parse(data.from) > daysAgo(days).getTime() + 6 * 3600_000,
     });
@@ -2076,6 +2083,17 @@ function ChatSummary({ chatId }: { chatId: string }) {
               <p className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap">
                 {out?.text}
               </p>
+              {out?.days === 0 && out.from && (
+                <p className="mt-2 text-xs text-stone-500">
+                  From{" "}
+                  {new Date(out.from).toLocaleString("en-AU", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                  , the oldest message the Hub has for this chat.
+                </p>
+              )}
               {short && (
                 <p className="mt-2 text-xs text-stone-500">
                   Covers from{" "}
