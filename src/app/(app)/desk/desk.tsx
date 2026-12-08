@@ -822,7 +822,7 @@ export function Desk({
               </ul>
               {showLater.length > 0 && (
                 <details
-                  key={find.today ? "find" : "all"}
+                  key={find.today ? "week-find" : "week-all"}
                   className="mt-3"
                   open={!!find.today || todays.length === 0 || undefined}
                 >
@@ -1121,7 +1121,7 @@ export function Desk({
               </ul>
               {showReplied.length > 0 && (
                 <details
-                  key={find.chats ? "find" : "all"}
+                  key={find.chats ? "replied-find" : "replied-all"}
                   className="mt-3"
                   open={!!find.chats || undefined}
                 >
@@ -1147,7 +1147,7 @@ export function Desk({
               )}
               {showOther.length > 0 && (
                 <details
-                  key={find.chats ? "find" : "all"}
+                  key={find.chats ? "other-find" : "other-all"}
                   className="mt-3"
                   open={!!find.chats || undefined}
                 >
