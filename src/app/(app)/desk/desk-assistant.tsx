@@ -88,6 +88,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
   const [waiting, setWaiting] = useState<number | null>(null);
   const [slow, setSlow] = useState(false);
   const [cheer, setCheer] = useState(false);
+  const [hover, setHover] = useState(false);
   const last = turns[turns.length - 1];
 
   // Wait for the desk script's Gmail search, then ask again with it.
@@ -183,7 +184,8 @@ export function DeskAssistant({ tz }: { tz: string }) {
     .split(/[,;]\s*/)
     .map((g) => g.trim())
     .filter((g) => g && !/@/.test(g));
-  const mood = busy || waiting ? "thinking" : cheer ? "happy" : "idle";
+  // Hovering her makes her wag and hop (Kai, 8 Dec 2026).
+  const mood = busy || waiting ? "thinking" : cheer || hover ? "happy" : "idle";
 
   return (
     <div
@@ -454,14 +456,20 @@ export function DeskAssistant({ tz }: { tz: string }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        onFocus={() => setHover(true)}
+        onBlur={() => setHover(false)}
         aria-label="Ask Lana"
         aria-expanded={open}
-        className="group relative rounded-full p-1 transition hover:-translate-y-0.5"
+        className="group relative rounded-full p-1"
       >
         <span className="pointer-events-none absolute right-full bottom-1/2 mr-1 translate-y-1/2 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">
           Ask Lana
         </span>
-        <Lana size={64} mood={mood} className="drop-shadow-md" />
+        <span className={`block ${hover ? "lana-hop" : ""}`}>
+          <Lana size={64} mood={mood} className="drop-shadow-md" />
+        </span>
       </button>
     </div>
   );
