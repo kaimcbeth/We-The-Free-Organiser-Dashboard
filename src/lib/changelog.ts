@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: send photos in chat replies. Use the paperclip, paste a photo into the reply box, or drag it onto the chat (up to 4 at a time). Your computer sends them through Beeper.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: plainer Setup steps that say exactly what to click on Google's script page, including the permission screens.",
       },
       {

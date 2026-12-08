@@ -336,6 +336,78 @@ type Sent = { id: number; mode: SendMode; started: number; to?: string };
 
 // Plain paper aeroplane (Kai, 7 Dec 2026: "a little aeroplane for that direct
 // sending button").
+// Photos in chat replies (0308; Kai, 9 Dec 2026: "Want to be able to attach
+// images to the chats"). Shrunk to at most 1600 px as JPEG before they go in
+// the queue; the computer's helper uploads them to Beeper.
+export type ChatPhoto = {
+  data: string;
+  url: string;
+  name: string;
+  w: number;
+  h: number;
+};
+export const MAX_CHAT_PHOTOS = 4;
+
+export async function shrinkChatPhoto(file: File): Promise<ChatPhoto | null> {
+  if (!file.type.startsWith("image/")) return null;
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = bad;
+      i.src = src;
+    });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k));
+    const h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const url = c.toDataURL("image/jpeg", 0.85);
+    const name =
+      (file.name || "photo").replace(/\.[a-z0-9]+$/i, "").slice(0, 80) + ".jpg";
+    return { data: url.split(",")[1] ?? "", url, name, w, h };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+export function imagesFrom(list: FileList | DataTransferItemList | null) {
+  const out: File[] = [];
+  if (!list) return out;
+  for (const it of Array.from(list as ArrayLike<File | DataTransferItem>)) {
+    const f =
+      it instanceof File ? it : it.kind === "file" ? it.getAsFile() : null;
+    if (f && f.type.startsWith("image/")) out.push(f);
+  }
+  return out;
+}
+
+function ClipIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l9.2-9.2a3.7 3.7 0 015.2 5.2l-9.2 9.2a1.8 1.8 0 01-2.6-2.6l8.5-8.5" />
+    </svg>
+  );
+}
+
 function PlaneIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none">
@@ -842,7 +914,13 @@ function ChatComposer({
   onNotPressing,
   members,
   onTag,
+  photos,
+  onAddPhotos,
+  onRemovePhoto,
 }: {
+  photos: ChatPhoto[];
+  onAddPhotos: (files: File[]) => void;
+  onRemovePhoto: (i: number) => void;
   members: Member[];
   onTag: (m: Member) => void;
   text: string;
@@ -866,6 +944,7 @@ function ChatComposer({
   const [change, setChange] = useState("");
   const changeBox = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const filePick = useRef<HTMLInputElement>(null);
   // @-tag picker: the word being typed after "@", where it starts, and the
   // highlighted match.
   const [tagAt, setTagAt] = useState<{ start: number; q: string } | null>(null);
@@ -902,7 +981,7 @@ function ChatComposer({
       box.current?.setSelectionRange(at, at);
     }, 0);
   }
-  const ghost = !text && suggestion;
+  const ghost = !text && !photos.length && suggestion;
   function startChanging(t: string) {
     setDraft(t);
     setText("");
@@ -938,8 +1017,37 @@ function ChatComposer({
               ))}
             </ul>
           )}
+          {photos.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-3 pt-2">
+              {photos.map((p, i) => (
+                <div key={p.url.slice(-40) + i} className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.url}
+                    alt=""
+                    className="h-16 w-16 rounded-lg object-cover ring-1 ring-stone-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onRemovePhoto(i)}
+                    aria-label="Remove this photo"
+                    className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full bg-navy text-xs text-white"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           <textarea
             ref={box}
+            onPaste={(e) => {
+              const files = imagesFrom(e.clipboardData.files);
+              if (files.length) {
+                e.preventDefault();
+                onAddPhotos(files);
+              }
+            }}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -992,7 +1100,9 @@ function ChatComposer({
             rows={ghost ? ghostRows(suggestion, 3, 10) : 2}
             placeholder={
               ghost ||
-              "Type your reply, or tell me what to say and I'll write it"
+              (photos.length
+                ? "Add a message with the photo (optional)"
+                : "Type your reply, or tell me what to say and I'll write it")
             }
             className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm [overflow-wrap:anywhere] placeholder:text-stone-400 focus:outline-none"
           />
@@ -1001,6 +1111,27 @@ function ChatComposer({
               <span className="truncate">{note || hint}</span>
               {ghost && !note && <VoiceRate rating={rating} />}
             </p>
+            <input
+              ref={filePick}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                onAddPhotos(imagesFrom(e.target.files));
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy || photos.length >= MAX_CHAT_PHOTOS}
+              onClick={() => filePick.current?.click()}
+              title="Add a photo (or paste one, or drag it in)"
+              aria-label="Add a photo"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-navy disabled:opacity-30"
+            >
+              <ClipIcon />
+            </button>
             <button
               type="button"
               disabled={busy || (!text.trim() && !ghost)}
@@ -1022,7 +1153,7 @@ function ChatComposer({
             </button>
             <button
               type="button"
-              disabled={busy || !text.trim()}
+              disabled={busy || (!text.trim() && !photos.length)}
               onClick={onSend}
               title="Send exactly what's in the box"
               aria-label="Send as is"
@@ -1075,6 +1206,11 @@ function ChatComposer({
             >
               Send
             </button>
+            {photos.length > 0 && (
+              <span className="text-[11px] text-stone-500">
+                + {photos.length} photo{photos.length > 1 ? "s" : ""}
+              </span>
+            )}
             {note && <span className="text-[11px] text-stone-400">{note}</span>}
             <span className="ml-auto flex items-center gap-3 text-xs text-stone-400">
               {written && (
@@ -1306,6 +1442,9 @@ function SortChat({
 type Outgoing = {
   id: string;
   body: string;
+  image_name?: string | null;
+  // The photo itself, for ones sent from this window (data URL).
+  url?: string;
   created_at: string;
   status: string;
   error?: string | null;
@@ -1345,6 +1484,24 @@ export function ChatReader({
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
   const [waiting, setWaiting] = useState<Outgoing[]>([]);
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState<ChatPhoto[]>([]);
+  const [dragging, setDragging] = useState(false);
+  // Photos sent from this window, by outbox id, so the queued bubble shows
+  // the picture until Beeper has it.
+  const sentPhotos = useRef(new Map<string, string>());
+  const tmpN = useRef(0);
+  async function addPhotos(files: File[]) {
+    if (!files.length) return;
+    const room = MAX_CHAT_PHOTOS - photos.length;
+    if (room <= 0) return setNote(`Up to ${MAX_CHAT_PHOTOS} photos at a time.`);
+    const made = (
+      await Promise.all(files.slice(0, room).map(shrinkChatPhoto))
+    ).filter((p): p is ChatPhoto => !!p);
+    if (!made.length) return setNote("Couldn't open that photo.");
+    setPhotos((ps) => [...ps, ...made].slice(0, MAX_CHAT_PHOTOS));
+    if (files.length > room)
+      setNote(`Up to ${MAX_CHAT_PHOTOS} photos at a time.`);
+  }
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   // Suggested reply, shown as grey text in the empty box (Tab or Space puts
@@ -1388,15 +1545,25 @@ export function ChatReader({
     setMsgs((res.data ?? []) as unknown as ChatMsg[]);
     // Replies still waiting for the computer to send them (Kai, 8 Dec 2026:
     // "Doesn't seem like my chat replies are going through").
-    const { data: out } = await supabase
-      .from("beeper_outbox")
-      .select("id, body, created_at, status, error")
-      .eq("chat_id", chat.id)
-      .in("status", ["queued", "sending", "failed"])
-      .is("sent_at", null)
-      .gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString())
-      .order("created_at", { ascending: true });
-    setWaiting((out ?? []) as Outgoing[]);
+    const outbox = (cols: string) =>
+      supabase
+        .from("beeper_outbox")
+        .select(cols)
+        .eq("chat_id", chat.id)
+        .in("status", ["queued", "sending", "failed"])
+        .is("sent_at", null)
+        .gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString())
+        .order("created_at", { ascending: true });
+    const cols = "id, body, created_at, status, error";
+    let out = await outbox(cols + ", image_name");
+    // Before 0308 (photos in replies) there's no image_name.
+    if (out.error) out = await outbox(cols);
+    setWaiting(
+      ((out.data ?? []) as unknown as Outgoing[]).map((o) => ({
+        ...o,
+        url: sentPhotos.current.get(o.id),
+      })),
+    );
   }, [supabase, chat.id]);
 
   // Photos (0294): small copies the helper uploaded, loaded once each.
@@ -1579,13 +1746,14 @@ export function ChatReader({
 
   async function send() {
     const body = (draft ?? text).trim();
+    if (photos.length) return sendPhotos(body);
     if (!body) return;
     setBusy(true);
     setNote("");
     // Shown straight away as sent (Kai, 8 Dec 2026: "Have reply from me come
     // up immediately even if it is still sending through computer").
     const temp: Outgoing = {
-      id: `tmp-${Date.now()}`,
+      id: `tmp-${++tmpN.current}`,
       body: withTags(body),
       created_at: new Date().toISOString(),
       status: "queued",
@@ -1625,10 +1793,98 @@ export function ChatReader({
     load();
   }
 
+  // One queued reply per photo; the message goes with the first one.
+  async function sendPhotos(body: string) {
+    const list = photos;
+    setBusy(true);
+    setNote("");
+    const temps: Outgoing[] = list.map((p, i) => ({
+      id: `tmp-${++tmpN.current}`,
+      body: i === 0 ? withTags(body) : "",
+      created_at: new Date().toISOString(),
+      status: "queued",
+      image_name: p.name,
+      url: p.url,
+    }));
+    setWaiting((w) => [...w, ...temps]);
+    setPhotos([]);
+    setText("");
+    let failed = "";
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const { data, error } = await supabase.rpc("beeper_send_image", {
+        p_chat: chat.id,
+        p_body: i === 0 ? withTags(body) : "",
+        p_image: p.data,
+        p_name: p.name,
+        p_w: p.w,
+        p_h: p.h,
+      });
+      if (error) {
+        failed = /beeper_send_image|function/i.test(error.message)
+          ? "Photos need a quick database update first (chat_photos.sql)."
+          : "Couldn't send that photo. Try again.";
+        setPhotos(list.slice(i));
+        if (i === 0) setText(body);
+        setWaiting((w) =>
+          w.filter((x) => !temps.slice(i).some((t) => t.id === x.id)),
+        );
+        break;
+      }
+      sentPhotos.current.set(String(data), p.url);
+    }
+    setBusy(false);
+    if (failed) return setNote(failed);
+    onSent?.();
+    if (body)
+      learnVoice(supabase, {
+        kind: "chat",
+        chat: chat.title,
+        prompt: answering,
+        body,
+        how: howWritten(
+          body,
+          [suggestion, written].filter(Boolean),
+          fromSuggestion || draft !== null,
+        ),
+      });
+    setTagged([]);
+    setDraft(null);
+    setWritten("");
+    setFromSuggestion(false);
+    setGhost(null);
+    setNote("Sending through your computer…");
+    load();
+  }
+
   return (
     <Frame onClose={onClose}>
-      <div className="flex h-full max-h-[52rem] w-full max-w-lg flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+      <div
+        className="flex h-full max-h-[52rem] w-full max-w-lg flex-col"
+        onDragOver={(e) => {
+          if (!readable || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+            setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (!readable) return;
+          e.preventDefault();
+          setDragging(false);
+          addPhotos(imagesFrom(e.dataTransfer.files));
+        }}
+      >
+        <div
+          className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ${dragging ? "ring-4 ring-pink" : "ring-black/5"}`}
+        >
+          {dragging && (
+            <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-white/80 text-sm font-semibold text-pink">
+              Drop the photo to add it to your reply
+            </div>
+          )}
           <header className="flex shrink-0 items-center gap-2 border-b border-stone-100 px-4 py-3">
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-bold">{chat.title}</h2>
@@ -1785,9 +2041,23 @@ export function ChatReader({
                   <div
                     className={`max-w-[85%] rounded-2xl rounded-br-sm px-3 py-1.5 text-sm text-white shadow-sm ${failed ? "bg-red-500" : "bg-[#2f7cf6]"}`}
                   >
-                    <p className="whitespace-pre-wrap break-words">
-                      {chatText(w.body)}
-                    </p>
+                    {w.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={w.url}
+                        alt=""
+                        className="-mx-1 mt-0.5 mb-1 max-h-60 rounded-xl"
+                      />
+                    ) : (
+                      w.image_name && (
+                        <p className="text-xs text-white/80">Photo</p>
+                      )
+                    )}
+                    {w.body && (
+                      <p className="whitespace-pre-wrap break-words">
+                        {chatText(w.body)}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-right text-[10px] text-white/70">
                       {failed ? "Not sent" : "Sending…"}
                     </p>
@@ -1887,6 +2157,11 @@ export function ChatReader({
               }}
               onNotPressing={onNotPressing}
               members={members.length > 1 ? members : []}
+              photos={photos}
+              onAddPhotos={addPhotos}
+              onRemovePhoto={(i) =>
+                setPhotos((ps) => ps.filter((_, j) => j !== i))
+              }
               onTag={(m) =>
                 setTagged((t) => (t.some((x) => x.id === m.id) ? t : [...t, m]))
               }

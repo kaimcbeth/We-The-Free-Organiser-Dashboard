@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-08d";
+var VERSION = "2026-12-09a";
 var STARTED = Date.now();
 function elapsed() {
   return Date.now() - STARTED;
@@ -394,9 +394,21 @@ function main() {
   var handle = function (res, pending) {
     (res.outbox || []).forEach(function (o) {
       try {
-        beeper("POST", "/v1/chats/" + encodeURIComponent(o.chat) + "/messages", {
-          text: o.body,
-        });
+        var msg = { text: o.body || undefined };
+        // A photo from the Hub (0308): upload it to Beeper, then send it with
+        // the text as its caption.
+        if (o.image) {
+          var up = beeper("POST", "/v1/assets/upload/base64", {
+            content: o.image,
+            fileName: o.imageName || "photo.jpg",
+            mimeType: "image/jpeg",
+          });
+          if (!up || !up.uploadID)
+            throw new Error((up && up.error) || "Beeper couldn't take the photo.");
+          msg.attachment = { uploadID: up.uploadID, type: "image" };
+          if (o.w && o.h) msg.attachment.size = { width: o.w, height: o.h };
+        }
+        beeper("POST", "/v1/chats/" + encodeURIComponent(o.chat) + "/messages", msg);
         pending.p_sent.push({ id: o.id, ok: true });
       } catch (e) {
         pending.p_sent.push({ id: o.id, ok: false, error: String(e.message) });

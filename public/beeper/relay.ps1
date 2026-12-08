@@ -10,7 +10,7 @@
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
 #   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
 
-$VERSION = "2026-12-08c-win"
+$VERSION = "2026-12-09a-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
 $BEEPER_URL = "http://127.0.0.1:23373"
 $ErrorActionPreference = "Stop"
@@ -334,7 +334,15 @@ function Main {
     foreach ($o in @($res.outbox)) {
       if ($null -eq $o) { continue }
       try {
-        & $beeper "POST" ("/v1/chats/" + [Uri]::EscapeDataString($o.chat) + "/messages") @{ text = $o.body } | Out-Null
+        $msg = @{}
+        if ($o.body) { $msg.text = $o.body }
+        if ($o.image) {
+          $name = if ($o.imageName) { $o.imageName } else { "photo.jpg" }
+          $up = & $beeper "POST" "/v1/assets/upload/base64" @{ content = $o.image; fileName = $name; mimeType = "image/jpeg" }
+          if (-not $up.uploadID) { throw $(if ($up.error) { $up.error } else { "Beeper couldn't take the photo." }) }
+          $msg.attachment = @{ uploadID = $up.uploadID; type = "image" }
+        }
+        & $beeper "POST" ("/v1/chats/" + [Uri]::EscapeDataString($o.chat) + "/messages") $msg | Out-Null
         [void]$pSent.Add(@{ id = $o.id; ok = $true })
       } catch {
         [void]$pSent.Add(@{ id = $o.id; ok = $false; error = [string]$_.Exception.Message })
