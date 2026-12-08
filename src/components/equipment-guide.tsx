@@ -91,7 +91,10 @@ export function Equipment({
   newOrganiser = false,
   isGod = false,
   demo = false,
+  focus,
 }: {
+  // A shared item link (/gear/<key>): scroll to that item and light it up.
+  focus?: string;
   isGod?: boolean; // God Mode: can change the order of the list
   // The public demo (/demo/build-your-kit): no community, but Lock in kit
   // still works and emails We The Free, after asking who's sending it
@@ -126,6 +129,7 @@ export function Equipment({
   const qtyOf = (i: EquipmentItem) =>
     qtys[i.key] ?? (essential(i) ? (i.kitQty ?? 1) : 0);
   const bump = () => setVersion((v) => v + 1);
+  useEffect(() => focusItem(focus), [focus]);
 
   // The community's saved kit (Kai, 23 Nov 2026: "save and lock in the
   // starting kits they want"). Saving brings back their picks, numbers and
@@ -1487,6 +1491,7 @@ function EquipmentRow({
   const [contactOpen, setContactOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   // DIY versions: how to make it (and the sign splitter) in a Purchasing
   // guide pop-up, not on the row (Kai, 11 Nov 2026).
   const [diyOpen, setDiyOpen] = useState(false);
@@ -1557,6 +1562,14 @@ function EquipmentRow({
                   Recommended
                 </span>
               )}
+              <ShareItemLink
+                item={item}
+                copied={linkCopied}
+                onCopied={() => {
+                  setLinkCopied(true);
+                  window.setTimeout(() => setLinkCopied(false), 2000);
+                }}
+              />
             </span>
             {!noAbout && !hoverAbout && (
               <span className="block text-sm text-stone-600">{item.about}</span>
@@ -2277,3 +2290,73 @@ function SparePostcodeLine({
 
 const withoutKey = <T,>(m: Record<string, T>, key: string) =>
   Object.fromEntries(Object.entries(m).filter(([k]) => k !== key));
+
+// A share link for one item (Kai, 8 Dec 2026: "specific share links for
+// every specific item in the equipment hub"). Opens the public guide on
+// that item, for anyone, no login. Phones get the share sheet.
+export function itemShareUrl(key: string) {
+  return `${window.location.origin}/gear/${key}`;
+}
+
+function ShareItemLink({
+  item,
+  copied,
+  onCopied,
+}: {
+  item: EquipmentItem;
+  copied: boolean;
+  onCopied: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title="Copy a link to this item"
+      aria-label={`Share a link to ${item.name}`}
+      onClick={() => {
+        const url = itemShareUrl(item.key);
+        const touch = window.matchMedia("(pointer: coarse)").matches;
+        if (touch && navigator.share) {
+          navigator.share({ title: item.name, url }).catch(() => {});
+          return;
+        }
+        navigator.clipboard?.writeText(url).then(onCopied, () => {});
+      }}
+      className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium text-stone-400 hover:bg-stone-100 hover:text-navy"
+    >
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className="h-3.5 w-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5" />
+        <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5" />
+      </svg>
+      {copied ? "Link copied" : "Share"}
+    </button>
+  );
+}
+
+// Waits for the item's row (photos and inventory load first), scrolls to it
+// and keeps it lit up for a few seconds.
+function focusItem(key: string | undefined) {
+  if (!key) return;
+  let tries = 0;
+  const timer = window.setInterval(() => {
+    const el = document.getElementById(`item-${key}`);
+    if (!el && ++tries < 40) return;
+    window.clearInterval(timer);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("rounded-xl", "ring-2", "ring-pink", "bg-pink/10");
+    window.setTimeout(
+      () => el.classList.remove("ring-2", "ring-pink", "bg-pink/10"),
+      6000,
+    );
+  }, 150);
+  return () => window.clearInterval(timer);
+}

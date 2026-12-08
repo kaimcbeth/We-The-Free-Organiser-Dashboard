@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Share any piece of equipment",
+    changes: [
+      {
+        level: "organiser",
+        text: "Equipment guide: every item has a small Share link beside its name. It copies a link (or opens the share sheet on phones) that anyone can open without an account, straight to that item, highlighted, with its name and photo in the link preview.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Trackwork warnings for Sydney events",
     changes: [
       {

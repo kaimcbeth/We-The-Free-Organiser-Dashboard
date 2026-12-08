@@ -1,5 +1,5 @@
 // Navy top bar for the public demo pages (no login, nothing saved).
-export function DemoHeader() {
+export function DemoHeader({ label = "Demo" }: { label?: string }) {
   return (
     <header className="bg-navy text-white">
       <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
@@ -13,7 +13,7 @@ export function DemoHeader() {
           <span className="block text-xs font-bold uppercase tracking-wider text-pink">
             Movement Hub
           </span>
-          <span className="block text-sm font-medium">Demo</span>
+          <span className="block text-sm font-medium">{label}</span>
         </span>
       </div>
     </header>
