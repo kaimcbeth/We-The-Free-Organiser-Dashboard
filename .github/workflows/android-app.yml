@@ -1,0 +1,74 @@
+# Builds the Hub Photos Android app (android/) and publishes it as a GitHub
+# release, so the Hub can link to releases/latest/download/hub-photos.apk.
+# If the build fails, the end of the log goes into the "android-build-log"
+# pre-release (Claude sessions can read releases but not Actions logs).
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.HUB_PHOTOS_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.HUB_PHOTOS_KEYSTORE_PASSWORD }}
+        run: |
+          # Without the secret, a throwaway key is made: that build can't
+          # install over an older one (uninstall the app first).
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hubphotos.keystore"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/hubphotos.keystore" -alias hubphotos -keyalg RSA \
+              -keysize 2048 -validity 10000 -storepass throwaway -keypass throwaway \
+              -dname "CN=Hub Photos" -noprompt
+            echo "KEYSTORE_PASSWORD=throwaway" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/hubphotos.keystore" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          gradle -p android assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk hub-photos.apk
+          gh release create "hub-photos-${{ github.run_number }}" hub-photos.apk \
+            --title "Hub Photos 1.${{ github.run_number }}" \
+            --notes "Android app for adding event photos from your phone. Built from ${{ github.sha }}." \
+            --latest
+      - name: Report a failed build
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Failed build ${{ github.run_number }} (${{ github.sha }})"
+            echo '```'
+            grep -E "^e: |error:|FAILURE|What went wrong|^> |Could not|wrong" build.log | head -60 || true
+            echo '---'
+            tail -80 build.log || true
+            echo '```'
+          } > notes.md
+          gh release delete android-build-log --yes --cleanup-tag || true
+          gh release create android-build-log --prerelease --title "Android build log" --notes-file notes.md
