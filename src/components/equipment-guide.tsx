@@ -1485,6 +1485,7 @@ function EquipmentRow({
   const pick = pickProp ?? ownPick; // base kit: the page keeps it (kit total)
   const [guideOpen, setGuideOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   // DIY versions: how to make it (and the sign splitter) in a Purchasing
   // guide pop-up, not on the row (Kai, 11 Nov 2026).
   const [diyOpen, setDiyOpen] = useState(false);
@@ -1677,13 +1678,14 @@ function EquipmentRow({
             {/* Get it from the RSL: the same Purchasing guide button, its
                 pop-up says to ask them (Kai, 11 Nov 2026). */}
             {/* DIY made with the sign splitter: the button goes straight
-                there, no pop-up (Kai, 19 Nov 2026). */}
+                there, no pop-up (Kai, 19 Nov 2026), and is called
+                "Creation guide" (Kai, 8 Dec 2026). */}
             {opt?.instructions?.startsWith("/") ? (
               <a
                 href={opt.instructions}
                 className="rounded-lg px-2 py-0.5 text-xs font-semibold text-navy ring-1 ring-black/10 hover:bg-stone-50"
               >
-                Purchasing guide
+                Creation guide
               </a>
             ) : (
               opt?.instructions !== undefined && (
@@ -1695,6 +1697,15 @@ function EquipmentRow({
                   Purchasing guide
                 </button>
               )
+            )}
+            {opt?.printFile && (
+              <button
+                type="button"
+                onClick={() => setPrintOpen(true)}
+                className="rounded-lg px-2 py-0.5 text-xs font-semibold text-navy ring-1 ring-black/10 hover:bg-stone-50"
+              >
+                Purchasing guide
+              </button>
             )}
             {opt?.contactLead && (
               <button
@@ -1849,7 +1860,7 @@ function EquipmentRow({
                 </button>
               ))}
             </div>
-            {opt && !hoverAbout && (
+            {opt?.about && !hoverAbout && (
               <p className="mt-1 text-sm text-stone-600">
                 {/* Product name left off (Kai, 11 Nov); the photo and shop
                     link still go to it. */}
@@ -1881,6 +1892,24 @@ function EquipmentRow({
                     Instructions coming soon.
                   </p>
                 )}
+              </Sheet>
+            )}
+            {printOpen && opt?.printFile && (
+              <Sheet
+                title={`Printing ${item.name.toLowerCase()} (${opt.label})`}
+                onClose={() => setPrintOpen(false)}
+              >
+                <p className="text-stone-700">
+                  Download the print-ready file and take it to a local print
+                  shop. It&apos;s set up at full size (1830 × 750 mm).
+                </p>
+                <a
+                  href={opt.printFile}
+                  download
+                  className="mt-4 inline-block rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink/90"
+                >
+                  Download the print file
+                </a>
               </Sheet>
             )}
             {contactOpen && opt?.contactLead && (

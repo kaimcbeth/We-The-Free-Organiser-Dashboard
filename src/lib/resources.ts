@@ -187,6 +187,7 @@ export type EquipmentItem = {
     price?: string;
     instructions?: string; // DIY: link to how-to ("" = coming soon)
     contactLead?: string; // get it from your Regional Support Lead (pop-up text)
+    printFile?: string; // print-ready file to take to a print shop (pop-up)
     image?: string; // a default photo for this option
     portable?: boolean; // the version to start on for a portable kit
     product?: string; // when the options are different products
@@ -319,17 +320,18 @@ export const EQUIPMENT_GUIDE: {
         options: [
           {
             label: "DIY",
-            about:
-              "Make your own: colour-print the banner on A3 sheets (thin, plain 80 gsm paper is fine, about $1 a sheet at Officeworks self-serve), tape them together and back them with black A2 card (Liviano 180gsm, $2.20 a sheet). About $25 for the Kings roll-up table or $29 for a 6ft table, prints and card included; the sign splitter works out exactly what to buy.",
+            // No description line (Kai, 8 Dec 2026: "Remove all this subtext").
+            about: "",
             price: "~$25",
             instructions: "/resources/signs?sign=table-banner",
           },
           {
             label: "Best",
-            about: "Good-quality banners, bought in bulk.",
+            // No more bulk stock from the RSLs: print-ready files for a
+            // local print shop instead (Kai, 8 Dec 2026).
+            about: "Printed at a local print shop from our print-ready file.",
             price: "$50",
-            contactLead:
-              "Ask your Regional Support Lead: they keep a bulk stock of good table banners from Alibaba. Wholesale orders like this are hard to place directly, so get one from them.",
+            printFile: "/resources/signs/table-banner-print.pdf",
           },
         ],
       },

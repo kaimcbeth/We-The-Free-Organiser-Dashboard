@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Table banner: print it at a local shop",
+    changes: [
+      {
+        level: "organiser",
+        text: "Equipment guide: the DIY table banner no longer has a block of text under it, and the button for DIY signs and the DIY table banner is now called Creation guide.",
+      },
+      {
+        level: "organiser",
+        text: "Equipment guide: the Best table banner is no longer bought from your Regional Support Lead. Its Purchasing guide now has our print-ready file to take to a local print shop.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Search inside each desk card",
     changes: [
       {
