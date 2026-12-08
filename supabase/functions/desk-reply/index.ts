@@ -209,7 +209,7 @@ ${notes.map((n) => `- ${n}`).join("\n")}
 async function ask(
   key: string,
   prompt: string,
-  maxTokens = 300,
+  maxTokens = 900,
   model?: string,
 ) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -236,11 +236,24 @@ async function ask(
     .join("")
     .trim()
     .replace(/^["']|["']$/g, "");
-  return text === "NONE" ? "" : text.slice(0, maxTokens > 300 ? 8000 : 1000);
+  if (text === "NONE") return "";
+  // Never hand back a reply cut off mid-sentence: if the model ran out of
+  // room, keep only the complete sentences (or nothing).
+  if (out.stop_reason === "max_tokens") {
+    console.warn("desk-reply hit max_tokens", maxTokens);
+    const end = Math.max(
+      text.lastIndexOf(". "),
+      text.lastIndexOf("! "),
+      text.lastIndexOf("? "),
+      text.lastIndexOf("\n"),
+    );
+    return end > 40 ? text.slice(0, end + 1).trim() : "";
+  }
+  return text.slice(0, 8000);
 }
 
 const rules = (K: string) =>
-  `Usually one or two short sentences, like a real text. Australian spelling. No em dashes. Don't promise things, dates or money ${K} hasn't already agreed to; if it needs ${K}'s decision, acknowledge and say ${K} will get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
+  `Usually one or two short sentences, like a real text, but answer every question in their latest message (a few short sentences if there are several). Where something they ask for isn't in the links you were given or the Hub, say so plainly (e.g. "those aren't in the Hub yet, I'll send them through") rather than skipping it. Always finish the message. Australian spelling. No em dashes. Don't promise things, dates or money ${K} hasn't already agreed to; if it needs ${K}'s decision, acknowledge and say ${K} will get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -555,7 +568,7 @@ ${
       : `Write the next message ${K} would send. Match how ${K} writes. ${RULES}`
 }`;
 
-    const reply = await ask(key, prompt, chatAsk ? 600 : 300);
+    const reply = await ask(key, prompt, 900);
     if (reply === null) return json({ error: "No suggestion right now." }, 502);
     if (chatAsk && !reply)
       return json({ error: "Couldn't write that just now." }, 502);

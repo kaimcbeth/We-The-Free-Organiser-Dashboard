@@ -671,7 +671,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
                   write("new");
                 }
               }}
-              rows={ghost ? 6 : 3}
+              rows={ghost ? ghostRows(suggestion, 6, 14) : 3}
               placeholder={
                 ghost
                   ? suggestion
@@ -679,7 +679,7 @@ function EmailReply({ email }: { email: DeskEmail }) {
                     ? "Add a note, or tell me what to say and I'll write it"
                     : `Type your reply, or tell me what to say to ${first} and I'll write it`
               }
-              className="block w-full resize-y rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm leading-relaxed placeholder:text-stone-400 focus:outline-none"
+              className="block w-full resize-y rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm leading-relaxed [overflow-wrap:anywhere] placeholder:text-stone-400 focus:outline-none"
             />
             <div className="flex items-center gap-2 px-2 pb-2">
               <p className="min-w-0 flex-1 truncate pl-1 text-[11px] text-stone-400">
@@ -973,12 +973,12 @@ function ChatComposer({
                 onSend();
               }
             }}
-            rows={ghost ? 3 : 2}
+            rows={ghost ? ghostRows(suggestion, 3, 10) : 2}
             placeholder={
               ghost ||
               "Type your reply, or tell me what to say and I'll write it"
             }
-            className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm placeholder:text-stone-400 focus:outline-none"
+            className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2 pb-1 text-sm [overflow-wrap:anywhere] placeholder:text-stone-400 focus:outline-none"
           />
           <div className="flex items-center gap-2 px-2 pb-2">
             <p className="flex min-w-0 flex-1 items-center gap-2 truncate pl-1 text-[11px] text-stone-400">
@@ -2119,4 +2119,13 @@ function ChatSummary({ chatId }: { chatId: string }) {
       )}
     </div>
   );
+}
+
+// Enough rows to show the whole grey suggestion (Kai, 8 Dec 2026: a long one
+// looked cut off). About 60 characters a line, plus its own line breaks.
+function ghostRows(text: string, min: number, max: number) {
+  const lines = text
+    .split("\n")
+    .reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 60)), 0);
+  return Math.min(max, Math.max(min, lines + 1));
 }
