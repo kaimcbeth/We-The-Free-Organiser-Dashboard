@@ -211,16 +211,30 @@ export function Desk({
   // Chat replies still waiting for the computer to send them (Kai, 8 Dec
   // 2026: replies seemed not to go through while the helper was off).
   const [queuedChats, setQueuedChats] = useState(0);
+  // Replies that failed to send (Kai, 8 Dec 2026: "Should notify me if it
+  // fails"), with the chat to open.
+  const [failedChats, setFailedChats] = useState<string[]>([]);
   useEffect(() => {
-    const check = () =>
+    const check = () => {
       supabase
         .from("beeper_outbox")
         .select("id", { count: "exact", head: true })
-        .eq("status", "queued")
+        .in("status", ["queued", "sending"])
         .is("sent_at", null)
         .lt("created_at", new Date(Date.now() - 60_000).toISOString())
         .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
         .then(({ count }) => setQueuedChats(count ?? 0));
+      supabase
+        .from("beeper_outbox")
+        .select("chat_id")
+        .eq("status", "failed")
+        .gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString())
+        .then(({ data }) =>
+          setFailedChats(
+            ((data ?? []) as { chat_id: string }[]).map((r) => r.chat_id),
+          ),
+        );
+    };
     check();
     const id = setInterval(() => {
       if (document.visibilityState === "visible") check();
@@ -417,15 +431,18 @@ export function Desk({
         : `Follow up: ${ch?.title || "chat"}`;
     return (
       <>
-        <AgendaMenu
-          meetings={comingMeetings}
-          tz={tz}
-          suggestion={suggestion}
-          from={from}
-          onAdd={addToAgenda}
-          label={inReader}
-          align={inReader ? "left" : "right"}
-        />
+        {/* Not on chats (Kai, 8 Dec 2026: "Take away add agenda button on chats"). */}
+        {kind === "email" && (
+          <AgendaMenu
+            meetings={comingMeetings}
+            tz={tz}
+            suggestion={suggestion}
+            from={from}
+            onAdd={addToAgenda}
+            label={inReader}
+            align={inReader ? "left" : "right"}
+          />
+        )}
         <StarButton
           on={m.starred}
           onClick={() => setMark(kind, ref, { starred: !m.starred })}
@@ -665,6 +682,17 @@ export function Desk({
               >
                 Reconnect chats
               </Link>
+            )}
+            {failedChats.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setReading({ kind: "chat", id: failedChats[0] })}
+                className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800 hover:bg-red-200"
+              >
+                {failedChats.length === 1
+                  ? "1 chat reply didn't send"
+                  : `${failedChats.length} chat replies didn't send`}
+              </button>
             )}
             {queuedChats > 0 && (
               <span

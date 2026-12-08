@@ -1284,6 +1284,15 @@ function SortChat({
 
 // The computer's chat helper checks in every 30–60 s; quiet for 5 minutes
 // means replies are stuck in beeper_outbox until it's back.
+// A reply on its way out through the computer (or one that failed).
+type Outgoing = {
+  id: string;
+  body: string;
+  created_at: string;
+  status: string;
+  error?: string | null;
+};
+
 export function helperOff(seenAt: string | null | undefined, now: number) {
   return !seenAt || now - Date.parse(seenAt) > 5 * 60_000;
 }
@@ -1316,9 +1325,7 @@ export function ChatReader({
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
-  const [waiting, setWaiting] = useState<
-    { id: string; body: string; created_at: string }[]
-  >([]);
+  const [waiting, setWaiting] = useState<Outgoing[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -1339,9 +1346,13 @@ export function ChatReader({
   // messages; they're kept for a day unless the chat gets sorted.
   const peeking = !tag;
   const readable = kept || peeking;
+  // Opening a chat asks the computer for it first, ahead of everything else
+  // (Kai, 8 Dec 2026: "Loading is soooo slow").
   useEffect(() => {
-    if (!peeking) return;
-    supabase.rpc("beeper_peek", { p_chat: chat.id }).then(() => {});
+    (async () => {
+      if (peeking) await supabase.rpc("beeper_peek", { p_chat: chat.id });
+      await supabase.rpc("beeper_open", { p_chat: chat.id });
+    })();
   }, [supabase, peeking, chat.id]);
 
   const load = useCallback(async () => {
@@ -1361,15 +1372,13 @@ export function ChatReader({
     // "Doesn't seem like my chat replies are going through").
     const { data: out } = await supabase
       .from("beeper_outbox")
-      .select("id, body, created_at")
+      .select("id, body, created_at, status, error")
       .eq("chat_id", chat.id)
-      .eq("status", "queued")
+      .in("status", ["queued", "sending", "failed"])
       .is("sent_at", null)
-      .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
+      .gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString())
       .order("created_at", { ascending: true });
-    setWaiting(
-      (out ?? []) as { id: string; body: string; created_at: string }[],
-    );
+    setWaiting((out ?? []) as Outgoing[]);
   }, [supabase, chat.id]);
 
   // Photos (0294): small copies the helper uploaded, loaded once each.
@@ -1555,12 +1564,27 @@ export function ChatReader({
     if (!body) return;
     setBusy(true);
     setNote("");
+    // Shown straight away as sent (Kai, 8 Dec 2026: "Have reply from me come
+    // up immediately even if it is still sending through computer").
+    const temp: Outgoing = {
+      id: `tmp-${Date.now()}`,
+      body: withTags(body),
+      created_at: new Date().toISOString(),
+      status: "queued",
+    };
+    setWaiting((w) => [...w, temp]);
+    setText("");
     const { error } = await supabase.rpc("beeper_send", {
       p_chat: chat.id,
       p_body: withTags(body),
     });
     setBusy(false);
-    if (error) return setNote("Couldn't send that. Try again.");
+    if (error) {
+      setWaiting((w) => w.filter((x) => x.id !== temp.id));
+      setText(body);
+      return setNote("Couldn't send that. Try again.");
+    }
+    load();
     onSent?.();
     learnVoice(supabase, {
       kind: "chat",
@@ -1605,6 +1629,7 @@ export function ChatReader({
                 {chat.at && ` · ${ago(chat.at, now)}`}
               </p>
             </div>
+            {readable && <ChatSummary chatId={chat.id} />}
             {tools}
             {onRead && (
               <button
@@ -1731,18 +1756,60 @@ export function ChatReader({
                 </div>
               ))
             )}
-            {waiting.map((w) => (
-              <div key={w.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-dashed border-[#2f7cf6]/50 bg-[#2f7cf6]/10 px-3 py-1.5 text-sm text-navy">
-                  <p className="whitespace-pre-wrap break-words">
-                    {chatText(w.body)}
-                  </p>
-                  <p className="mt-0.5 text-right text-[10px] text-stone-500">
-                    Waiting to send
-                  </p>
+            {waiting.map((w) => {
+              // Failed, or stuck for 3 minutes while the computer is on.
+              const failed =
+                w.status === "failed" ||
+                (!helperOff(helperSeenAt, now) &&
+                  now - Date.parse(w.created_at) > 180_000);
+              return (
+                <div key={w.id} className="flex flex-col items-end">
+                  <div
+                    className={`max-w-[85%] rounded-2xl rounded-br-sm px-3 py-1.5 text-sm text-white shadow-sm ${failed ? "bg-red-500" : "bg-[#2f7cf6]"}`}
+                  >
+                    <p className="whitespace-pre-wrap break-words">
+                      {chatText(w.body)}
+                    </p>
+                    <p className="mt-0.5 text-right text-[10px] text-white/70">
+                      {failed ? "Not sent" : "Sending…"}
+                    </p>
+                  </div>
+                  {failed && !w.id.startsWith("tmp-") && (
+                    <p className="mt-0.5 text-[11px] text-red-700">
+                      {w.status === "failed"
+                        ? "This didn't send"
+                        : "This is taking too long"}
+                      {w.error ? ` (${w.error.slice(0, 80)})` : ""}.{" "}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.rpc("beeper_outbox_retry", {
+                            p_id: w.id,
+                          });
+                          load();
+                        }}
+                        className="font-semibold underline"
+                      >
+                        Try again
+                      </button>{" "}
+                      ·{" "}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.rpc("beeper_outbox_drop", {
+                            p_id: w.id,
+                          });
+                          load();
+                        }}
+                        className="underline"
+                      >
+                        Remove
+                      </button>
+                    </p>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
             <div ref={bottom} />
           </div>
           {waiting.length > 0 &&
@@ -1900,5 +1967,138 @@ function ChatFile({
     <p className={`mb-1 text-xs ${mine ? "text-white/80" : "text-stone-500"}`}>
       {label}
     </p>
+  );
+}
+
+// "Summarise" in the chat header: the past day, week or month in a few
+// bullets (Kai, 8 Dec 2026). Asks the computer for older messages first, so
+// a second press a minute later covers the whole stretch.
+function daysAgo(days: number) {
+  return new Date(Date.now() - days * 864e5);
+}
+const PERIODS = [
+  { days: 1, label: "Past day" },
+  { days: 7, label: "Past week" },
+  { days: 30, label: "Past month" },
+];
+function ChatSummary({ chatId }: { chatId: string }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<{
+    days: number;
+    text: string;
+    count: number;
+    from?: string;
+    short?: boolean;
+  } | null>(null);
+  const [err, setErr] = useState("");
+  async function run(days: number) {
+    setOpen(false);
+    setBusy(true);
+    setErr("");
+    await supabase.rpc("beeper_history", {
+      p_chat: chatId,
+      p_since: daysAgo(days).toISOString(),
+    });
+    const { data, error } = await supabase.functions.invoke("desk-reply", {
+      body: { summary: { chat: chatId, days } },
+    });
+    setBusy(false);
+    if (error || data?.error) {
+      setErr(data?.error ?? "Couldn't summarise just now.");
+      return;
+    }
+    setOut({
+      days,
+      text: data?.summary ?? "",
+      count: data?.count ?? 0,
+      from: data?.from,
+      short:
+        !!data?.from &&
+        Date.parse(data.from) > daysAgo(days).getTime() + 6 * 3600_000,
+    });
+  }
+  const label = PERIODS.find((p) => p.days === out?.days)?.label ?? "";
+  // Messages don't reach back to the start of the stretch yet.
+  const short = out?.short;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        disabled={busy}
+        className="text-sm text-stone-500 hover:text-navy disabled:opacity-60"
+      >
+        {busy ? "Summarising…" : "Summarise"}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-[80] mt-1 w-36 rounded-lg border border-stone-200 bg-white py-1 shadow-lg">
+          {PERIODS.map((p) => (
+            <button
+              key={p.days}
+              type="button"
+              onClick={() => run(p.days)}
+              className="block w-full px-3 py-1.5 text-left text-sm hover:bg-stone-50"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(out || err) && (
+        <div className="absolute right-0 top-full z-[80] mt-1 w-[min(26rem,80vw)] rounded-xl border border-stone-200 bg-white p-3 text-sm text-navy shadow-xl">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              {err ? "Summary" : `${label} · ${out?.count ?? 0} messages`}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setOut(null);
+                setErr("");
+              }}
+              aria-label="Close the summary"
+              className="text-stone-400 hover:text-navy"
+            >
+              ×
+            </button>
+          </div>
+          {err ? (
+            <p className="text-red-700">{err}</p>
+          ) : out && !out.count ? (
+            <p className="text-stone-600">
+              Nothing here for that stretch yet. Older messages are on their way
+              from your computer: try again in a minute.
+            </p>
+          ) : (
+            <>
+              <p className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap">
+                {out?.text}
+              </p>
+              {short && (
+                <p className="mt-2 text-xs text-stone-500">
+                  Covers from{" "}
+                  {new Date(out!.from!).toLocaleString("en-AU", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })}
+                  . Older messages are on their way from your computer:{" "}
+                  <button
+                    type="button"
+                    onClick={() => run(out!.days)}
+                    className="font-semibold underline"
+                  >
+                    summarise again
+                  </button>{" "}
+                  in a minute for the whole stretch.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

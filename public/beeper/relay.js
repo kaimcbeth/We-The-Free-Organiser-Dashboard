@@ -11,13 +11,18 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-08c";
+var VERSION = "2026-12-08d";
+var STARTED = Date.now();
+function elapsed() {
+  return Date.now() - STARTED;
+}
 var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
 var HOME = $.NSHomeDirectory().js;
 var DIR = HOME + "/Library/Application Support/WTF Hub";
 var BEEPER = "http://127.0.0.1:23373";
+var HUB = "https://wtf-movement-hub.vercel.app";
 
 function sh(cmd) {
   return app.doShellScript(cmd, { alteringLineEndings: false });
@@ -194,6 +199,28 @@ function countStats(hub, beeper, link) {
   }
 }
 
+// Keeps itself up to date: once an hour it fetches the latest helper from
+// the Hub and swaps it in for the next run (8 Dec 2026, so a fix never needs
+// the install line again).
+function selfUpdate() {
+  var stamp = DIR + "/.update-check";
+  var last = Number(readFile(stamp) || 0);
+  if (Date.now() - last < 3600e3) return;
+  writeFile(stamp, String(Date.now()));
+  var tmp = DIR + "/.relay-new.js";
+  try {
+    sh("curl -sS -f -m 20 -o " + q(tmp) + " " + q(HUB + "/beeper/relay.js"));
+    var code = readFile(tmp) || "";
+    var m = code.match(/var VERSION = "([^"]+)"/);
+    if (m && m[1] !== VERSION && code.indexOf("function run()") > 0) {
+      sh("mv -f " + q(tmp) + " " + q(DIR + "/relay.js"));
+    }
+  } catch (e) {}
+  try {
+    sh("rm -f " + q(tmp));
+  } catch (e) {}
+}
+
 function main() {
   var config = JSON.parse(readFile(DIR + "/config.json") || "{}");
   if (!config.link) return "No config: run the installer again.";
@@ -293,15 +320,78 @@ function main() {
     });
   };
   var photos = [];
-
   var fetched = {};
-  var pending = { p_chats: chats, p_messages: [], p_sent: [] };
-  for (var round = 0; round < 4; round++) {
-    pending.p_token = config.link;
-    pending.p_version = VERSION;
-    var res = hub("beeper_sync", pending);
-    pending = { p_chats: [], p_messages: [], p_sent: [] };
 
+  // Full member lists only every 6 hours per chat (Discord servers have
+  // thousands, and asking every run made opening a chat slow).
+  var partPath = DIR + "/participants-at.json";
+  var partAt = {};
+  try {
+    partAt = JSON.parse(readFile(partPath) || "{}");
+  } catch (e) {}
+
+  var toMsg = function (chatID, m, names) {
+    return {
+      chatID: chatID,
+      id: m.id,
+      senderName:
+        (m.senderName && !/^@[^ ]+:[^ ]+$/.test(m.senderName)
+          ? m.senderName
+          : names[m.senderID]) ||
+        m.senderName ||
+        null,
+      isSender: !!m.isSender,
+      text: m.text || null,
+      hasAttachment: !!(m.attachments && m.attachments.length),
+      timestamp: m.timestamp,
+      replyTo: m.linkedMessageID || null,
+      reactions: reactionsOf(m),
+      attachments: (m.attachments || []).map(function (a, idx) {
+        if (a.type === "img" && !a.isVoiceNote)
+          photos.push({ chatID: chatID, id: m.id, idx: idx, a: a });
+        return {
+          type: a.type,
+          name: a.fileName || null,
+          w: (a.size && a.size.width) || null,
+          h: (a.size && a.size.height) || null,
+          gif: !!a.isGif,
+          sticker: !!a.isSticker,
+        };
+      }),
+    };
+  };
+  var namesFor = function (chatID, pending) {
+    var listed = byId[chatID];
+    var names = {};
+    (listed ? listed.participants : []).forEach(function (u) {
+      names[u.id] = u.name;
+    });
+    if (listed && listed.type !== "single" && (partAt[chatID] || 0) < Date.now() - 6 * 3600e3) {
+      try {
+        var full = beeper(
+          "GET",
+          "/v1/chats/" + encodeURIComponent(chatID) + "?maxParticipantCount=-1",
+        );
+        var all = people(full);
+        all.forEach(function (u) {
+          names[u.id] = u.name;
+        });
+        partAt[chatID] = Date.now();
+        if (all.length) {
+          listed.participants = all;
+          pending.p_chats.push(listed);
+        }
+      } catch (e) {}
+    }
+    return names;
+  };
+  var live = function (m) {
+    return !m.isHidden && !m.isDeleted;
+  };
+
+  // What the Hub asked for: replies to send, chats to fetch (just-opened
+  // ones first), older messages for a summary.
+  var handle = function (res, pending) {
     (res.outbox || []).forEach(function (o) {
       try {
         beeper("POST", "/v1/chats/" + encodeURIComponent(o.chat) + "/messages", {
@@ -312,121 +402,130 @@ function main() {
         pending.p_sent.push({ id: o.id, ok: false, error: String(e.message) });
       }
     });
-
     (res.want || []).forEach(function (chatID) {
-      if (fetched[chatID]) return;
-      fetched[chatID] = true;
-      var listed = byId[chatID];
-      // Sender names by Beeper id (Discord gives raw ids as senderName).
-      var names = {};
-      (listed ? listed.participants : []).forEach(function (u) {
-        names[u.id] = u.name;
-      });
-      if (listed && listed.type !== "single") {
-        try {
-          var full = beeper(
-            "GET",
-            "/v1/chats/" + encodeURIComponent(chatID) + "?maxParticipantCount=-1",
-          );
-          var all = people(full);
-          all.forEach(function (u) {
-            names[u.id] = u.name;
-          });
-          if (all.length) {
-            listed.participants = all;
-            pending.p_chats.push(listed);
-          }
-        } catch (e) {}
-      }
+      if (fetched[chatID] && Date.now() - fetched[chatID] < 20000) return;
+      fetched[chatID] = Date.now();
+      var names = namesFor(chatID, pending);
       try {
         var page = beeper("GET", "/v1/chats/" + encodeURIComponent(chatID) + "/messages");
         (page.items || [])
-          .filter(function (m) {
-            return !m.isHidden && !m.isDeleted;
-          })
+          .filter(live)
           .sort(function (a, b) {
             return a.timestamp < b.timestamp ? 1 : -1;
           })
           .slice(0, 30)
           .forEach(function (m) {
-            pending.p_messages.push({
-              chatID: chatID,
-              id: m.id,
-              senderName:
-                (m.senderName && !/^@[^ ]+:[^ ]+$/.test(m.senderName)
-                  ? m.senderName
-                  : names[m.senderID]) ||
-                m.senderName ||
-                null,
-              isSender: !!m.isSender,
-              text: m.text || null,
-              hasAttachment: !!(m.attachments && m.attachments.length),
-              timestamp: m.timestamp,
-              replyTo: m.linkedMessageID || null,
-              reactions: reactionsOf(m),
-              attachments: (m.attachments || []).map(function (a, idx) {
-                if (a.type === "img" && !a.isVoiceNote) photos.push({ chatID: chatID, id: m.id, idx: idx, a: a });
-                return {
-                  type: a.type,
-                  name: a.fileName || null,
-                  w: (a.size && a.size.width) || null,
-                  h: (a.size && a.size.height) || null,
-                  gif: !!a.isGif,
-                  sticker: !!a.isSticker,
-                };
-              }),
-            });
+            pending.p_messages.push(toMsg(chatID, m, names));
           });
       } catch (e) {}
     });
+    (res.history || []).forEach(function (h) {
+      var since = Date.parse(h.since) || 0;
+      var names = namesFor(h.chat, pending);
+      var cursor = null;
+      try {
+        for (var p = 0; p < 10 && elapsed() < 45000; p++) {
+          var page = beeper(
+            "GET",
+            "/v1/chats/" +
+              encodeURIComponent(h.chat) +
+              "/messages" +
+              (cursor ? "?cursor=" + encodeURIComponent(cursor) + "&direction=before" : ""),
+          ) || {};
+          var oldest = Infinity;
+          (page.items || []).forEach(function (m) {
+            var t = Date.parse(m.timestamp) || 0;
+            if (t < oldest) oldest = t;
+            if (live(m) && t >= since) pending.p_messages.push(toMsg(h.chat, m, names));
+          });
+          cursor = page.oldestCursor || null;
+          if (oldest <= since || !page.hasMore || !cursor) break;
+        }
+      } catch (e) {}
+      try {
+        hub("beeper_history_done", { p_token: config.link, p_chat: h.chat });
+      } catch (e) {}
+    });
+  };
 
-    if (!pending.p_sent.length && !pending.p_messages.length && !pending.p_chats.length) break;
-  }
+  var sync = function (pending) {
+    for (var round = 0; round < 4; round++) {
+      pending.p_token = config.link;
+      pending.p_version = VERSION;
+      var res = hub("beeper_sync", pending);
+      pending = { p_chats: [], p_messages: [], p_sent: [] };
+      handle(res, pending);
+      if (!pending.p_sent.length && !pending.p_messages.length && !pending.p_chats.length) break;
+    }
+    // Anything left from a 4th round goes with the next call.
+    return pending;
+  };
+
+  var leftover = sync({ p_chats: chats, p_messages: [], p_sent: [] });
 
   // Photos: a small copy of each (shrunk here with macOS's sips) so they
-  // show in the Hub. A few per run; ones already sent are remembered.
+  // show in the Hub. Just-opened chats come first; as many as fit in the
+  // run's time; ones already sent are remembered.
   var donePath = DIR + "/photos-sent.json";
   var done = {};
   try {
     done = JSON.parse(readFile(donePath) || "{}");
   } catch (e) {}
-  var keys = Object.keys(done);
-  var sentNow = 0;
-  for (var i = photos.length - 1; i >= 0 && sentNow < 6; i--) {
-    var ph = photos[i];
-    var key = ph.chatID + "|" + ph.id + "|" + ph.idx;
-    if (done[key]) continue;
-    var data = shrink(ph.a, auth);
-    if (!data) {
-      done[key] = 1; // couldn't open it; don't try every run
+  var sendPhotos = function () {
+    var keys = Object.keys(done);
+    for (var i = 0; i < photos.length && elapsed() < 40000; i++) {
+      var ph = photos[i];
+      var key = ph.chatID + "|" + ph.id + "|" + ph.idx;
+      if (done[key]) continue;
+      var data = shrink(ph.a, auth);
+      done[key] = 1; // sent, or couldn't open it: don't try every run
       keys.push(key);
-      continue;
+      if (!data) continue;
+      try {
+        hub("beeper_save_media", {
+          p_token: config.link,
+          p_media: [{ chatID: ph.chatID, id: ph.id, idx: ph.idx, mime: "image/jpeg", data: data }],
+        });
+      } catch (e) {
+        delete done[key];
+        break; // try again next run
+      }
+    }
+    photos = [];
+    if (keys.length > 1500) {
+      var keep = {};
+      keys.slice(-1000).forEach(function (k) {
+        keep[k] = 1;
+      });
+      done = keep;
     }
     try {
-      hub("beeper_save_media", {
-        p_token: config.link,
-        p_media: [{ chatID: ph.chatID, id: ph.id, idx: ph.idx, mime: "image/jpeg", data: data }],
-      });
-      done[key] = 1;
-      keys.push(key);
-      sentNow++;
+      writeFile(donePath, JSON.stringify(done));
+    } catch (e) {}
+  };
+  sendPhotos();
+  if (elapsed() < 30000) {
+    try {
+      countStats(hub, beeper, config.link);
+    } catch (e) {}
+  }
+
+  // Then keep asking every 3 seconds until the run is nearly a minute old,
+  // so a chat opened on the Hub or a reply sent there goes through in
+  // seconds instead of waiting for the next run.
+  while (elapsed() < 50000) {
+    delay(3);
+    try {
+      leftover = sync(leftover);
+      if (photos.length) sendPhotos();
     } catch (e) {
-      break; // the Hub isn't ready for photos yet; try again next run
+      break;
     }
   }
-  if (keys.length > 600) {
-    var keep = {};
-    keys.slice(-400).forEach(function (k) {
-      keep[k] = 1;
-    });
-    done = keep;
-  }
   try {
-    writeFile(donePath, JSON.stringify(done));
+    writeFile(partPath, JSON.stringify(partAt));
   } catch (e) {}
-  try {
-    countStats(hub, beeper, config.link);
-  } catch (e) {}
+  selfUpdate();
   return "ok";
 }
 

@@ -217,3 +217,89 @@ body {
     animation: none;
   }
 }
+
+/* Lana hears "treat" or "walk" (Kai, 8 Dec 2026). */
+@keyframes lana-zoomies {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  12% {
+    transform: translateY(-22px) rotate(-12deg);
+  }
+  24% {
+    transform: translateY(0) rotate(0) scaleX(-1);
+  }
+  36% {
+    transform: translateY(-28px) rotate(12deg) scaleX(-1);
+  }
+  48% {
+    transform: translateY(0) scaleX(1);
+  }
+  62% {
+    transform: translateY(-18px) rotate(360deg);
+  }
+  76% {
+    transform: translateY(0) rotate(360deg);
+  }
+  88% {
+    transform: translateY(-12px) rotate(360deg);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg);
+  }
+}
+.lana-zoomies {
+  animation: lana-zoomies 1.6s ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lana-zoomies {
+    animation: none;
+  }
+}
+
+/* Lana hears "Cliff", the other dog: turns her back and huffs. */
+@keyframes lana-pout {
+  0% {
+    transform: scaleX(1);
+  }
+  15%,
+  100% {
+    transform: scaleX(-1) translateY(2px);
+    filter: saturate(0.6);
+  }
+  40% {
+    transform: scaleX(-1) translateY(2px) rotate(-4deg);
+  }
+  55% {
+    transform: scaleX(-1) translateY(2px) rotate(3deg);
+  }
+  70% {
+    transform: scaleX(-1) translateY(2px) rotate(0);
+  }
+}
+.lana-pout {
+  animation: lana-pout 4s ease-out forwards;
+}
+@keyframes lana-huff {
+  0%,
+  100% {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+.lana-huff {
+  animation: lana-huff 0.7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lana-pout {
+    animation: none;
+    transform: scaleX(-1);
+  }
+  .lana-huff {
+    animation: none;
+  }
+}

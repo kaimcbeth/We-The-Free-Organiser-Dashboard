@@ -47,13 +47,61 @@ async function gearLinks(): Promise<Link[]> {
   return gear?.links ?? [];
 }
 
+// Each community's WhatsApp joining page (welcome, guidelines, then the chat
+// link) from the Hub (Kai, 8 Dec 2026: "This should have the WA join link from
+// the hub"). The user's own community, the chat's community and any community
+// whose city comes up are offered.
+// deno-lint-ignore no-explicit-any
+async function waLinks(db: any, about: string, teamId?: string | null) {
+  try {
+    const { data: auth } = await db.auth.getUser();
+    let home: string | null = null;
+    if (auth?.user?.id) {
+      const { data: o } = await db
+        .from("organisers")
+        .select("team_id, organiser_team_id")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+      home = o?.organiser_team_id ?? o?.team_id ?? null;
+    }
+    const { data: teams } = await db
+      .from("teams")
+      .select("id, name, slug")
+      .not("whatsapp_url", "is", null)
+      .not("slug", "is", null)
+      .limit(300);
+    const said = about.toLowerCase();
+    const out: (Link & { home?: boolean })[] = [];
+    for (const t of (teams ?? []) as { id: string; name: string; slug: string }[]) {
+      const city = String(t.name).replace(/, .*$/, "");
+      const named = !!city && new RegExp(`\\b${city.toLowerCase().replace(/[^a-z0-9 ]/g, "")}\\b`).test(said);
+      if (t.id !== home && t.id !== teamId && !named) continue;
+      out.push({
+        title: `WhatsApp community joining page for We The Free ${city}`,
+        url: `${HUB}/share/${t.slug}/whatsapp`,
+        about: "Welcome and community guidelines, then the button to join the WhatsApp chat. Send this, not a bare chat link.",
+        keywords: `whatsapp chat group community join joining link invite add ${city.toLowerCase()}`,
+        home: t.id === home || t.id === teamId,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 const words = (s: string) =>
   new Set(s.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
 
 // Up to `max` links, the ones whose words show up in `about` first, as a
 // short block for the prompt ("" when nothing at all).
-// deno-lint-ignore no-explicit-any
-export async function linksText(db: any, about: string, max = 10) {
+export async function linksText(
+  // deno-lint-ignore no-explicit-any
+  db: any,
+  about: string,
+  max = 10,
+  teamId?: string | null,
+) {
   let links: Link[] = BUILT_IN;
   try {
     const { data, error } = await db
@@ -66,7 +114,8 @@ export async function linksText(db: any, about: string, max = 10) {
   } catch {
     // table not there yet
   }
-  links = [...links, ...(await gearLinks())];
+  const [gearList, wa] = await Promise.all([gearLinks(), waLinks(db, about, teamId)]);
+  links = [...links, ...gearList, ...wa];
   const said = words(about);
   const scored = links.map((l, i) => {
     let score = 0;
@@ -74,12 +123,14 @@ export async function linksText(db: any, about: string, max = 10) {
       if (said.has(w)) score++;
     // A specific item beats the general equipment guide on a tie.
     if (score && l.url.includes("/gear/")) score += 0.5;
+    // The person's own community's WhatsApp page first.
+    if (score && (l as { home?: boolean }).home) score += 0.5;
     return { l, score, i };
   });
   scored.sort((a, b) => b.score - a.score || a.i - b.i);
   const pick = scored.slice(0, max).map((x) => x.l);
   if (!pick.length) return "";
-  return `We The Free resources you can link to. When someone asks where to find something listed here, give the exact link in the reply; never offer to "grab the link" or "send it later". Use the most specific link that fits: for one piece of equipment, its own equipment guide link, not the general equipment guide. Don't invent links that aren't here or in the conversation:
+  return `We The Free resources you can link to. When someone asks where to find something listed here, give the exact link in the reply; never offer to "grab the link" or "send it later". Use the most specific link that fits: for one piece of equipment, its own equipment guide link, not the general equipment guide; for joining a community's WhatsApp, that community's WhatsApp joining page. Don't invent links that aren't here or in the conversation:
 ${pick.map((l) => `- ${l.title}: ${l.url}${l.about ? ` (${l.about})` : ""}`).join("\n")}
 
 `;

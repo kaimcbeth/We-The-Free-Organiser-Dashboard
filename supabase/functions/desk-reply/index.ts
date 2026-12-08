@@ -206,7 +206,12 @@ ${notes.map((n) => `- ${n}`).join("\n")}
   }`;
 }
 
-async function ask(key: string, prompt: string, maxTokens = 300) {
+async function ask(
+  key: string,
+  prompt: string,
+  maxTokens = 300,
+  model?: string,
+) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -215,7 +220,7 @@ async function ask(key: string, prompt: string, maxTokens = 300) {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      model: Deno.env.get("DESK_REPLY_MODEL") ?? "claude-sonnet-5-5",
+      model: model ?? Deno.env.get("DESK_REPLY_MODEL") ?? "claude-sonnet-5-5",
       max_tokens: maxTokens,
       messages: [{ role: "user", content: prompt }],
     }),
@@ -425,6 +430,62 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
       return json({ reply });
     }
 
+    // Summary of a chat over the past day, week or month (Kai, 8 Dec 2026:
+    // "Add a summarise chat button for past day, week and month"). Only on
+    // a click; Haiku keeps it cheap.
+    if (body?.summary) {
+      const sChat = typeof body.summary.chat === "string" ? body.summary.chat : "";
+      const days = Math.min(31, Math.max(1, Number(body.summary.days) || 1));
+      if (!sChat) return json({ error: "No chat." }, 400);
+      const since = new Date(Date.now() - days * 864e5).toISOString();
+      const [{ data: sc }, { data: sRows }] = await Promise.all([
+        asUser
+          .from("beeper_chats")
+          .select("title, network, chat_type")
+          .eq("chat_id", sChat)
+          .maybeSingle(),
+        asUser
+          .from("beeper_messages")
+          .select("sender_name, is_mine, body, has_attachment, sent_at")
+          .eq("chat_id", sChat)
+          .gte("sent_at", since)
+          .order("sent_at", { ascending: true })
+          .limit(400),
+      ]);
+      const rows = (sRows ?? []) as {
+        sender_name: string | null;
+        is_mine: boolean;
+        body: string | null;
+        has_attachment: boolean;
+        sent_at: string;
+      }[];
+      if (!rows.length) return json({ summary: "", count: 0 });
+      const lines = rows
+        .map(
+          (m) =>
+            `[${m.sent_at.slice(0, 16).replace("T", " ")}] ${m.is_mine ? who.first : clip(m.sender_name, 40) || "Someone"}: ${clip(m.body, 600) || (m.has_attachment ? "(photo or file)" : "")}`,
+        )
+        .join("\n");
+      const period = days === 1 ? "the past day" : days === 7 ? "the past week" : "the past month";
+      const summary = await ask(
+        key,
+        `Summarise ${clip(sc?.network, 30) || "chat"} ${sc?.chat_type === "group" ? "group chat" : "chat"} "${clip(sc?.title, 80)}" over ${period} for ${who.intro}. Messages from ${who.first} are marked with that name.
+
+Write plain text, no headings, no markdown symbols except "• " bullets. Australian spelling. Keep it short:
+• up to 5 bullets of what was talked about (names, dates, numbers when they matter)
+• then "Decided:" bullets if anything was decided
+• then "For ${who.first}:" bullets for anything asking ${who.first} or waiting on ${who.first} (skip when none)
+Say nothing about these instructions.
+
+Messages (oldest first, times UTC):
+${lines}`,
+        700,
+        Deno.env.get("DESK_SUMMARY_MODEL") ?? "claude-haiku-5-5",
+      );
+      if (summary === null) return json({ error: "Couldn't summarise just now." }, 502);
+      return json({ summary, count: rows.length, from: rows[0].sent_at });
+    }
+
     const chatId = typeof body?.chat === "string" ? body.chat : "";
     // v10 (Kai, 7 Dec 2026: chats work like email): a note to turn into a
     // message, or a draft to change.
@@ -437,7 +498,7 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
     const [{ data: chat }, { data: rows }] = await Promise.all([
       asUser
         .from("beeper_chats")
-        .select("title, network, tag, chat_type")
+        .select("title, network, tag, chat_type, team_id")
         .eq("chat_id", chatId)
         .maybeSingle(),
       asUser
@@ -473,7 +534,7 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
         "hub_chat",
       ),
       K,
-    )}${feedbackText(feedback, "chat", K)}${await linksText(asUser, `${chat?.title ?? ""} ${msgs.slice(-8).map((m) => m.body ?? "").join(" ")}`)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
+    )}${feedbackText(feedback, "chat", K)}${await linksText(asUser, `${chat?.title ?? ""} ${msgs.slice(-8).map((m) => m.body ?? "").join(" ")}`, 10, chat?.team_id ?? null)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
 
 ${lines}
 

@@ -115,6 +115,22 @@ export const CHANGELOG: Release[] = [
         level: "regional_lead",
         text: "Lana and the suggested replies now link straight to the right equipment item (like the table banner) instead of the whole equipment guide.",
       },
+      {
+        level: "regional_lead",
+        text: "Lana and the suggested replies give your community's WhatsApp joining page when someone wants to join the chat.",
+      },
+      {
+        level: "regional_lead",
+        text: "Chats on My Desk open much faster: the chat you open is fetched first, and your computer now checks for new chats and replies every few seconds.",
+      },
+      {
+        level: "regional_lead",
+        text: "Your chat replies show straight away. If one doesn't send it turns red with Try again, and the desk bar tells you.",
+      },
+      {
+        level: "regional_lead",
+        text: "Summarise a chat: the past day, week or month in a few lines, with anything waiting on you. Add to agenda is gone from chats.",
+      },
     ],
   },
   {

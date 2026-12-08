@@ -88,6 +88,11 @@ export function DeskAssistant({ tz }: { tz: string }) {
   const [waiting, setWaiting] = useState<number | null>(null);
   const [slow, setSlow] = useState(false);
   const [cheer, setCheer] = useState(false);
+  // Say "treat" or "walk" and she goes nuts for a few seconds (Kai, 8 Dec
+  // 2026: "make lana jump around if you mention a treat or a walk").
+  const [zoomies, setZoomies] = useState(false);
+  // ...and mention Cliff (the other dog) and she sulks (Kai, same day).
+  const [pout, setPout] = useState(false);
   const [hover, setHover] = useState(false);
   const last = turns[turns.length - 1];
 
@@ -132,6 +137,17 @@ export function DeskAssistant({ tz }: { tz: string }) {
     // lookup = the Gmail search finished: answer the last question again.
     const q = lookup ? (last?.q ?? "") : (what ?? text).trim();
     if (!q || busy) return;
+    if (
+      !lookup &&
+      /\b(treats?|treaties|walks?|walkies|walky|walking)\b/i.test(q)
+    ) {
+      setZoomies(true);
+      setTimeout(() => setZoomies(false), 3200);
+    }
+    if (!lookup && /\bcliff\b/i.test(q)) {
+      setPout(true);
+      setTimeout(() => setPout(false), 4000);
+    }
     const earlier = (lookup ? turns.slice(0, -1) : turns)
       .filter((t) => t.a?.message)
       .slice(-6)
@@ -185,8 +201,15 @@ export function DeskAssistant({ tz }: { tz: string }) {
     .map((g) => g.trim())
     .filter((g) => g && !/@/.test(g));
   // Hovering her sets her tail and ears going (Kai, 8 Dec 2026).
-  const mood =
-    busy || waiting ? "thinking" : hover ? "excited" : cheer ? "happy" : "idle";
+  const mood = pout
+    ? "idle"
+    : zoomies || hover
+      ? "excited"
+      : busy || waiting
+        ? "thinking"
+        : cheer
+          ? "happy"
+          : "idle";
 
   return (
     <div
@@ -468,7 +491,17 @@ export function DeskAssistant({ tz }: { tz: string }) {
         <span className="pointer-events-none absolute right-full bottom-1/2 mr-1 translate-y-1/2 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">
           Ask Lana
         </span>
-        <span className="block">
+        {pout && (
+          <span
+            aria-hidden
+            className="lana-huff pointer-events-none absolute -top-3 left-0 text-xl"
+          >
+            💢
+          </span>
+        )}
+        <span
+          className={`block ${zoomies ? "lana-zoomies" : pout ? "lana-pout" : ""}`}
+        >
           <Lana size={64} mood={mood} className="drop-shadow-md" />
         </span>
       </button>
