@@ -184,8 +184,9 @@ export function DeskAssistant({ tz }: { tz: string }) {
     .split(/[,;]\s*/)
     .map((g) => g.trim())
     .filter((g) => g && !/@/.test(g));
-  // Hovering her makes her wag and hop (Kai, 8 Dec 2026).
-  const mood = busy || waiting ? "thinking" : cheer || hover ? "happy" : "idle";
+  // Hovering her sets her tail and ears going (Kai, 8 Dec 2026).
+  const mood =
+    busy || waiting ? "thinking" : hover ? "excited" : cheer ? "happy" : "idle";
 
   return (
     <div
@@ -467,7 +468,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
         <span className="pointer-events-none absolute right-full bottom-1/2 mr-1 translate-y-1/2 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">
           Ask Lana
         </span>
-        <span className={`block ${hover ? "lana-hop" : ""}`}>
+        <span className="block">
           <Lana size={64} mood={mood} className="drop-shadow-md" />
         </span>
       </button>

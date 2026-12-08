@@ -217,13 +217,3 @@ body {
     animation: none;
   }
 }
-
-/* Corner Lana hops when hovered (Kai, 8 Dec 2026). */
-.lana-hop { animation: lana-hop 0.9s steps(4, end) infinite; }
-@keyframes lana-hop {
-  0%, 100% { transform: translateY(0); }
-  25% { transform: translateY(-6px); }
-  50% { transform: translateY(-9px); }
-  75% { transform: translateY(-4px); }
-}
-@media (prefers-reduced-motion: reduce) { .lana-hop { animation: none; } }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LANA_FRAMES, LANA_PALETTE, type LanaFrame } from "@/lib/lana-sprite";
 
-export type LanaMood = "idle" | "thinking" | "happy";
+export type LanaMood = "idle" | "thinking" | "happy" | "excited";
 
 type Run = { x: number; y: number; w: number; c: string };
 
@@ -33,7 +33,7 @@ function quiet() {
 }
 
 /** Lana, the Hub's assistant (Kai's dog), as an animated 8-bit sprite.
- *  idle: breathes, blinks, twitches an ear; thinking: tilts her head;
+ *  idle: blinks, now and then twitches an ear or flicks her tail; thinking: tilts her head;
  *  happy: wags her tail. */
 export function Lana({
   mood = "idle",
@@ -52,6 +52,8 @@ export function Lana({
     const still = quiet();
     let timer: ReturnType<typeof setTimeout>;
     let n = 0;
+    const queue: LanaFrame[] = [];
+    let nextExtra = Date.now() + 10_000 + Math.random() * 10_000;
     const later = (f: LanaFrame, ms: number) => {
       timer = setTimeout(() => step(f), ms);
     };
@@ -62,20 +64,37 @@ export function Lana({
         if (still) return;
         const seq: LanaFrame[] = ["think", "think", "thinkEar", "think"];
         later(seq[n % seq.length], 450);
+      } else if (mood === "excited") {
+        // Hovered (Kai, 8 Dec 2026: "tail and ears move lots").
+        if (still) return;
+        const seq: LanaFrame[] = ["wagEar", "idle", "wag", "ear"];
+        later(seq[n % seq.length], 110);
       } else if (mood === "happy") {
         if (still) return;
         later(f === "wag" ? (n % 7 === 0 ? "wagBlink" : "idle") : "wag", 170);
+      } else if (queue.length) {
+        later(queue.shift()!, f === "wag" || f === "idle" ? 180 : 260);
       } else if (f === "idle") {
+        // Idle (Kai, 8 Dec 2026: "Only blink (and move tail and ears but not
+        // very regularly)"): a blink every few seconds, an ear twitch or a
+        // tail flick only every 10–20 s.
         if (still) return;
-        const r = Math.random();
-        later(r < 0.7 ? "blink" : "ear", 2200 + Math.random() * 2600);
+        const wait = 2500 + Math.random() * 3000;
+        if (Date.now() >= nextExtra) {
+          nextExtra = Date.now() + wait + 10_000 + Math.random() * 10_000;
+          if (Math.random() < 0.5) later("ear", wait);
+          else {
+            queue.push("idle", "wag", "idle");
+            later("wag", wait);
+          }
+        } else later("blink", wait);
       } else {
         later("idle", f === "blink" ? 140 : 260);
       }
     };
     timer = setTimeout(
       () =>
-        step(mood === "thinking" ? "think" : mood === "happy" ? "wag" : "idle"),
+        step(mood === "thinking" ? "think" : mood === "idle" ? "idle" : "wag"),
       0,
     );
     return () => clearTimeout(timer);
@@ -89,7 +108,7 @@ export function Lana({
       role="img"
       aria-label={title}
       shapeRendering="crispEdges"
-      className={`lana-sprite ${mood === "idle" ? "lana-breathe" : ""} ${className}`}
+      className={`lana-sprite ${className}`}
     >
       <title>{title}</title>
       {RUNS[frame].map((r, i) => (
