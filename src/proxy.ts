@@ -8,6 +8,7 @@ const PUBLIC_PATHS = [
   "/auth",
   "/join",
   "/invite",
+  "/desk-script", // the desk script the Apps Script loader fetches (0306)
   "/beeper", // Mac helper files for Organiser chats (0231; no secrets)
   "/start", // one-use link that makes someone an organiser (0213)
   "/pdr-invite", // PDR email link; also an RSL's way into the Hub (0256)

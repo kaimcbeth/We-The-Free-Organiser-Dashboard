@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: the email and calendar script now keeps itself up to date, so you paste it one last time and never again. Only one copy can run: starting it somewhere new switches the old one off. Setup is now three short steps.",
+      },
+      {
+        level: "regional_lead",
         text: 'My Desk: ask Lana to message someone ("Tell Matt tomorrow arvo works") and she writes it in the right chat (WhatsApp, Messenger, Discord) for you to check and Send.',
       },
       {

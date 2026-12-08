@@ -56,7 +56,7 @@ export default async function DeskPage() {
     supabase
       .from("desk_links")
       .select(
-        "token, last_seen_at, script_version, account, last_error, old_script_version, old_script_seen_at",
+        "token, last_seen_at, script_version, account, last_error, old_script_version, old_script_seen_at, script_id",
       )
       .maybeSingle(),
     supabase
@@ -247,6 +247,7 @@ export default async function DeskPage() {
               error: link.last_error,
               oldVersion: link.old_script_version,
               oldSeenAt: link.old_script_seen_at,
+              scriptId: link.script_id,
             }
           : null
       }

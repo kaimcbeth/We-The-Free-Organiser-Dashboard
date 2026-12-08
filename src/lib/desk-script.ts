@@ -4,7 +4,16 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-09a";
+export const DESK_SCRIPT_VERSION = "2026-12-09b";
+
+// Where the loader fetches the script from (Kai, 9 Dec 2026: pasting a new
+// version into a new project every time was confusing and risked two copies
+// running). The pasted script is a small loader: it never changes, fetches
+// BODY from /desk-script every 30 minutes and runs it, so updates reach
+// Google by themselves. Running start claims the desk link (0306
+// desk_claim_script): the token changes, so any other copy stops at its next
+// run (desk_script_alive) and deletes its own triggers.
+export const DESK_SITE = "https://wtf-movement-hub.vercel.app";
 
 export function deskScript({
   url,
@@ -15,21 +24,122 @@ export function deskScript({
   apiKey: string;
   token: string;
 }) {
-  return (
-    `// Movement Hub: My Desk (version ${DESK_SCRIPT_VERSION})
-// Sends your unread inbox and the next 7 days of your calendar to your desk
-// in the Hub every 5 minutes, and every minute sends the email replies you
-// wrote on your desk from your Gmail. Only you can see them there.
-// First time (and after each update): press + next to Services on the left,
-// add Gmail API, then choose "start" in the menu above and press Run, then
-// allow it.
+  return `// Movement Hub: My Desk
+// Paste this once. It keeps itself up to date, so you never paste it again.
+// It sends your unread inbox and calendar to your desk in the Hub and sends
+// the replies you write there from your Gmail. Only you can see them.
+// Before the first run: press + next to Services on the left, pick Gmail API,
+// press Add. Then pick "start" in the menu above, press Run and allow it.
 
+var SITE = ${JSON.stringify(DESK_SITE)};
 var HUB = ${JSON.stringify(url)};
 var KEY = ${JSON.stringify(apiKey)};
-var TOKEN = ${JSON.stringify(token)};
-var VERSION = ${JSON.stringify(DESK_SCRIPT_VERSION)};
+var LINK = ${JSON.stringify(token)};
+var TOKEN = LINK;
+var VERSION = "loader";
 
-` + BODY
+function start() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    ScriptApp.deleteTrigger(t);
+  });
+  var props = PropertiesService.getScriptProperties();
+  var id = ScriptApp.getScriptId();
+  var token;
+  try {
+    token = hub_("desk_claim_script", { p_token: props.getProperty("token") || LINK, p_script: id });
+  } catch (e) {
+    token = hub_("desk_claim_script", { p_token: LINK, p_script: id });
+  }
+  props.setProperty("token", token);
+  TOKEN = token;
+  ScriptApp.newTrigger("tick").timeBased().everyMinutes(1).create();
+  load_(true).sync();
+}
+
+function stop() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    ScriptApp.deleteTrigger(t);
+  });
+}
+
+function tick() {
+  if (!ready_()) return;
+  load_(false).tick();
+}
+
+function sync() {
+  if (!ready_()) return;
+  load_(false).sync();
+}
+
+// Another copy took over (or the desk was disconnected): switch this one off.
+function ready_() {
+  TOKEN = PropertiesService.getScriptProperties().getProperty("token");
+  if (TOKEN && hub_("desk_script_alive", { p_token: TOKEN, p_script: ScriptApp.getScriptId() })) return true;
+  stop();
+  return false;
+}
+
+function load_(fresh) {
+  var cache = CacheService.getScriptCache();
+  var code = cache.get("deskCode");
+  var at = Number(cache.get("deskCodeAt") || 0);
+  if (fresh || !code || Date.now() - at > 30 * 60 * 1000) {
+    try {
+      var res = UrlFetchApp.fetch(SITE + "/desk-script", { muteHttpExceptions: true });
+      var text = res.getContentText();
+      if (res.getResponseCode() === 200 && text.indexOf("// DESK_SCRIPT_OK") === 0) {
+        code = text;
+        try {
+          cache.put("deskCode", code, 21600);
+          cache.put("deskCodeAt", String(Date.now()), 21600);
+        } catch (e) {}
+      }
+    } catch (e) {
+      if (!code) throw e;
+    }
+  }
+  if (!code) throw new Error("Couldn't load the desk script from the Hub. It tries again in a minute.");
+  return (0, eval)(code);
+}
+
+function hub_(name, body) {
+  var res = UrlFetchApp.fetch(HUB + "/rest/v1/rpc/" + name, {
+    method: "post",
+    contentType: "application/json",
+    headers: { apikey: KEY },
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() >= 300)
+    throw new Error("Hub said " + res.getResponseCode() + ": " + res.getContentText());
+  return JSON.parse(res.getContentText());
+}
+
+// Never runs: it tells Google which permissions the desk needs, since the
+// rest of the script arrives from the Hub.
+function permissions_() {
+  GmailApp.getInboxUnreadCount();
+  Gmail.Users.Messages.list("me");
+  CalendarApp.getDefaultCalendar().createEvent("", new Date(), new Date());
+  UrlFetchApp.fetch(SITE);
+  ScriptApp.getProjectTriggers();
+  Session.getActiveUser().getEmail();
+  PropertiesService.getScriptProperties();
+  CacheService.getScriptCache();
+}
+`;
+}
+
+// What /desk-script serves: BODY wrapped so it runs inside the loader (which
+// supplies HUB, KEY and TOKEN) and hands back its tick and sync.
+export function deskScriptBody() {
+  return (
+    "// DESK_SCRIPT_OK\n(function () {\nvar VERSION = " +
+    JSON.stringify(DESK_SCRIPT_VERSION) +
+    ";\n" +
+    BODY +
+    "\nreturn { tick: tick, sync: sync };\n})()\n"
   );
 }
 

@@ -92,6 +92,8 @@ type DeskLink = {
   error: string | null;
   oldVersion?: string | null;
   oldSeenAt?: string | null;
+  // Set once the self-updating loader has claimed the link (0306).
+  scriptId?: string | null;
 };
 
 // The desk remembers it's Kai's landing page (proxy.ts sends a fresh visit
@@ -753,7 +755,7 @@ export function Desk({
           </div>
         </header>
         {link?.lastSeenAt &&
-          (link.version !== DESK_SCRIPT_VERSION ||
+          ((!link.scriptId && link.version !== DESK_SCRIPT_VERSION) ||
             (link.oldSeenAt &&
               now - Date.parse(link.oldSeenAt) < 15 * 60_000)) && (
             <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-yellow/60 px-4 py-2 text-sm">
@@ -761,13 +763,13 @@ export function Desk({
                 {link.oldSeenAt &&
                 now - Date.parse(link.oldSeenAt) < 15 * 60_000
                   ? `An old copy of your desk script (version ${link.oldVersion}) is still running.`
-                  : `Your desk script needs updating (you have ${link.version ?? "an old version"}, the newest is ${DESK_SCRIPT_VERSION}).`}
+                  : "One last update for your desk script: after this it keeps itself up to date."}
               </span>
               <span className="text-stone-700">
                 {link.oldSeenAt &&
                 now - Date.parse(link.oldSeenAt) < 15 * 60_000
                   ? "Open that older Apps Script project, choose stop and press Run (or delete the project)."
-                  : "Open Setup, copy the script, paste it over the old one, then choose start and press Run."}
+                  : "Open Setup for the three steps."}
               </span>
               <button
                 type="button"
@@ -1858,7 +1860,7 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
     if (
       token &&
       !confirm(
-        "Make a new script? The one already in Google will stop working until you paste the new one in.",
+        "Start again with a new script? The one in Google stops working until you paste the new one in.",
       )
     )
       return;
@@ -1873,7 +1875,7 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
   async function disconnect() {
     if (
       !confirm(
-        "Disconnect? This forgets your email and calendar in the Hub. To stop the script too, run stop in script.google.com or delete the project.",
+        "Disconnect? This forgets your email and calendar in the Hub, and the script in Google switches itself off.",
       )
     )
       return;
@@ -1887,123 +1889,183 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const outdated =
-    link?.version && link.version !== DESK_SCRIPT_VERSION && link.lastSeenAt;
+  // The self-updating loader is in (0306): nothing to do but read status.
+  const selfUpdating = !!link?.scriptId;
+  const connected = !!link?.lastSeenAt;
+  const projectUrl = link?.scriptId
+    ? `https://script.google.com/home/projects/${link.scriptId}/edit`
+    : "https://script.google.com/home";
+  const needsGmailApi = /Gmail API/i.test(link?.error ?? "");
+
+  const copyButton = (
+    <button
+      type="button"
+      onClick={copy}
+      className="rounded-lg bg-pink px-3 py-1.5 text-sm font-semibold text-white"
+    >
+      {copied ? "Copied" : "Copy the script"}
+    </button>
+  );
 
   return (
     <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-      <h2 className="font-bold">Connect your email and calendar</h2>
-      {link?.lastSeenAt && (
+      <h2 className="font-bold">Your email and calendar</h2>
+      {connected && (
         <p className="text-sm text-stone-600">
-          Connected{link.account ? ` as ${link.account}` : ""}, last sent{" "}
-          {ago(link.lastSeenAt, now)}.
-          {link.error && (
-            <span className="block text-red-700">
-              Last run hit a problem: {link.error}
-            </span>
-          )}
-          {outdated && (
-            <span className="block text-amber-700">
-              There&apos;s a newer version of the script. Copy it again and
-              paste it over the old one.
-            </span>
+          Connected{link?.account ? ` as ${link.account}` : ""}, last sent{" "}
+          {ago(link!.lastSeenAt!, now)}.
+          {selfUpdating && " It keeps itself up to date."}
+        </p>
+      )}
+      {link?.error && (
+        <p className="text-sm text-red-700">
+          {needsGmailApi ? (
+            <>
+              Google needs the Gmail API switched on: in{" "}
+              <a
+                href={projectUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                your desk project
+              </a>
+              , press <b>+</b> next to Services, pick <b>Gmail API</b>, press
+              Add, then run <b>start</b> again.
+            </>
+          ) : (
+            <>Last run hit a problem: {link.error}</>
           )}
         </p>
       )}
-      {link?.lastSeenAt && (
-        <details
-          open={!!outdated}
-          className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"
-        >
-          <summary className="cursor-pointer text-sm font-semibold text-navy">
-            Watch how to update the script
+
+      {!token && (
+        <div className="space-y-2">
+          <p className="text-sm text-stone-600">
+            Your inbox and calendar on the desk, and replies sent from your
+            Gmail. It takes about two minutes, once.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={makeToken}
+            className="rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? "Making it…" : "Make my script"}
+          </button>
+        </div>
+      )}
+
+      {token && !selfUpdating && connected && (
+        <div className="space-y-2 rounded-xl bg-yellow/40 p-3">
+          <p className="text-sm font-semibold text-navy">
+            One last update. After this it keeps itself up to date.
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
+            <li>{copyButton}</li>
+            <li>
+              Open{" "}
+              <a
+                href="https://script.google.com/home"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                your desk project
+              </a>{" "}
+              (the one that&apos;s running now), select everything in Code.gs
+              and paste over it. Save.
+            </li>
+            <li>
+              Pick <b>start</b> in the menu at the top and press Run.
+            </li>
+          </ol>
+          <p className="text-xs text-stone-500">
+            Got other desk projects? Delete them at script.google.com: they
+            switch themselves off anyway once this one starts.
+          </p>
+        </div>
+      )}
+
+      {token && !connected && (
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
+          <li>{copyButton}</li>
+          <li>
+            Open{" "}
+            <a
+              href="https://script.google.com/home/projects/create"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              a new Apps Script project
+            </a>{" "}
+            in the Gmail account you want on the desk. Delete what&apos;s there,
+            paste, save.
+          </li>
+          <li>
+            Press <b>+</b> next to <b>Services</b>, pick <b>Gmail API</b>, press
+            Add.
+          </li>
+          <li>
+            Pick <b>start</b> at the top, press Run and allow it.
+          </li>
+        </ol>
+      )}
+
+      {token && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs text-stone-500 hover:text-navy">
+            More
           </summary>
-          <div className="mt-3">
-            <ScriptWalkthrough />
+          <div className="mt-3 space-y-3">
+            {!connected && <ScriptWalkthrough />}
+            <div className="flex flex-wrap gap-3 text-xs text-stone-500">
+              {selfUpdating && (
+                <a
+                  href={projectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  Open your desk project
+                </a>
+              )}
+              {selfUpdating && (
+                <button type="button" onClick={copy} className="underline">
+                  {copied ? "Copied" : "Copy the script again"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={makeToken}
+                disabled={busy}
+                className="underline"
+              >
+                Start again with a new script
+              </button>
+              {link && (
+                <button
+                  type="button"
+                  onClick={disconnect}
+                  className="underline"
+                >
+                  Disconnect
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-stone-500">
+              Keep the script to yourself: it lets anything that has it send
+              email to your desk. Only one copy runs: starting it in another
+              project switches the old one off.
+            </p>
+            <pre className="max-h-40 overflow-auto rounded-lg bg-stone-100 p-3 text-[11px] leading-snug text-stone-700">
+              {script}
+            </pre>
           </div>
         </details>
       )}
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
-        <li>
-          {token ? "Copy the script below." : "Make your script."}{" "}
-          {!token && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={makeToken}
-              className="ml-1 rounded-lg bg-navy px-3 py-1 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {busy ? "Making it…" : "Make my script"}
-            </button>
-          )}
-        </li>
-        <li>
-          Open{" "}
-          <a
-            href="https://script.google.com/home/projects/create"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            script.google.com
-          </a>{" "}
-          signed in to the Gmail account you want on the desk (a new project
-          opens; when updating, open your existing project instead). Name it
-          &ldquo;Movement Hub desk&rdquo;.
-        </li>
-        <li>Delete what&apos;s there and paste the script in. Save.</li>
-        <li>
-          On the left, press <b>+</b> next to <b>Services</b>, pick{" "}
-          <b>Gmail API</b> and press Add (once per project).
-        </li>
-        <li>
-          In the menu next to Debug, pick <b>start</b> and press Run. Google
-          asks you to allow it to read your email and calendar and connect to an
-          outside service: that&apos;s the Hub. Allow it.
-        </li>
-        <li>
-          Come back here. Your inbox and calendar show up within a minute, then
-          every 5 minutes.
-        </li>
-      </ol>
       {error && <p className="text-sm text-red-700">{error}</p>}
-      {token && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={copy}
-              className="rounded-lg bg-pink px-3 py-1.5 text-sm font-semibold text-white"
-            >
-              {copied ? "Copied" : "Copy the script"}
-            </button>
-            <button
-              type="button"
-              onClick={makeToken}
-              disabled={busy}
-              className="text-xs text-stone-500 underline"
-            >
-              Make a new one
-            </button>
-            {link && (
-              <button
-                type="button"
-                onClick={disconnect}
-                className="text-xs text-stone-500 underline"
-              >
-                Disconnect
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-stone-500">
-            Keep this script to yourself: it lets anything that has it send
-            email to your desk.
-          </p>
-          <pre className="max-h-48 overflow-auto rounded-lg bg-stone-100 p-3 text-[11px] leading-snug text-stone-700">
-            {script}
-          </pre>
-        </div>
-      )}
     </section>
   );
 }
