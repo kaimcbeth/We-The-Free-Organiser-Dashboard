@@ -111,6 +111,10 @@ export const CHANGELOG: Release[] = [
         level: "regional_lead",
         text: 'My Desk: chat replies waiting to go out now show in the chat as "Waiting to send", with a warning when your computer\'s chat helper is offline, and a count in the desk bar.',
       },
+      {
+        level: "regional_lead",
+        text: "Lana and the suggested replies now link straight to the right equipment item (like the table banner) instead of the whole equipment guide.",
+      },
     ],
   },
   {

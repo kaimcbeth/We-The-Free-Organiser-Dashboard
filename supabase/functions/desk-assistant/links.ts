@@ -29,6 +29,24 @@ const BUILT_IN: Link[] = [
   { title: "Team fundraising guide", url: `${HUB}/resources/team-fundraising-guide-2025.pdf`, keywords: "fundraising sponsor money" },
 ];
 
+// Each equipment item's own page (/gear/<key>), from the Hub's equipment
+// guide so it stays current (Kai, 8 Dec 2026: "This auto reply should send
+// the direct link"). Kept for an hour; nothing extra if the Hub can't answer.
+let gear: { at: number; links: Link[] } | null = null;
+async function gearLinks(): Promise<Link[]> {
+  if (gear && Date.now() - gear.at < 3600_000) return gear.links;
+  try {
+    const r = await fetch(`${HUB}/gear-links`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const links = (await r.json()) as Link[];
+      if (Array.isArray(links)) gear = { at: Date.now(), links };
+    }
+  } catch {
+    // Hub not reachable: general links only
+  }
+  return gear?.links ?? [];
+}
+
 const words = (s: string) =>
   new Set(s.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
 
@@ -48,17 +66,20 @@ export async function linksText(db: any, about: string, max = 10) {
   } catch {
     // table not there yet
   }
+  links = [...links, ...(await gearLinks())];
   const said = words(about);
   const scored = links.map((l, i) => {
     let score = 0;
     for (const w of words(`${l.title} ${l.keywords ?? ""}`))
       if (said.has(w)) score++;
+    // A specific item beats the general equipment guide on a tie.
+    if (score && l.url.includes("/gear/")) score += 0.5;
     return { l, score, i };
   });
   scored.sort((a, b) => b.score - a.score || a.i - b.i);
   const pick = scored.slice(0, max).map((x) => x.l);
   if (!pick.length) return "";
-  return `We The Free resources you can link to. When someone asks where to find something listed here, give the exact link in the reply; never offer to "grab the link" or "send it later". Don't invent links that aren't here or in the conversation:
+  return `We The Free resources you can link to. When someone asks where to find something listed here, give the exact link in the reply; never offer to "grab the link" or "send it later". Use the most specific link that fits: for one piece of equipment, its own equipment guide link, not the general equipment guide. Don't invent links that aren't here or in the conversation:
 ${pick.map((l) => `- ${l.title}: ${l.url}${l.about ? ` (${l.about})` : ""}`).join("\n")}
 
 `;
