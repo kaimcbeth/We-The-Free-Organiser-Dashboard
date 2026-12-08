@@ -33,6 +33,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { whoIs, type Who } from "./who.ts";
+import { linksText } from "./links.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -400,7 +401,7 @@ Write the reply ${K} would send. ${RULES}`,
           ),
         ],
         K,
-      )}${feedbackText(feedback, "email", K)}You're writing an email reply for ${who.intro}. This is an email, not a chat message: full sentences, proper capitals, a tidier register than ${K}'s chats.
+      )}${feedbackText(feedback, "email", K)}${await linksText(asUser, `${about} ${e.subject ?? ""}`)}You're writing an email reply for ${who.intro}. This is an email, not a chat message: full sentences, proper capitals, a tidier register than ${K}'s chats.
 
 The email ${K} is answering (subject "${clip(e.subject, 200)}"):
 
@@ -472,7 +473,7 @@ Rules: say what ${K} asked for, nothing more. Don't add facts, dates, promises, 
         "hub_chat",
       ),
       K,
-    )}${feedbackText(feedback, "chat", K)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
+    )}${feedbackText(feedback, "chat", K)}${await linksText(asUser, `${chat?.title ?? ""} ${msgs.slice(-8).map((m) => m.body ?? "").join(" ")}`)}You're writing a suggested reply for ${who.intro}. This is ${K}'s ${clip(chat?.network, 30) || "chat"} ${chat?.chat_type === "group" ? "group chat" : "chat"} "${clip(chat?.title, 80)}"${chat?.tag && tagOf[chat.tag] ? ` with ${tagOf[chat.tag]}` : ""}.
 
 ${lines}
 

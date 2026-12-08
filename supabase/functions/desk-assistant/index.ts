@@ -15,6 +15,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { whoIs } from "./who.ts";
+import { linksText } from "./links.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -210,7 +211,7 @@ ${[...contacts].map(([e, n]) => `${n || "?"} <${e}>`).join("\n") || "(none)"}
 Calendar:
 ${(evs ?? []).map((e) => `${e.all_day ? "all day " + e.starts_at.slice(0, 10) : fmt(e.starts_at) + "–" + fmt(e.ends_at)}: ${e.title}`).join("\n") || "(nothing)"}
 
-What was found for the words in the request:
+${await linksText(asUser, searchText)}What was found for the words in the request:
 ${found.text || "(nothing found in the Hub)"}
 
 ${

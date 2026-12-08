@@ -46,7 +46,7 @@ export function Lana({
   className?: string;
   title?: string;
 }) {
-  const [frame, setFrame] = useState<LanaFrame>("idle");
+  const [frame, setFrame] = useState<LanaFrame>("rest");
 
   useEffect(() => {
     const still = quiet();
@@ -65,51 +65,32 @@ export function Lana({
         const seq: LanaFrame[] = ["think", "think", "thinkEar", "think"];
         later(seq[n % seq.length], 450);
       } else if (mood === "excited") {
-        // Hovered (Kai, 8 Dec 2026: "tail and ears move lots").
+        // Hovered: both ears perk up and stay up, tail wags (Kai, 8 Dec
+        // 2026: "both perk up (not really move continually)").
         if (still) return;
-        // Tail goes the whole time; the ear only flicks once every ~1.3 s
-        // (Kai, 8 Dec 2026: "ear is moving too much when hovering").
-        const seq: LanaFrame[] = [
-          "wag",
-          "idle",
-          "wag",
-          "idle",
-          "wag",
-          "idle",
-          "wag",
-          "idle",
-          "wag",
-          "idle",
-          "wagEar",
-          "idle",
-        ];
-        later(seq[n % seq.length], 110);
+        later(f === "wag" ? "idle" : "wag", 110);
       } else if (mood === "happy") {
         if (still) return;
         later(f === "wag" ? (n % 7 === 0 ? "wagBlink" : "idle") : "wag", 170);
       } else if (queue.length) {
-        later(queue.shift()!, f === "wag" || f === "idle" ? 180 : 260);
-      } else if (f === "idle") {
-        // Idle (Kai, 8 Dec 2026: "Only blink (and move tail and ears but not
-        // very regularly)"): a blink every few seconds, an ear twitch or a
-        // tail flick only every 10–20 s.
+        later(queue.shift()!, 180);
+      } else if (f === "rest") {
+        // Resting, ear tips folded (Kai, 8 Dec 2026): a blink every few
+        // seconds, a tail flick only every 10–20 s, no ear twitches.
         if (still) return;
         const wait = 2500 + Math.random() * 3000;
         if (Date.now() >= nextExtra) {
           nextExtra = Date.now() + wait + 10_000 + Math.random() * 10_000;
-          if (Math.random() < 0.5) later("ear", wait);
-          else {
-            queue.push("idle", "wag", "idle");
-            later("wag", wait);
-          }
-        } else later("blink", wait);
+          queue.push("rest");
+          later("restWag", wait);
+        } else later("restBlink", wait);
       } else {
-        later("idle", f === "blink" ? 140 : 260);
+        later(mood === "idle" ? "rest" : "idle", 140);
       }
     };
     timer = setTimeout(
       () =>
-        step(mood === "thinking" ? "think" : mood === "idle" ? "idle" : "wag"),
+        step(mood === "thinking" ? "think" : mood === "idle" ? "rest" : "wag"),
       0,
     );
     return () => clearTimeout(timer);

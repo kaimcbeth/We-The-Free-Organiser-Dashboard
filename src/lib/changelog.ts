@@ -75,6 +75,24 @@ export const CHANGELOG: Release[] = [
   },
   {
     date: "2026-12-08",
+    title: "Lana knows where things are",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "Suggested replies on My Desk and Lana now know our resource links (IBC, the IBC Masterclass, workshops, training, fact cards, the Outreach guide and Hub pages), so they give the real link instead of offering to find it.",
+      },
+      {
+        level: "god",
+        text: "Resources → Links Lana knows: add, change or remove the links she can give out.",
+      },
+      {
+        level: "regional_lead",
+        text: "Lana's ears now rest folded over, and both perk up when you hover over her.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Search inside each desk card",
     changes: [
       {
