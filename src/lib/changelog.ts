@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Search inside each desk card",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "Each card on My Desk (Today, Actions, Inbox, Chats) has its own small search icon that filters just that card. The big search still looks through everything.",
+      },
+      {
+        level: "regional_lead",
+        text: "Lana is calmer when you hover over her: the tail still wags, but her ear only flicks now and then.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Meet Lana",
     changes: [
       {

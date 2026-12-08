@@ -202,6 +202,16 @@ export function Desk({
   // Search (Kai, 7 Dec 2026), and a chat opened from it that isn't on the desk.
   const [searching, setSearching] = useState(false);
   const [foundChat, setFoundChat] = useState<DeskChat | null>(null);
+  // Search inside each card (Kai, 8 Dec 2026: "specific search as well for
+  // each of the 4 tabs").
+  const [find, setFind] = useState({
+    today: "",
+    actions: "",
+    inbox: "",
+    chats: "",
+  });
+  const setFindFor = (k: keyof typeof find) => (v: string) =>
+    setFind((f) => ({ ...f, [k]: v }));
   const readingChat =
     reading?.kind === "chat"
       ? (chats.find((c) => c.id === reading.id) ??
@@ -467,6 +477,41 @@ export function Desk({
     )
     .map((a) => a.x);
 
+  // What each card shows once its own search box has words in it.
+  const evText = (e: DeskEvent) => [e.title, e.location];
+  const showTodays = todays.filter((e) => matches(find.today, evText(e)));
+  const showLater = later.filter((e) => matches(find.today, evText(e)));
+  const showLaterByDay = new Map<string, DeskEvent[]>();
+  for (const e of showLater) {
+    const k = dayKey(e.starts_at, tz);
+    showLaterByDay.set(k, [...(showLaterByDay.get(k) ?? []), e]);
+  }
+  const showActions = openActions.filter((a) =>
+    matches(find.actions, [a.title, a.detail, a.where]),
+  );
+  const mailText = (e: DeskEmail) => [
+    e.from_name,
+    e.from_email,
+    e.subject,
+    e.gist,
+    e.snippet,
+  ];
+  const showInbox = inbox.filter((e) => matches(find.inbox, mailText(e)));
+  const showSnoozedEmails = snoozedEmails.filter((e) =>
+    matches(find.inbox, mailText(e)),
+  );
+  const chatFields = (c: DeskChat) => [
+    c.title,
+    c.network,
+    c.gist,
+    chatText(c.preview),
+  ];
+  const chatHit = (c: DeskChat) => matches(find.chats, chatFields(c));
+  const showKept = keptChats.filter(chatHit);
+  const showReplied = repliedChats.filter(chatHit);
+  const showOther = otherChats.filter(chatHit);
+  const showSnoozedChats = snoozedChats.filter(chatHit);
+
   // Today's replies (Kai, 7 Dec 2026: "a progress bar … how many I still
   // have to reply to for the day"; then "why does it say 3 … when there are
   // clearly more unread?"). Left = everything still waiting on you; done =
@@ -616,26 +661,37 @@ export function Desk({
               label: "Calendar",
               external: true,
             }}
+            search={{
+              value: find.today,
+              onChange: setFindFor("today"),
+              placeholder: "Search this week's calendar",
+            }}
           >
             <Scroll>
-              {todays.length === 0 && (
+              {find.today &&
+                showTodays.length === 0 &&
+                showLater.length === 0 && (
+                  <Empty>Nothing in this week&apos;s calendar matches.</Empty>
+                )}
+              {!find.today && todays.length === 0 && (
                 <Empty>Nothing in your calendar today.</Empty>
               )}
               <ul className="space-y-1">
-                {todays.map((e) => (
+                {showTodays.map((e) => (
                   <EventRow key={e.event_id} e={e} tz={tz} now={now} />
                 ))}
               </ul>
-              {later.length > 0 && (
+              {showLater.length > 0 && (
                 <details
+                  key={find.today ? "find" : "all"}
                   className="mt-3"
-                  open={todays.length === 0 || undefined}
+                  open={!!find.today || todays.length === 0 || undefined}
                 >
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
-                    Rest of the week ({later.length})
+                    Rest of the week ({showLater.length})
                   </summary>
                   <div className="mt-2 space-y-3">
-                    {[...laterByDay.entries()].map(([k, list]) => (
+                    {[...showLaterByDay.entries()].map(([k, list]) => (
                       <div key={k}>
                         <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
                           {dayName(list[0].starts_at, tz)}
@@ -665,6 +721,11 @@ export function Desk({
             count={openActions.length}
             note={overdue ? `${overdue} overdue` : undefined}
             more={{ href: "/tasks", label: "See all" }}
+            search={{
+              value: find.actions,
+              onChange: setFindFor("actions"),
+              placeholder: "Search your actions",
+            }}
           >
             <Scroll>
               {addRegionId && (
@@ -677,11 +738,14 @@ export function Desk({
                   }}
                 />
               )}
-              {openActions.length === 0 && (
+              {find.actions && showActions.length === 0 && (
+                <Empty>No actions match.</Empty>
+              )}
+              {!find.actions && openActions.length === 0 && (
                 <Empty>Nothing due this week.</Empty>
               )}
               <ul className="space-y-1">
-                {openActions.map((a) => {
+                {showActions.map((a) => {
                   const chip = dueChip(a.dueAt, now);
                   return (
                     <li
@@ -751,16 +815,26 @@ export function Desk({
               label: "Gmail",
               external: true,
             }}
+            search={{
+              value: find.inbox,
+              onChange: setFindFor("inbox"),
+              placeholder: "Search your inbox",
+            }}
           >
             <Scroll>
               {!link?.lastSeenAt && (
                 <Empty>Set up the email script to see your inbox here.</Empty>
               )}
-              {link?.lastSeenAt && inbox.length === 0 && (
+              {find.inbox &&
+                showInbox.length === 0 &&
+                showSnoozedEmails.length === 0 && (
+                  <Empty>No emails match.</Empty>
+                )}
+              {!find.inbox && link?.lastSeenAt && inbox.length === 0 && (
                 <Empty>Inbox zero. Nice.</Empty>
               )}
               <ul className="space-y-1">
-                {inbox.map((e) => {
+                {showInbox.map((e) => {
                   const flagged = isPressing(e);
                   const em = emailMark(e);
                   return (
@@ -835,10 +909,10 @@ export function Desk({
                   );
                 })}
               </ul>
-              {snoozedEmails.length > 0 && (
+              {showSnoozedEmails.length > 0 && (
                 <Snoozed
                   tz={tz}
-                  items={snoozedEmails.map((e) => ({
+                  items={showSnoozedEmails.map((e) => ({
                     key: e.msg_id,
                     title: e.from_name || e.from_email || "Email",
                     sub: e.gist || "",
@@ -858,14 +932,25 @@ export function Desk({
             count={keptChats.length}
             progress={{ done: chatsDone, total: chatsDone + keptChats.length }}
             more={{ href: "/chats", label: "Open" }}
+            search={{
+              value: find.chats,
+              onChange: setFindFor("chats"),
+              placeholder: "Search your chats",
+            }}
           >
             <Scroll>
               {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
-              {beeper && keptChats.length === 0 && (
+              {find.chats &&
+                showKept.length +
+                  showReplied.length +
+                  showOther.length +
+                  showSnoozedChats.length ===
+                  0 && <Empty>No chats match.</Empty>}
+              {!find.chats && beeper && keptChats.length === 0 && (
                 <Empty>No unread chats.</Empty>
               )}
               <ul className="space-y-1">
-                {keptChats.map((c) => (
+                {showKept.map((c) => (
                   <ChatRow
                     key={c.id}
                     c={c}
@@ -883,13 +968,17 @@ export function Desk({
                   />
                 ))}
               </ul>
-              {repliedChats.length > 0 && (
-                <details className="mt-3">
+              {showReplied.length > 0 && (
+                <details
+                  key={find.chats ? "find" : "all"}
+                  className="mt-3"
+                  open={!!find.chats || undefined}
+                >
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
-                    Replied in the last day ({repliedChats.length})
+                    Replied in the last day ({showReplied.length})
                   </summary>
                   <ul className="mt-1 space-y-1">
-                    {repliedChats.map((c) => (
+                    {showReplied.map((c) => (
                       <ChatRow
                         key={c.id}
                         c={c}
@@ -905,13 +994,17 @@ export function Desk({
                   </ul>
                 </details>
               )}
-              {otherChats.length > 0 && (
-                <details className="mt-3">
+              {showOther.length > 0 && (
+                <details
+                  key={find.chats ? "find" : "all"}
+                  className="mt-3"
+                  open={!!find.chats || undefined}
+                >
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
-                    Not relevant ({otherChats.length})
+                    Not relevant ({showOther.length})
                   </summary>
                   <ul className="mt-1 space-y-1">
-                    {otherChats.map((c) => (
+                    {showOther.map((c) => (
                       <ChatRow
                         key={c.id}
                         c={c}
@@ -925,10 +1018,10 @@ export function Desk({
                   </ul>
                 </details>
               )}
-              {snoozedChats.length > 0 && (
+              {showSnoozedChats.length > 0 && (
                 <Snoozed
                   tz={tz}
-                  items={snoozedChats.map((c) => ({
+                  items={showSnoozedChats.map((c) => ({
                     key: c.id,
                     title: c.title,
                     sub: c.gist || chatText(c.preview) || c.network || "",
@@ -1081,8 +1174,15 @@ function Card({
   more,
   progress,
   titleHref,
+  search,
   children,
 }: {
+  // Search just this card (Kai, 8 Dec 2026).
+  search?: {
+    value: string;
+    onChange: (v: string) => void;
+    placeholder: string;
+  };
   // Kai, 7 Dec 2026: "let me open my full calendar if I click this".
   titleHref?: string;
   progress?: { done: number; total: number };
@@ -1094,6 +1194,12 @@ function Card({
   more?: { href: string; label: string; external?: boolean };
   children: React.ReactNode;
 }) {
+  const [findOpen, setFindOpen] = useState(false);
+  const finding = !!search?.value;
+  const closeFind = () => {
+    search?.onChange("");
+    setFindOpen(false);
+  };
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
       <div className="flex shrink-0 items-center gap-2.5 px-4 pb-2 pt-3.5">
@@ -1137,26 +1243,59 @@ function Card({
             )}
           </span>
         )}
+        {search && (
+          <button
+            type="button"
+            aria-label={`Search ${title}`}
+            title={`Search ${title}`}
+            aria-pressed={findOpen || finding}
+            onClick={() =>
+              findOpen || finding ? closeFind() : setFindOpen(true)
+            }
+            className={`ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-stone-100 hover:text-navy ${findOpen || finding ? "bg-stone-100 text-navy" : "text-stone-400"}`}
+          >
+            <SearchIcon />
+          </button>
+        )}
         {more &&
           (more.external ? (
             <a
               href={more.href}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy"
+              className={`${search ? "" : "ml-auto "}shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy`}
             >
               {more.label} ↗
             </a>
           ) : (
             <Link
               href={more.href}
-              className="ml-auto shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy"
+              className={`${search ? "" : "ml-auto "}shrink-0 whitespace-nowrap text-xs text-stone-400 hover:text-navy`}
             >
               {more.label}
             </Link>
           ))}
       </div>
-      {progress && progress.total > 0 && <ReplyBar {...progress} />}
+      {search && (findOpen || finding) && (
+        <div className="shrink-0 px-4 pb-2">
+          <input
+            type="search"
+            autoFocus
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                closeFind();
+              }
+            }}
+            placeholder={search.placeholder}
+            aria-label={search.placeholder}
+            className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm outline-none focus:border-navy/40 focus:bg-white"
+          />
+        </div>
+      )}
+      {progress && progress.total > 0 && !finding && <ReplyBar {...progress} />}
       {children}
     </section>
   );
@@ -1762,5 +1901,30 @@ function QuickAddAction({
       </div>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
+  );
+}
+
+// Every word of the search has to appear somewhere in the item.
+function matches(q: string, fields: (string | null | undefined)[]) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = fields.filter(Boolean).join(" ").toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className="h-3.5 w-3.5"
+      aria-hidden
+    >
+      <circle cx="8.5" cy="8.5" r="5.5" />
+      <path d="m13 13 4 4" />
+    </svg>
   );
 }

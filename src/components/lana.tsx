@@ -67,7 +67,22 @@ export function Lana({
       } else if (mood === "excited") {
         // Hovered (Kai, 8 Dec 2026: "tail and ears move lots").
         if (still) return;
-        const seq: LanaFrame[] = ["wagEar", "idle", "wag", "ear"];
+        // Tail goes the whole time; the ear only flicks once every ~1.3 s
+        // (Kai, 8 Dec 2026: "ear is moving too much when hovering").
+        const seq: LanaFrame[] = [
+          "wag",
+          "idle",
+          "wag",
+          "idle",
+          "wag",
+          "idle",
+          "wag",
+          "idle",
+          "wag",
+          "idle",
+          "wagEar",
+          "idle",
+        ];
         later(seq[n % seq.length], 110);
       } else if (mood === "happy") {
         if (still) return;
