@@ -208,6 +208,25 @@ export function Desk({
         if (data) setAgenda((data as AgendaRow[]).map(withSort));
       });
   }, [supabase]);
+  // Chat replies still waiting for the computer to send them (Kai, 8 Dec
+  // 2026: replies seemed not to go through while the helper was off).
+  const [queuedChats, setQueuedChats] = useState(0);
+  useEffect(() => {
+    const check = () =>
+      supabase
+        .from("beeper_outbox")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "queued")
+        .is("sent_at", null)
+        .lt("created_at", new Date(Date.now() - 60_000).toISOString())
+        .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
+        .then(({ count }) => setQueuedChats(count ?? 0));
+    check();
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") check();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [supabase, reading]);
   // Meetings still to come, soonest first, for "Add to agenda".
   const comingMeetings = events
     .filter((e) => !e.all_day && Date.parse(e.ends_at ?? e.starts_at) > now)
@@ -646,6 +665,20 @@ export function Desk({
               >
                 Reconnect chats
               </Link>
+            )}
+            {queuedChats > 0 && (
+              <span
+                title={
+                  chatsLive
+                    ? "Your computer is sending them now"
+                    : "They'll send once your computer's chat helper is back"
+                }
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${chatsLive ? "bg-stone-100 text-stone-600" : "bg-amber-100 text-amber-900"}`}
+              >
+                {queuedChats === 1
+                  ? "1 chat reply waiting to send"
+                  : `${queuedChats} chat replies waiting to send`}
+              </span>
             )}
             <span className="hidden h-4 w-px bg-stone-200 sm:block" />
             <button
@@ -1168,6 +1201,7 @@ export function Desk({
         <ChatReader
           chat={readingChat}
           now={now}
+          helperSeenAt={beeper?.lastSeenAt ?? null}
           tools={
             <div className="flex items-center gap-1">
               {markTools("chat", readingChat.id, true)}

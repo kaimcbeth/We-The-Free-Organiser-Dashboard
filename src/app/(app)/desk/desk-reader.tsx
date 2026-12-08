@@ -1282,6 +1282,12 @@ function SortChat({
   );
 }
 
+// The computer's chat helper checks in every 30–60 s; quiet for 5 minutes
+// means replies are stuck in beeper_outbox until it's back.
+export function helperOff(seenAt: string | null | undefined, now: number) {
+  return !seenAt || now - Date.parse(seenAt) > 5 * 60_000;
+}
+
 // A chat, opened on the desk.
 export function ChatReader({
   chat,
@@ -1293,8 +1299,11 @@ export function ChatReader({
   onRead,
   onNotPressing,
   tools,
+  helperSeenAt,
 }: {
   tools?: ReactNode;
+  // When the computer's chat helper last checked in (beeper_links).
+  helperSeenAt?: string | null;
   onRead?: () => void;
   onSent?: () => void;
   chat: DeskChat;
@@ -1307,6 +1316,9 @@ export function ChatReader({
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
+  const [waiting, setWaiting] = useState<
+    { id: string; body: string; created_at: string }[]
+  >([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -1345,6 +1357,19 @@ export function ChatReader({
     // Before 0294 (photos, replies, reactions) those columns don't exist.
     if (res.error) res = await query(base);
     setMsgs((res.data ?? []) as unknown as ChatMsg[]);
+    // Replies still waiting for the computer to send them (Kai, 8 Dec 2026:
+    // "Doesn't seem like my chat replies are going through").
+    const { data: out } = await supabase
+      .from("beeper_outbox")
+      .select("id, body, created_at")
+      .eq("chat_id", chat.id)
+      .eq("status", "queued")
+      .is("sent_at", null)
+      .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
+      .order("created_at", { ascending: true });
+    setWaiting(
+      (out ?? []) as { id: string; body: string; created_at: string }[],
+    );
   }, [supabase, chat.id]);
 
   // Photos (0294): small copies the helper uploaded, loaded once each.
@@ -1706,8 +1731,50 @@ export function ChatReader({
                 </div>
               ))
             )}
+            {waiting.map((w) => (
+              <div key={w.id} className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-dashed border-[#2f7cf6]/50 bg-[#2f7cf6]/10 px-3 py-1.5 text-sm text-navy">
+                  <p className="whitespace-pre-wrap break-words">
+                    {chatText(w.body)}
+                  </p>
+                  <p className="mt-0.5 text-right text-[10px] text-stone-500">
+                    Waiting to send
+                  </p>
+                </div>
+              </div>
+            ))}
             <div ref={bottom} />
           </div>
+          {waiting.length > 0 &&
+            helperOff(helperSeenAt, now) &&
+            now - Date.parse(waiting[0].created_at) > 60_000 && (
+              <p className="shrink-0 border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+                {waiting.length === 1
+                  ? "This reply is waiting to send: "
+                  : `${waiting.length} replies are waiting to send: `}
+                your computer&apos;s chat helper{" "}
+                {helperSeenAt
+                  ? `hasn't checked in since ${new Date(
+                      helperSeenAt,
+                    ).toLocaleString(
+                      "en-AU",
+                      now - Date.parse(helperSeenAt) > 20 * 3600_000
+                        ? {
+                            weekday: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          }
+                        : { hour: "numeric", minute: "2-digit" },
+                    )}`
+                  : "isn't set up"}
+                . They&apos;ll go out on their own once it&apos;s back; check
+                Beeper is open on your computer, or{" "}
+                <a href="/chats?setup=1" className="font-semibold underline">
+                  set it up again
+                </a>
+                .
+              </p>
+            )}
           {readable ? (
             <ChatComposer
               text={text}
