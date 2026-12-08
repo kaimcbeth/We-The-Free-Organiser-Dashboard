@@ -21,12 +21,12 @@ const SCENES = [
     text: "Click in the code, press Ctrl+A (Cmd+A on a Mac), then Ctrl+V to paste.",
   },
   {
-    title: "Save, then run start",
-    text: "Press save. If Services on the left doesn't list Gmail, press + next to it, pick Gmail API and Add. Then pick start in the menu next to Debug and press Run.",
+    title: "Save, then switch it on",
+    text: "Click the save icon above the code. If Services on the left doesn't list Gmail, click the + next to it, pick Gmail API and click Add. Then click the box next to Debug, choose start, and click ▷ Run.",
   },
   {
-    title: "Check there's one trigger",
-    text: "Open Triggers (the clock on the left). You should see just one tick.",
+    title: "Check it's on",
+    text: "Click the little clock on the far left. You should see exactly one line there.",
   },
 ];
 

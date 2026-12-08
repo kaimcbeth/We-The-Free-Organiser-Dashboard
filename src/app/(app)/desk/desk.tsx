@@ -14,6 +14,7 @@ import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
 import { VoiceMenu } from "./desk-voice";
 import { ScriptWalkthrough } from "./script-walkthrough";
+import { AllowStep, GmailStep, PasteStep, TurnOnStep } from "./script-steps";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
 import {
   SnoozeMenu,
@@ -768,8 +769,8 @@ export function Desk({
               <span className="text-stone-700">
                 {link.oldSeenAt &&
                 now - Date.parse(link.oldSeenAt) < 15 * 60_000
-                  ? "Open that older Apps Script project, choose stop and press Run (or delete the project)."
-                  : "Open Setup for the three steps."}
+                  ? "Go to script.google.com and delete that older project (click the three dots beside it, then Remove)."
+                  : "Click Setup on the right: it takes about two minutes."}
               </span>
               <button
                 type="button"
@@ -1921,20 +1922,33 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         <p className="text-sm text-red-700">
           {needsGmailApi ? (
             <>
-              Google needs the Gmail API switched on: in{" "}
-              <a
-                href={projectUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                your desk project
-              </a>
-              , press <b>+</b> next to Services, pick <b>Gmail API</b>, press
-              Add, then run <b>start</b> again.
+              <b>Your desk can&apos;t read Gmail yet.</b> One fix, once:
+              <ol className="mt-1 list-decimal space-y-1 pl-5 text-stone-700">
+                <li>
+                  Open{" "}
+                  <a
+                    href={projectUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    your desk project
+                  </a>{" "}
+                  (it opens Google&apos;s script page in a new tab).
+                </li>
+                <li>
+                  <GmailStep />
+                </li>
+                <li>
+                  <TurnOnStep />
+                </li>
+              </ol>
             </>
           ) : (
-            <>Last run hit a problem: {link.error}</>
+            <>
+              Something went wrong last time it checked your email ({link.error}
+              ). Try Setup → More → Start again with a new script.
+            </>
           )}
         </p>
       )}
@@ -1964,25 +1978,30 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
           <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
             <li>{copyButton}</li>
             <li>
-              Open{" "}
-              <a
-                href="https://script.google.com/home"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                your desk project
-              </a>{" "}
-              (the one that&apos;s running now), select everything in Code.gs
-              and paste over it. Save.
+              <PasteStep
+                where={
+                  <>
+                    Open{" "}
+                    <a
+                      href="https://script.google.com/home"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      your desk project
+                    </a>{" "}
+                    (the one that&apos;s working now).
+                  </>
+                }
+              />
             </li>
             <li>
-              Pick <b>start</b> in the menu at the top and press Run.
+              <TurnOnStep />
             </li>
           </ol>
           <p className="text-xs text-stone-500">
-            Got other desk projects? Delete them at script.google.com: they
-            switch themselves off anyway once this one starts.
+            Got other desk projects at script.google.com? You can delete them:
+            they stop working on their own once this one is on.
           </p>
         </div>
       )}
@@ -1991,24 +2010,32 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
           <li>{copyButton}</li>
           <li>
-            Open{" "}
-            <a
-              href="https://script.google.com/home/projects/create"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              a new Apps Script project
-            </a>{" "}
-            in the Gmail account you want on the desk. Delete what&apos;s there,
-            paste, save.
+            <PasteStep
+              where={
+                <>
+                  Click{" "}
+                  <a
+                    href="https://script.google.com/home/projects/create"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    this link
+                  </a>{" "}
+                  while signed in to the Gmail you want on the desk. Google
+                  opens a new script page.
+                </>
+              }
+            />
           </li>
           <li>
-            Press <b>+</b> next to <b>Services</b>, pick <b>Gmail API</b>, press
-            Add.
+            <GmailStep />
           </li>
           <li>
-            Pick <b>start</b> at the top, press Run and allow it.
+            <TurnOnStep />
+          </li>
+          <li>
+            <AllowStep />
           </li>
         </ol>
       )}
@@ -2149,7 +2176,7 @@ function ExtraInboxes({ now }: { now: number }) {
           {l.last_error && (
             <span className="basis-full text-xs text-red-700">
               {/Gmail API/i.test(l.last_error)
-                ? "Add Gmail API under Services in that project, then it works on its own."
+                ? "Can't read that Gmail yet: open its script page, click + next to Services on the left, pick Gmail API, click Add. Then choose start in the box next to Debug and click ▷ Run."
                 : l.last_error}
             </span>
           )}
@@ -2175,23 +2202,31 @@ function ExtraInboxes({ now }: { now: number }) {
             </button>
           </li>
           <li>
-            Sign in to that account, open{" "}
-            <a
-              href="https://script.google.com/home/projects/create"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              a new Apps Script project
-            </a>
-            , delete what&apos;s there, paste, save.
+            <PasteStep
+              where={
+                <>
+                  Sign in to that Gmail account, then click{" "}
+                  <a
+                    href="https://script.google.com/home/projects/create"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    this link
+                  </a>
+                  . Google opens a new script page.
+                </>
+              }
+            />
           </li>
           <li>
-            Press <b>+</b> next to <b>Services</b>, pick <b>Gmail API</b>, press
-            Add.
+            <GmailStep />
           </li>
           <li>
-            Pick <b>start</b> at the top, press Run and allow it.{" "}
+            <TurnOnStep />
+          </li>
+          <li>
+            <AllowStep />{" "}
             <button
               type="button"
               onClick={() => {

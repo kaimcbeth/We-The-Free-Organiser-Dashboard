@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: plainer Setup steps that say exactly what to click on Google's script page, including the permission screens.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: Cmd+Enter (Ctrl+Enter on Windows) sends, in chat replies, email replies and Lana's message and invite cards. Add Shift to have it written for you instead.",
       },
       {

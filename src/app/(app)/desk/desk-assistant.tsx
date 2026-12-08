@@ -510,9 +510,9 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                       )}
                       {latest && slow && (
                         <p className="text-xs text-amber-700">
-                          Your desk script hasn&apos;t picked up the Gmail
-                          search. Copy the new script from Setup and run start,
-                          then ask again.
+                          Your Gmail connection didn&apos;t answer. Click Setup
+                          at the top of the desk: it shows what to fix. Then ask
+                          again.
                         </p>
                       )}
                       {a.searched && (
@@ -753,7 +753,7 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                                   )}
                                 </>
                               ) : evSend.slow ? (
-                                "Your desk script hasn't picked it up. Copy the new script from Setup and run start, and it'll go out."
+                                "Your Gmail connection hasn't picked it up yet. Click Setup at the top of the desk to see what to fix, and it'll go out after that."
                               ) : (
                                 "Your desk script is adding it to Google Calendar (up to a minute)…"
                               )}

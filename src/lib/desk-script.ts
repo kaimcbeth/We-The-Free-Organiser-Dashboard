@@ -37,8 +37,10 @@ ${
     : `// It sends your unread inbox and calendar to your desk in the Hub and sends
 // the replies you write there from your Gmail. Only you can see them.`
 }
-// Before the first run: press + next to Services on the left, pick Gmail API,
-// press Add. Then pick "start" in the menu above, press Run and allow it.
+// To switch it on: on the left, click the + next to Services, click Gmail API,
+// then Add. Then, in the row of buttons above this code, click the box next to
+// Debug, choose start, and click Run. Google asks for permission the first
+// time: Review permissions, your account, Advanced, Go to ... (unsafe), Allow.
 
 var SITE = ${JSON.stringify(DESK_SITE)};
 var HUB = ${JSON.stringify(url)};
@@ -208,7 +210,7 @@ function sync() {
 // 8 Dec 2026 and stopped the desk for a day.
 function api() {
   if (typeof Gmail === "undefined")
-    throw new Error("Turn on the Gmail API: in the Apps Script editor press + next to Services, pick Gmail API, then Add. Then run start again.");
+    throw new Error("Gmail API isn't added yet: on the left of the script page, click + next to Services, click Gmail API, then Add. Then click the box next to Debug, choose start, and click Run.");
   return Gmail;
 }
 

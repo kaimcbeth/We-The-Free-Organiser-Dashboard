@@ -565,9 +565,8 @@ function EmailReply({ email }: { email: DeskEmail }) {
         )}
         {slow && (
           <p className="mt-1 text-xs text-amber-700">
-            Still waiting. Your desk script may need updating: Setup at the top
-            of the desk, copy the script again, paste it over the old one, then
-            run start.
+            Still waiting. Your Gmail connection may be off: click Setup at the
+            top of the desk to see what to fix.
           </p>
         )}
         {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
