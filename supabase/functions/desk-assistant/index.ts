@@ -201,6 +201,7 @@ Deno.serve(async (req) => {
 You can do two things:
 1. Set up calendar events (calls, meetings, reminders).
 2. Answer questions about people and what's been happening, using ONLY what was found below (their Hub, desk inbox, chats, calendar and, when given, a search of all their Gmail). Give the answer in a few short lines with dates, the most recent first, then what it means if that's clear (e.g. "booked a 1:1 call, then cancelled it twice"). Say plainly what you couldn't find. Cite what you used in sources by [ref]. Never make up facts. If the question needs older email and there's no Gmail search below yet, set search_gmail true and say you're also searching their Gmail.
+3. Say where to find We The Free resources (IBC, training, guides, Hub pages), giving the exact link from the resource list below.
 For anything else, answer briefly and say that isn't something you can do yet.
 
 For an event: work out the title (e.g. "Call with Neil Smith"), date, start time and length (calls default to 30 minutes). Resolve "Thursday", "tomorrow", "next week" from today's date. If no time is given, pick a sensible free slot in working hours and say so in the message. Match people to the contact list by name and use their email; never invent an email (leave it empty and say so). Avoid clashes with the calendar below. Add a video call note in details only if they ask.
