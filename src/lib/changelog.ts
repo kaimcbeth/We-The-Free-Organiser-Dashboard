@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-08",
+    title: "Event photos straight from your phone",
+    changes: [
+      {
+        level: "organiser",
+        text: "Photos from my phone (in the Photo Hub): install the Hub Photos app on your Android phone and connect it once. Photos you take during your events, from an hour before until an hour after, go straight into that event's photos by themselves. Other photos stay on your phone.",
+      },
+    ],
+  },
+  {
     date: "2026-12-07",
     title: "Reply to emails from My Desk",
     changes: [

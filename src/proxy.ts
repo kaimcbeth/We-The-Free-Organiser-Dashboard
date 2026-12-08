@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/pdr-invite", // PDR email link; also an RSL's way into the Hub (0256)
   "/checkin",
   "/drop", // temporary photo upload links (Photo Hub QR code)
+  "/phone-link", // opens the Hub Photos app with its connect code (0296)
   "/feedback", // volunteer feedback form (secret link per community)
   "/tell", // members' open feedback for their organisers (same secret link)
   "/calendar", // calendar feeds (secret link per community; apps can't log in)

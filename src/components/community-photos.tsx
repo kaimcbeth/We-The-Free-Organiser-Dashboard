@@ -20,6 +20,7 @@ import {
 } from "@/lib/event-photos";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { PhotoDropButton } from "@/components/photo-drop-button";
+import { PhoneSyncButton } from "@/components/phone-photos";
 import { duplicateSets, hashUrl, loadHashes } from "@/lib/photo-hash";
 import { Sheet } from "@/components/sheet";
 import { loadEventKinds } from "@/lib/event-kinds";
@@ -442,6 +443,7 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
             eventId={uploadEvent || null}
             eventLabel={events.find((e) => e.id === uploadEvent)?.label}
           />
+          <PhoneSyncButton />
         </div>
       </div>
 
