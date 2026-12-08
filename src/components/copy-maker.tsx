@@ -1,5 +1,6 @@
 "use client";
 
+import { LanaWorking } from "@/components/lana";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/sheet";
 import { createClient } from "@/lib/supabase/client";
@@ -404,6 +405,7 @@ export function CopyMaker({
           >
             {busy ? "Writing…" : options ? "Write new options" : "Write it"}
           </button>
+          {busy && <LanaWorking text="Lana is writing it…" className="mt-2" />}
           {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
 
           {options &&

@@ -7,6 +7,7 @@
 // keeps each country's wins for 3 days and warms them ahead (Kai, 19 Nov 2026:
 // "taking too long"), so it usually opens instantly; Search again is fresh.
 
+import { LanaWorking } from "@/components/lana";
 import { useState } from "react";
 import { Sheet } from "@/components/sheet";
 import { Option } from "@/components/copy-maker";
@@ -140,9 +141,10 @@ export function WinsSheet({
               </a>
             )}
             {busy && (
-              <p className="rounded-xl bg-stone-100 p-3 text-sm text-stone-600">
-                Searching the web for new wins… this takes about a minute.
-              </p>
+              <LanaWorking
+                text="Lana is sniffing out new wins… this takes about a minute."
+                className="rounded-xl bg-stone-100 p-3"
+              />
             )}
             {error && <p className="text-sm text-red-700">{error}</p>}
             {wins && wins.length > 0 && (

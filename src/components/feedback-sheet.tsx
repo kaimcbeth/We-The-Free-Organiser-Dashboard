@@ -1,5 +1,6 @@
 "use client";
 
+import { LanaWorking } from "@/components/lana";
 import { useState } from "react";
 import { Sheet } from "@/components/sheet";
 import { getFeedback, type FeedbackResponse } from "@/app/actions";
@@ -314,6 +315,7 @@ function Responses({
           </button>
         )
       )}
+      {busy && <LanaWorking text="Lana is reading the responses…" />}
       {error && <p className="text-sm text-red-700">{error}</p>}
       <ul className="space-y-2">
         {list.map((r) => (

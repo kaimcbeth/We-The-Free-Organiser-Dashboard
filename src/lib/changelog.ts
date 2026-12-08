@@ -53,6 +53,10 @@ export const CHANGELOG: Release[] = [
         level: "regional_lead",
         text: "The Hub's assistant is now Lana, an 8-bit version of Kai's dog. Ask Lana on My Desk: she tilts her head while she's looking things up and wags her tail when she has an answer.",
       },
+      {
+        level: "organiser",
+        text: "Lana now does the Hub's writing and checking too: you'll see her thinking while she writes your posts and captions, finds wins, checks a laptop or summarises feedback.",
+      },
     ],
   },
   {

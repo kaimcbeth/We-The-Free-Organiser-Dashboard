@@ -98,3 +98,24 @@ export function Lana({
     </svg>
   );
 }
+
+// Shown while one of the Hub's AI helpers is busy: Lana thinking + a line.
+export function LanaWorking({
+  text,
+  dark = false,
+  className = "",
+}: {
+  text: string;
+  dark?: boolean;
+  className?: string;
+}) {
+  return (
+    <p
+      role="status"
+      className={`flex items-center gap-2 text-sm ${dark ? "text-white/80" : "text-stone-600"} ${className}`}
+    >
+      <Lana mood="thinking" size={32} />
+      <span>{text}</span>
+    </p>
+  );
+}

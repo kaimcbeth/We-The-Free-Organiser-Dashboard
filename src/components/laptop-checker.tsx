@@ -1,5 +1,6 @@
 "use client";
 
+import { LanaWorking } from "@/components/lana";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -208,7 +209,12 @@ export function LaptopChecker() {
           </button>
         </div>
       </form>
-      {busy && <p className="mt-2 text-xs text-stone-500">Up to a minute.</p>}
+      {busy && (
+        <LanaWorking
+          text="Lana is checking it… up to a minute."
+          className="mt-2"
+        />
+      )}
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
 
       {result && labels && (

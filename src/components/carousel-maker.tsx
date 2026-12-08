@@ -1,5 +1,6 @@
 "use client";
 
+import { LanaWorking } from "@/components/lana";
 import { useEffect, useRef, useState } from "react";
 import { saveFiles } from "@/lib/save-files";
 import { PHOTO_TAGS, type EventPhoto } from "@/lib/event-photos";
@@ -812,6 +813,7 @@ export function CaptionWriter({
       >
         {busy ? "Writing…" : options ? "Write new options" : "Write it"}
       </button>
+      {busy && <LanaWorking text="Lana is writing it…" className="mt-2" />}
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
       {options &&
         (["instagram", "facebook"] as const)
