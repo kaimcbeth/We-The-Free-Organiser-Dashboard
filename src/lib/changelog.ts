@@ -61,7 +61,7 @@ export const CHANGELOG: Release[] = [
   },
   {
     date: "2026-12-08",
-    title: "Table banner: print it at a local shop",
+    title: "Table banner: order the printed tablecloth yourself",
     changes: [
       {
         level: "organiser",
@@ -69,7 +69,7 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
-        text: "Equipment guide: the Best table banner is no longer bought from your Regional Support Lead. Its Purchasing guide now has our print-ready file to take to a local print shop.",
+        text: "Equipment guide: the Best table banner is no longer bought from your Regional Support Lead. Its Purchasing guide now walks you through ordering it from our AliExpress supplier (6ft table, printed on the front and sides only), with the design file to download and an email to copy.",
       },
     ],
   },

@@ -187,7 +187,9 @@ export type EquipmentItem = {
     price?: string;
     instructions?: string; // DIY: link to how-to ("" = coming soon)
     contactLead?: string; // get it from your Regional Support Lead (pop-up text)
-    printFile?: string; // print-ready file to take to a print shop (pop-up)
+    printFile?: string; // design file to send with the order (pop-up)
+    // Made to order: numbered steps and an email to copy (pop-up).
+    order?: { steps: string[]; email: string };
     image?: string; // a default photo for this option
     portable?: boolean; // the version to start on for a portable kit
     product?: string; // when the options are different products
@@ -327,11 +329,22 @@ export const EQUIPMENT_GUIDE: {
           },
           {
             label: "Best",
-            // No more bulk stock from the RSLs: print-ready files for a
-            // local print shop instead (Kai, 8 Dec 2026).
-            about: "Printed at a local print shop from our print-ready file.",
+            // No more bulk stock from the RSLs: order the printed tablecloth
+            // from TB Exhibition Supply Store on AliExpress and email them our
+            // design (Kai, 8 Dec 2026). Front and sides only, open back.
+            about: "A printed tablecloth for a 6ft table, made to order.",
             price: "$50",
             printFile: "/resources/signs/table-banner-print.pdf",
+            order: {
+              steps: [
+                "Buy the tablecloth from [TB Exhibition Supply Store on AliExpress](https://www.aliexpress.com/item/1005007949467577.html), in the **6ft table** size.",
+                "**It only prints on the front and the two sides. The back is open, with no print.**",
+                "Message the seller on AliExpress and ask for their email address (it can change, so always ask).",
+                "Email them the order details below, with your order number, and attach the design file. Make sure they use **Pantone 289** as the main colour.",
+              ],
+              email:
+                "Subject: Tablecloth Print Order Ref: [your order number]\n\nHi TB Exhibition Supply Store,\n\nI hope you're having a great week.\n\nI'm reaching out to share the specifications for our tablecloth print order (REF: [your order number]). It's the 6ft table size, printed on the front and both sides only (open back, no print on the back):\n\n- Main Colour: Pantone 289 (please use exactly this colour)\n- Front: Image 1 (printed as large as possible)\n- Left Side: Image 2 (printed as large as possible)\n- Right Side: Image 3 (printed as large as possible)\n\nPlease see the attached design file for full placement details.\n\nLet me know if you have any questions or need anything else from my end!\n\nBest regards,\n[your name]",
+            },
           },
         ],
       },

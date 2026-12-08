@@ -1486,6 +1486,7 @@ function EquipmentRow({
   const [guideOpen, setGuideOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [emailCopied, setEmailCopied] = useState(false);
   // DIY versions: how to make it (and the sign splitter) in a Purchasing
   // guide pop-up, not on the row (Kai, 11 Nov 2026).
   const [diyOpen, setDiyOpen] = useState(false);
@@ -1896,20 +1897,56 @@ function EquipmentRow({
             )}
             {printOpen && opt?.printFile && (
               <Sheet
-                title={`Printing ${item.name.toLowerCase()} (${opt.label})`}
+                title={`Ordering ${item.name.toLowerCase()} (${opt.label})`}
                 onClose={() => setPrintOpen(false)}
               >
-                <p className="text-stone-700">
-                  Download the print-ready file and take it to a local print
-                  shop. It&apos;s set up at full size (1830 × 750 mm).
-                </p>
+                {opt.order && (
+                  <ol className="mb-4 space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                    {opt.order.steps.map((step, n) => (
+                      <li key={n} className="flex gap-3 text-sm text-stone-700">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
+                          {n + 1}
+                        </span>
+                        <span className="pt-0.5">
+                          <StepText text={step} />
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
                 <a
                   href={opt.printFile}
                   download
-                  className="mt-4 inline-block rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink/90"
+                  className="inline-block rounded-full bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink/90"
                 >
-                  Download the print file
+                  Download the design (6ft table)
                 </a>
+                {opt.order && (
+                  <div className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-semibold text-navy">
+                        Email to send
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard
+                            ?.writeText(opt.order?.email ?? "")
+                            .then(() => {
+                              setEmailCopied(true);
+                              setTimeout(() => setEmailCopied(false), 2000);
+                            });
+                        }}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold text-navy ${emailCopied ? "bg-cyan" : "bg-pink hover:bg-pink/90"}`}
+                      >
+                        {emailCopied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="mt-2 whitespace-pre-wrap font-sans text-sm text-stone-700">
+                      {opt.order.email}
+                    </pre>
+                  </div>
+                )}
               </Sheet>
             )}
             {contactOpen && opt?.contactLead && (
