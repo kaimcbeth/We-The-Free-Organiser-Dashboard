@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Trackwork warnings for Sydney events",
+    changes: [
+      {
+        level: "organiser",
+        text: "When there's planned trackwork on Sydney trains (or Intercity and Metro lines) around one of your events in the next two weeks, a \"Trackwork warning shared\" action comes up with the lines, days and what's happening, so you can tell everyone how to get there. It goes away by itself if the trackwork is cancelled. You can switch it off in Plan actions.",
+      },
+      {
+        level: "god",
+        text: "trackwork-check Edge Function (cron daily 19:30 UTC) reads Transport for NSW add_info (announcementType trackwork, Sydney Trains/Intercity/Metro lines, not Hunter) per event day for communities within 100 km of Sydney, travel window start − 3 h → end + 3 h → record_trackwork (0300: event_trackwork table, one `trackwork` task per event via unique (event_id, kind), note refreshed each run, auto-dismissed when gone and revived if it returns). Needs the TFNSW_API_KEY secret. No AI.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Table banner: print it at a local shop",
     changes: [
       {
