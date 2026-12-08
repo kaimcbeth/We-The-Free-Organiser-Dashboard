@@ -667,8 +667,12 @@ function EmailReply({ email }: { email: DeskEmail }) {
                   setAsk(suggestion);
                   setBased(true);
                 } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  // Cmd/Ctrl+Enter sends what's typed (Kai, 9 Dec 2026);
+                  // add Shift to have it written instead.
                   e.preventDefault();
-                  write("new");
+                  if (busy) return;
+                  if (e.shiftKey) write("new");
+                  else if (forward ? to.trim() : ask.trim()) queue("send", ask);
                 }
               }}
               rows={ghost ? ghostRows(suggestion, 6, 14) : 3}
@@ -730,6 +734,12 @@ function EmailReply({ email }: { email: DeskEmail }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={8}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) {
+                e.preventDefault();
+                if (draft.trim()) queue("send");
+              }
+            }}
             aria-label="Your reply"
             className="block max-h-[40vh] w-full resize-y rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed focus:border-navy/40 focus:outline-none"
           />
@@ -965,10 +975,17 @@ function ChatComposer({
                 setText(suggestion);
                 setBased(true);
                 onSuggestionUsed();
-              } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              } else if (
+                e.key === "Enter" &&
+                (e.metaKey || e.ctrlKey) &&
+                e.shiftKey
+              ) {
                 e.preventDefault();
                 onWrite(text);
-              } else if (e.key === "Enter" && !e.shiftKey) {
+              } else if (
+                e.key === "Enter" &&
+                (!e.shiftKey || e.metaKey || e.ctrlKey)
+              ) {
                 e.preventDefault();
                 onSend();
               }

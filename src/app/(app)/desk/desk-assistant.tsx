@@ -563,6 +563,16 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                             onChange={(e) =>
                               setMsg({ ...msg, text: e.target.value })
                             }
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                (e.metaKey || e.ctrlKey) &&
+                                msg.text.trim()
+                              ) {
+                                e.preventDefault();
+                                sendMessage();
+                              }
+                            }}
                             rows={Math.min(
                               6,
                               Math.max(2, Math.ceil(msg.text.length / 48)),
@@ -675,6 +685,17 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                             onChange={(e) =>
                               setEv({ ...ev, details: e.target.value })
                             }
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                (e.metaKey || e.ctrlKey) &&
+                                ev.title.trim() &&
+                                ev.date
+                              ) {
+                                e.preventDefault();
+                                sendInvite();
+                              }
+                            }}
                             rows={2}
                             placeholder="Notes (optional)"
                             className={`${field} resize-none`}

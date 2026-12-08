@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: Cmd+Enter (Ctrl+Enter on Windows) sends, in chat replies, email replies and Lana's message and invite cards. Add Shift to have it written for you instead.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: connect other Gmail inboxes (like join@) for Lana only. She searches them when you ask her something; they never show on your desk. Setup → Other inboxes for Lana.",
       },
       {
