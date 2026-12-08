@@ -67,20 +67,28 @@ export function calendarLink(e: NonNullable<Proposal["event"]>, tz: string) {
 const field =
   "w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm focus:border-navy/40 focus:outline-none";
 
+type Turn = { q: string; a: Proposal | null; error?: string };
+
+// Lana sits in the bottom-right corner of My Desk (Kai, 8 Dec 2026: "just
+// have Lana in the bottom right corner and when you hover it says ask
+// Lana"); clicking her opens a chat above her. It's a conversation (Kai:
+// "more like a conversation with follow-up qs"): the last 6 turns go with
+// each question, and each answer offers follow-ups to tap.
 export function DeskAssistant({ tz }: { tz: string }) {
   const supabase = useMemo(() => createClient(), []);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [answer, setAnswer] = useState<Proposal | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [ev, setEv] = useState<Proposal["event"] | null>(null);
   const [guests, setGuests] = useState("");
   const [added, setAdded] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const [asked, setAsked] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
   const [waiting, setWaiting] = useState<number | null>(null);
   const [slow, setSlow] = useState(false);
   const [cheer, setCheer] = useState(false);
+  const last = turns[turns.length - 1];
 
   // Wait for the desk script's Gmail search, then ask again with it.
   useEffect(() => {
@@ -103,7 +111,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
         stop = true;
         clearInterval(t);
         setWaiting(null);
-        ask(asked, waiting);
+        ask(undefined, waiting);
       }
     }, 4000);
     return () => {
@@ -113,24 +121,44 @@ export function DeskAssistant({ tz }: { tz: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
 
-  async function ask(what = text, lookup?: number) {
-    if (!what.trim()) return;
+  // Keep the newest message in view.
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns, busy, open]);
+
+  async function ask(what?: string, lookup?: number) {
+    // lookup = the Gmail search finished: answer the last question again.
+    const q = lookup ? (last?.q ?? "") : (what ?? text).trim();
+    if (!q || busy) return;
+    const earlier = (lookup ? turns.slice(0, -1) : turns)
+      .filter((t) => t.a?.message)
+      .slice(-6)
+      .map((t) => ({ q: t.q, a: t.a!.message }));
     setBusy(true);
-    setError("");
     setAdded(false);
     setSlow(false);
-    if (!lookup) setWaiting(null);
-    setAsked(what);
+    if (!lookup) {
+      setWaiting(null);
+      setText("");
+      setEv(null);
+      setTurns((ts) => [...ts, { q, a: null }]);
+    }
     const { data, error } = await supabase.functions.invoke("desk-assistant", {
-      body: { text: what, tz, lookup },
+      body: { text: q, tz, lookup, history: earlier },
     });
     setBusy(false);
     if (error || !data || data.error) {
-      setError(data?.error || "The assistant couldn't answer just now.");
+      const msg = data?.error || "Lana couldn't answer just now.";
+      setTurns((ts) =>
+        ts.map((t, i) => (i === ts.length - 1 ? { ...t, error: msg } : t)),
+      );
       return;
     }
     const p = data as Proposal;
-    setAnswer(p);
+    setTurns((ts) =>
+      ts.map((t, i) => (i === ts.length - 1 ? { ...t, a: p, error: "" } : t)),
+    );
     setCheer(true);
     setTimeout(() => setCheer(false), 2600);
     if (p.searching && p.lookup) setWaiting(p.lookup);
@@ -140,6 +168,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
         .map((a) => (a.email ? a.email : a.name))
         .join(", "),
     );
+    box.current?.focus();
   }
 
   const finalEvent = ev && {
@@ -154,200 +183,286 @@ export function DeskAssistant({ tz }: { tz: string }) {
     .split(/[,;]\s*/)
     .map((g) => g.trim())
     .filter((g) => g && !/@/.test(g));
+  const mood = busy || waiting ? "thinking" : cheer ? "happy" : "idle";
 
   return (
-    <div className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/5">
-      <div className="flex items-center gap-3">
-        <Lana
-          size={72}
-          mood={busy || waiting ? "thinking" : cheer ? "happy" : "idle"}
-          className="shrink-0"
-        />
-        <div>
-          <h2 className="font-bold">Ask Lana</h2>
-          <p className="text-xs text-stone-500">
-            Ask about someone (&ldquo;What&apos;s happening with Devin
-            Campbell?&rdquo;) or set up a calendar event (&ldquo;Book a 30
-            minute call with Neil on Thursday afternoon&rdquo;).
-          </p>
-        </div>
-      </div>
-      <div className="flex items-end gap-2">
-        <textarea
-          ref={box}
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              ask();
-            }
-          }}
-          rows={2}
-          placeholder="What would you like?"
-          className={`${field} resize-none`}
-        />
-        <button
-          type="button"
-          disabled={busy || !text.trim()}
-          onClick={() => ask()}
-          className="h-9 shrink-0 rounded-full bg-navy px-4 text-sm font-semibold text-white disabled:opacity-40"
-        >
-          {busy ? "Sniffing…" : "Go"}
-        </button>
-      </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      {answer && (
-        <div className="space-y-3">
-          {answer.message && (
-            <p className="text-sm whitespace-pre-line text-stone-700">
-              {answer.message}
-            </p>
-          )}
-          {(answer.sources?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-stone-400">From</span>
-              {answer.sources!.map((s, i) =>
-                s.href ? (
-                  <a
-                    key={i}
-                    href={s.href}
-                    target={s.href.startsWith("/") ? undefined : "_blank"}
-                    rel="noreferrer"
-                    className="max-w-[16rem] truncate rounded-full bg-stone-100 px-2 py-0.5 text-stone-600 hover:bg-navy/10 hover:text-navy"
-                  >
-                    {s.label}
-                  </a>
-                ) : (
-                  <span
-                    key={i}
-                    className="max-w-[16rem] truncate rounded-full bg-stone-100 px-2 py-0.5 text-stone-600"
-                  >
-                    {s.label}
-                  </span>
-                ),
-              )}
-            </div>
-          )}
-          {waiting && !slow && (
-            <p className="flex items-center gap-2 text-xs text-stone-500">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
-              Searching all your Gmail too. The answer updates in a minute or
-              two.
-            </p>
-          )}
-          {slow && (
-            <p className="text-xs text-amber-700">
-              Your desk script hasn&apos;t picked up the Gmail search. Copy the
-              new script from Setup and run start, then ask again.
-            </p>
-          )}
-          {answer.searched && (
-            <p className="text-[11px] text-stone-400">
-              Includes a search of all your Gmail.
-            </p>
-          )}
-          {ev && finalEvent && (
-            <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
-              <input
-                aria-label="Title"
-                value={ev.title}
-                onChange={(e) => setEv({ ...ev, title: e.target.value })}
-                className={`${field} font-semibold`}
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="date"
-                  aria-label="Date"
-                  value={ev.date}
-                  onChange={(e) => setEv({ ...ev, date: e.target.value })}
-                  className={field}
-                />
-                <input
-                  type="time"
-                  aria-label="Start"
-                  value={ev.start ?? ""}
-                  onChange={(e) => setEv({ ...ev, start: e.target.value })}
-                  className={field}
-                />
-                <select
-                  aria-label="Length"
-                  value={ev.minutes ?? 30}
-                  onChange={(e) =>
-                    setEv({ ...ev, minutes: Number(e.target.value) })
-                  }
-                  className={field}
-                >
-                  {[15, 30, 45, 60, 90, 120].map((m) => (
-                    <option key={m} value={m}>
-                      {m < 60 ? `${m} min` : `${m / 60} h`}
-                    </option>
-                  ))}
-                  {ev.minutes &&
-                    ![15, 30, 45, 60, 90, 120].includes(ev.minutes) && (
-                      <option value={ev.minutes}>{ev.minutes} min</option>
-                    )}
-                </select>
-              </div>
-              <input
-                aria-label="Guests"
-                value={guests}
-                onChange={(e) => setGuests(e.target.value)}
-                placeholder="Guests' emails, comma between"
-                className={field}
-              />
-              {missing.length > 0 && (
-                <p className="text-xs text-amber-700">
-                  No email for {missing.join(", ")}. Add it or they won&apos;t
-                  get an invite.
-                </p>
-              )}
-              <textarea
-                aria-label="Notes"
-                value={ev.details ?? ""}
-                onChange={(e) => setEv({ ...ev, details: e.target.value })}
-                rows={2}
-                placeholder="Notes (optional)"
-                className={`${field} resize-none`}
-              />
-              <div className="flex items-center gap-3">
-                <a
-                  href={calendarLink(finalEvent, tz)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setAdded(true)}
-                  className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90"
-                >
-                  Add to Google Calendar
-                </a>
-                <span className="text-[11px] text-stone-500">
-                  {added
-                    ? "Press Save in Google Calendar to finish."
-                    : "Opens it filled in, ready to save."}
-                </span>
-              </div>
-            </div>
-          )}
-          {(answer.next?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {answer.next!.slice(0, 2).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    setText(n);
-                    box.current?.focus();
-                  }}
-                  className="rounded-full border border-stone-200 px-3 py-1 text-xs text-stone-600 hover:border-navy hover:text-navy"
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          )}
+    <div
+      className="fixed right-3 bottom-3 z-[70] flex flex-col items-end gap-1"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      {open && (
+        <div className="relative mr-6 flex max-h-[calc(100vh-9rem)] w-[min(26rem,calc(100vw-1.5rem))] flex-col rounded-2xl bg-white shadow-2xl ring-1 ring-black/10">
+          <span
+            aria-hidden
+            className="absolute right-6 -bottom-1.5 h-3 w-3 rotate-45 bg-white shadow-[2px_2px_0_0_rgba(0,0,0,0.06)]"
+          />
+          <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-2.5">
+            <h2 className="text-sm font-bold">Lana</h2>
+            {turns.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTurns([]);
+                  setEv(null);
+                  setWaiting(null);
+                  setSlow(false);
+                  box.current?.focus();
+                }}
+                className="text-[11px] text-stone-400 hover:text-navy hover:underline"
+              >
+                New chat
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close"
+              className="ml-auto rounded-full px-1.5 text-lg leading-none text-stone-400 hover:text-navy"
+            >
+              ×
+            </button>
+          </div>
+          <div
+            ref={scroller}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+          >
+            {turns.length === 0 && (
+              <p className="rounded-2xl rounded-bl-sm bg-stone-100 px-3 py-2 text-sm text-stone-700">
+                Hi! Ask me about someone (&ldquo;What&apos;s happening with
+                Devin Campbell?&rdquo;) or to set up a calendar event
+                (&ldquo;Book a 30 minute call with Neil on Thursday
+                afternoon&rdquo;).
+              </p>
+            )}
+            {turns.map((t, ti) => {
+              const latest = ti === turns.length - 1;
+              const a = t.a;
+              return (
+                <div key={ti} className="space-y-2">
+                  <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-navy px-3 py-2 text-sm whitespace-pre-line text-white">
+                    {t.q}
+                  </p>
+                  {t.error && <p className="text-sm text-red-700">{t.error}</p>}
+                  {latest && busy && !a && (
+                    <p className="w-fit rounded-2xl rounded-bl-sm bg-stone-100 px-3 py-2 text-sm text-stone-500">
+                      Sniffing around…
+                    </p>
+                  )}
+                  {a && (
+                    <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-sm bg-stone-100 px-3 py-2">
+                      {a.message && (
+                        <p className="text-sm whitespace-pre-line text-stone-700">
+                          {a.message}
+                        </p>
+                      )}
+                      {(a.sources?.length ?? 0) > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="text-stone-400">From</span>
+                          {a.sources!.map((s, i) =>
+                            s.href ? (
+                              <a
+                                key={i}
+                                href={s.href}
+                                target={
+                                  s.href.startsWith("/") ? undefined : "_blank"
+                                }
+                                rel="noreferrer"
+                                className="max-w-[14rem] truncate rounded-full bg-white px-2 py-0.5 text-stone-600 hover:bg-navy/10 hover:text-navy"
+                              >
+                                {s.label}
+                              </a>
+                            ) : (
+                              <span
+                                key={i}
+                                className="max-w-[14rem] truncate rounded-full bg-white px-2 py-0.5 text-stone-600"
+                              >
+                                {s.label}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      )}
+                      {latest && waiting && !slow && (
+                        <p className="flex items-center gap-2 text-xs text-stone-500">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
+                          Searching all your Gmail too. The answer updates in a
+                          minute or two.
+                        </p>
+                      )}
+                      {latest && slow && (
+                        <p className="text-xs text-amber-700">
+                          Your desk script hasn&apos;t picked up the Gmail
+                          search. Copy the new script from Setup and run start,
+                          then ask again.
+                        </p>
+                      )}
+                      {a.searched && (
+                        <p className="text-[11px] text-stone-400">
+                          Includes a search of all your Gmail.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {latest && (
+                    <>
+                      {ev && finalEvent && (
+                        <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+                          <input
+                            aria-label="Title"
+                            value={ev.title}
+                            onChange={(e) =>
+                              setEv({ ...ev, title: e.target.value })
+                            }
+                            className={`${field} font-semibold`}
+                          />
+                          <div className="grid grid-cols-3 gap-2">
+                            <input
+                              type="date"
+                              aria-label="Date"
+                              value={ev.date}
+                              onChange={(e) =>
+                                setEv({ ...ev, date: e.target.value })
+                              }
+                              className={field}
+                            />
+                            <input
+                              type="time"
+                              aria-label="Start"
+                              value={ev.start ?? ""}
+                              onChange={(e) =>
+                                setEv({ ...ev, start: e.target.value })
+                              }
+                              className={field}
+                            />
+                            <select
+                              aria-label="Length"
+                              value={ev.minutes ?? 30}
+                              onChange={(e) =>
+                                setEv({
+                                  ...ev,
+                                  minutes: Number(e.target.value),
+                                })
+                              }
+                              className={field}
+                            >
+                              {[15, 30, 45, 60, 90, 120].map((m) => (
+                                <option key={m} value={m}>
+                                  {m < 60 ? `${m} min` : `${m / 60} h`}
+                                </option>
+                              ))}
+                              {ev.minutes &&
+                                ![15, 30, 45, 60, 90, 120].includes(
+                                  ev.minutes,
+                                ) && (
+                                  <option value={ev.minutes}>
+                                    {ev.minutes} min
+                                  </option>
+                                )}
+                            </select>
+                          </div>
+                          <input
+                            aria-label="Guests"
+                            value={guests}
+                            onChange={(e) => setGuests(e.target.value)}
+                            placeholder="Guests' emails, comma between"
+                            className={field}
+                          />
+                          {missing.length > 0 && (
+                            <p className="text-xs text-amber-700">
+                              No email for {missing.join(", ")}. Add it or they
+                              won&apos;t get an invite.
+                            </p>
+                          )}
+                          <textarea
+                            aria-label="Notes"
+                            value={ev.details ?? ""}
+                            onChange={(e) =>
+                              setEv({ ...ev, details: e.target.value })
+                            }
+                            rows={2}
+                            placeholder="Notes (optional)"
+                            className={`${field} resize-none`}
+                          />
+                          <div className="flex items-center gap-3">
+                            <a
+                              href={calendarLink(finalEvent, tz)}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={() => setAdded(true)}
+                              className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90"
+                            >
+                              Add to Google Calendar
+                            </a>
+                            <span className="text-[11px] text-stone-500">
+                              {added
+                                ? "Press Save in Google Calendar to finish."
+                                : "Opens it filled in, ready to save."}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {a && !busy && (a.next?.length ?? 0) > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {a.next!.slice(0, 3).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => ask(n)}
+                              className="rounded-full border border-stone-200 bg-white px-3 py-1 text-left text-xs text-stone-600 hover:border-navy hover:text-navy"
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-end gap-2 border-t border-stone-100 px-3 py-2.5">
+            <textarea
+              ref={box}
+              autoFocus
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  ask();
+                }
+              }}
+              rows={1}
+              placeholder={turns.length ? "Ask a follow-up…" : "Ask Lana…"}
+              className={`${field} max-h-32 resize-none`}
+            />
+            <button
+              type="button"
+              disabled={busy || !text.trim()}
+              onClick={() => ask()}
+              className="h-8 shrink-0 rounded-full bg-navy px-3.5 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              Go
+            </button>
+          </div>
         </div>
       )}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Ask Lana"
+        aria-expanded={open}
+        className="group relative rounded-full p-1 transition hover:-translate-y-0.5"
+      >
+        <span className="pointer-events-none absolute right-full bottom-1/2 mr-1 translate-y-1/2 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          Ask Lana
+        </span>
+        <Lana size={64} mood={mood} className="drop-shadow-md" />
+      </button>
     </div>
   );
 }

@@ -12,7 +12,6 @@ import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
-import { Lana } from "@/components/lana";
 import { VoiceMenu } from "./desk-voice";
 import { ScriptWalkthrough } from "./script-walkthrough";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
@@ -202,7 +201,6 @@ export function Desk({
       : undefined;
   // Search (Kai, 7 Dec 2026), and a chat opened from it that isn't on the desk.
   const [searching, setSearching] = useState(false);
-  const [assist, setAssist] = useState(false);
   const [foundChat, setFoundChat] = useState<DeskChat | null>(null);
   const readingChat =
     reading?.kind === "chat"
@@ -534,15 +532,6 @@ export function Desk({
               </Link>
             )}
             <span className="hidden h-4 w-px bg-stone-200 sm:block" />
-            <button
-              type="button"
-              onClick={() => setAssist(true)}
-              title="Ask Lana about someone or to set something up"
-              className="inline-flex items-center gap-1 font-medium hover:text-navy"
-            >
-              <Lana size={22} />
-              Ask Lana
-            </button>
             <button
               type="button"
               onClick={() => setSearching(true)}
@@ -1040,11 +1029,7 @@ export function Desk({
           />
         </Modal>
       )}
-      {assist && (
-        <Modal onClose={() => setAssist(false)}>
-          <DeskAssistant tz={tz} />
-        </Modal>
-      )}
+      <DeskAssistant tz={tz} />
       {voice && (
         <Modal onClose={() => setVoice(false)}>
           <VoiceMenu />

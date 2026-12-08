@@ -54,6 +54,10 @@ export const CHANGELOG: Release[] = [
         text: "The Hub's assistant is now Lana, an 8-bit version of Kai's dog. Ask Lana on My Desk: she tilts her head while she's looking things up and wags her tail when she has an answer.",
       },
       {
+        level: "regional_lead",
+        text: "Lana sits in the bottom-right corner of My Desk: hover for Ask Lana, click her to chat. It's a proper conversation now, so you can ask follow-ups, and each answer offers a few to tap.",
+      },
+      {
         level: "organiser",
         text: "Lana now does the Hub's writing and checking too: you'll see her thinking while she writes your posts and captions, finds wins, checks a laptop or summarises feedback.",
       },

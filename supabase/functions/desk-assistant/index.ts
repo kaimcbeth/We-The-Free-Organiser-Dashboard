@@ -49,22 +49,37 @@ const TOOL = {
         type: "object",
         properties: {
           title: { type: "string" },
-          date: { type: "string", description: "YYYY-MM-DD in the user's time zone" },
-          start: { type: "string", description: "HH:MM 24h, empty for all day" },
-          minutes: { type: "number", description: "Length; default 30 for calls" },
+          date: {
+            type: "string",
+            description: "YYYY-MM-DD in the user's time zone",
+          },
+          start: {
+            type: "string",
+            description: "HH:MM 24h, empty for all day",
+          },
+          minutes: {
+            type: "number",
+            description: "Length; default 30 for calls",
+          },
           attendees: {
             type: "array",
             items: {
               type: "object",
               properties: {
                 name: { type: "string" },
-                email: { type: "string", description: "Only from the contact list; empty if unknown" },
+                email: {
+                  type: "string",
+                  description: "Only from the contact list; empty if unknown",
+                },
               },
               required: ["name"],
             },
           },
           location: { type: "string" },
-          details: { type: "string", description: "Short description, can be empty" },
+          details: {
+            type: "string",
+            description: "Short description, can be empty",
+          },
         },
         required: ["title", "date"],
       },
@@ -83,7 +98,7 @@ const TOOL = {
         type: "array",
         items: { type: "string" },
         description:
-          "Up to 2 short follow-ups the user might want next, phrased as things they could type, e.g. 'Email Neil to say I've sent an invite'.",
+          "2 or 3 short follow-up questions or requests the user might want next, phrased as they'd type them and building on this answer, e.g. 'When did she last come to an event?' or 'Book a call with her next week'. Only things you can actually do.",
       },
     },
     required: ["kind", "message"],
@@ -116,12 +131,29 @@ Deno.serve(async (req) => {
     if (!allowed) return json({ error: "Not allowed." }, 403);
 
     const body = await req.json();
-    const text = String(body?.text ?? "").trim().slice(0, 2000);
+    const text = String(body?.text ?? "")
+      .trim()
+      .slice(0, 2000);
     if (!text) return json({ error: "Say what you'd like." }, 400);
     const tz = String(body?.tz || "Australia/Sydney");
     const who = await whoIs(asUser, user.id);
     const lookupId = Number(body?.lookup) || null;
-    const found = await searchHub(asUser, text, tz, lookupId);
+    // The conversation so far (Kai, 8 Dec 2026: "more like a conversation
+    // with follow-up qs"): last 6 turns, answers trimmed, so it stays cheap.
+    const history = (Array.isArray(body?.history) ? body.history : [])
+      .slice(-6)
+      .map((h: { q?: unknown; a?: unknown }) => ({
+        q: String(h?.q ?? "").slice(0, 400),
+        a: String(h?.a ?? "").slice(0, 600),
+      }))
+      .filter((h: { q: string }) => h.q);
+    // Follow-ups ("what about her emails?") search with the earlier
+    // questions' names too.
+    const searchText = [
+      text,
+      ...history.slice(-2).map((h: { q: string }) => h.q),
+    ].join("\n");
+    const found = await searchHub(asUser, searchText, tz, lookupId);
 
     // Contacts: everyone who's emailed them lately (newest first).
     const { data: mails } = await asUser
@@ -163,7 +195,7 @@ Deno.serve(async (req) => {
       minute: "2-digit",
     }).format(new Date());
 
-    const prompt = `You are the assistant built into "My Desk" for ${who.intro}. Right now it is ${now} (${tz}).
+    const prompt = `You are Lana, the assistant built into "My Desk" for ${who.intro}. Right now it is ${now} (${tz}).
 
 You can do two things:
 1. Set up calendar events (calls, meetings, reminders).
@@ -181,7 +213,14 @@ ${(evs ?? []).map((e) => `${e.all_day ? "all day " + e.starts_at.slice(0, 10) : 
 What was found for the words in the request:
 ${found.text || "(nothing found in the Hub)"}
 
-Always answer by calling the propose tool.
+${
+  history.length
+    ? `The conversation so far (oldest first). The request below may be a follow-up: work out who or what "they", "her", "that call" etc. mean from it.
+${history.map((h: { q: string; a: string }) => `Them: ${h.q}\nYou: ${h.a}`).join("\n\n")}
+
+`
+    : ""
+}Always answer by calling the propose tool.
 
 The request:
 ${text}`;
@@ -287,8 +326,7 @@ function termsOf(text: string): string[] {
     for (const w of m[1].split(/\s+/)) add(w);
   for (const m of text.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)) add(m[0]);
   for (const m of text.matchAll(/\b\p{Lu}[\p{L}'-]+/gu)) add(m[0]);
-  if (!out.length)
-    for (const w of text.split(/\s+/)) if (w.length >= 4) add(w);
+  if (!out.length) for (const w of text.split(/\s+/)) if (w.length >= 4) add(w);
   return out.slice(0, 4);
 }
 
@@ -322,7 +360,10 @@ async function searchHub(
     terms.flatMap((t) => cols.map((c) => `${c}.ilike.%${t}%`)).join(",");
   // How many of the terms a row mentions (rows naming the whole name first).
   const score = (...vals: unknown[]) => {
-    const hay = vals.map((v) => String(v ?? "")).join(" ").toLowerCase();
+    const hay = vals
+      .map((v) => String(v ?? ""))
+      .join(" ")
+      .toLowerCase();
     return terms.filter((t) => hay.includes(t.toLowerCase())).length;
   };
   const best = <T>(rows: T[] | null, f: (r: T) => number, n: number) =>
@@ -457,8 +498,9 @@ async function searchHub(
         const ref = `p${i + 1}`;
         const name = `${p.first_name} ${p.last_name ?? ""}`.trim();
         refs.set(ref, { label: `${name} in the Hub`, href: `/people/${p.id}` });
-        const mine = ((att as { person_id: string; checked_in_at: string }[]) ??
-          []).filter((a) => a.person_id === p.id);
+        const mine = (
+          (att as { person_id: string; checked_in_at: string }[]) ?? []
+        ).filter((a) => a.person_id === p.id);
         lines.push(
           `[${ref}] ${name}${p.team ? ` (${p.team.name})` : ""}${p.email ? `, ${p.email}` : ""}; added ${day(p.created_at)}${p.added_via ? ` via ${p.added_via}` : ""}${p.found_via ? `; found us: ${p.found_via}${p.found_via_note ? ` (${clip(p.found_via_note, 80)})` : ""}` : ""}${p.pending_role ? `; invited as ${p.pending_role}` : ""}${p.moved_away_at ? "; moved away" : ""}; check-ins: ${mine.length}${mine.length ? `, last ${day(mine[0].checked_in_at)}` : ""}`,
         );
@@ -485,7 +527,10 @@ async function searchHub(
         lines.push("Actions about them:");
         ts.slice(0, 8).forEach((t, i) => {
           const ref = `t${i + 1}`;
-          refs.set(ref, { label: title.get(t.kind) ?? "Action", href: "/tasks" });
+          refs.set(ref, {
+            label: title.get(t.kind) ?? "Action",
+            href: "/tasks",
+          });
           const p = ps.find((x) => x.id === t.person_id);
           lines.push(
             `[${ref}] ${title.get(t.kind) ?? t.kind} (${p?.first_name ?? ""}), due ${day(t.due_at)}, ${t.done_at ? `done ${day(t.done_at)}` : t.dismissed_at ? "dismissed" : "open"}${t.note ? `: ${clip(t.note, 120)}` : ""}`,
@@ -494,7 +539,13 @@ async function searchHub(
       }
     }
 
-    type O = { id: string; name: string; email: string; access: string; created_at: string };
+    type O = {
+      id: string;
+      name: string;
+      email: string;
+      access: string;
+      created_at: string;
+    };
     const os = best(orgs as O[] | null, (o) => score(o.name, o.email), 4);
     if (os.length) {
       lines.push("Hub accounts with a role:");
@@ -503,7 +554,9 @@ async function searchHub(
           `[o${i + 1}] ${o.name} (${o.access}), since ${day(o.created_at)}`,
         ),
       );
-      os.forEach((o, i) => refs.set(`o${i + 1}`, { label: `${o.name} (${o.access})` }));
+      os.forEach((o, i) =>
+        refs.set(`o${i + 1}`, { label: `${o.name} (${o.access})` }),
+      );
     }
 
     type M = {
@@ -532,7 +585,13 @@ async function searchHub(
       });
     }
 
-    type S = { body: string; mode: string; to_addr: string | null; created_at: string; error: string | null };
+    type S = {
+      body: string;
+      mode: string;
+      to_addr: string | null;
+      created_at: string;
+      error: string | null;
+    };
     const ss = best(sent as S[] | null, (o) => score(o.body, o.to_addr), 4);
     if (ss.length) {
       lines.push("Things they sent from the desk:");
@@ -544,45 +603,85 @@ async function searchHub(
       });
     }
 
-    type C = { chat_id: string; title: string; network: string; last_activity: string; preview: string | null };
-    type BM = { chat_id: string; sender_name: string; is_mine: boolean; body: string; sent_at: string };
+    type C = {
+      chat_id: string;
+      title: string;
+      network: string;
+      last_activity: string;
+      preview: string | null;
+    };
+    type BM = {
+      chat_id: string;
+      sender_name: string;
+      is_mine: boolean;
+      body: string;
+      sent_at: string;
+    };
     const cs = best(chats as C[] | null, (c) => score(c.title), 4);
-    const bms = best(msgs as BM[] | null, (m) => score(m.body, m.sender_name), 10);
+    const bms = best(
+      msgs as BM[] | null,
+      (m) => score(m.body, m.sender_name),
+      10,
+    );
     if (cs.length || bms.length) {
       lines.push("Chats:");
       cs.forEach((c, i) => {
         const ref = `c${i + 1}`;
-        refs.set(ref, { label: `${c.title} (${c.network})`, href: `/chats?chat=${encodeURIComponent(c.chat_id)}` });
+        refs.set(ref, {
+          label: `${c.title} (${c.network})`,
+          href: `/chats?chat=${encodeURIComponent(c.chat_id)}`,
+        });
         lines.push(
           `[${ref}] chat "${c.title}" on ${c.network}, last active ${day(c.last_activity)}${c.preview ? `: ${clip(c.preview, 140)}` : ""}`,
         );
       });
       bms.forEach((m, i) => {
         const ref = `m${i + 1}`;
-        refs.set(ref, { label: `Chat message ${day(m.sent_at)}`, href: `/chats?chat=${encodeURIComponent(m.chat_id)}` });
+        refs.set(ref, {
+          label: `Chat message ${day(m.sent_at)}`,
+          href: `/chats?chat=${encodeURIComponent(m.chat_id)}`,
+        });
         lines.push(
           `[${ref}] ${day(m.sent_at)} ${m.is_mine ? "you" : m.sender_name}: ${clip(m.body)}`,
         );
       });
     }
 
-    type E = { title: string; starts_at: string; location: string | null; url: string | null };
+    type E = {
+      title: string;
+      starts_at: string;
+      location: string | null;
+      url: string | null;
+    };
     const es = best(events as E[] | null, (e) => score(e.title), 5);
     if (es.length) {
       lines.push("Their calendar (next 8 days only):");
       es.forEach((e, i) => {
-        refs.set(`k${i + 1}`, { label: clip(e.title, 80), href: e.url ?? undefined });
+        refs.set(`k${i + 1}`, {
+          label: clip(e.title, 80),
+          href: e.url ?? undefined,
+        });
         lines.push(`[k${i + 1}] ${day(e.starts_at)}: ${clip(e.title, 140)}`);
       });
     }
 
-    type N = { title: string; body: string | null; url: string | null; created_at: string };
+    type N = {
+      title: string;
+      body: string | null;
+      url: string | null;
+      created_at: string;
+    };
     const ns = best(notes as N[] | null, (n) => score(n.title, n.body), 5);
     if (ns.length) {
       lines.push("Hub notifications:");
       ns.forEach((n, i) => {
-        refs.set(`n${i + 1}`, { label: clip(n.title, 80), href: n.url ?? undefined });
-        lines.push(`[n${i + 1}] ${day(n.created_at)}: ${clip(n.title, 120)} ${clip(n.body, 160)}`);
+        refs.set(`n${i + 1}`, {
+          label: clip(n.title, 80),
+          href: n.url ?? undefined,
+        });
+        lines.push(
+          `[n${i + 1}] ${day(n.created_at)}: ${clip(n.title, 120)} ${clip(n.body, 160)}`,
+        );
       });
     }
   }
@@ -600,7 +699,14 @@ async function searchHub(
       status: string;
       error: string | null;
       results: {
-        emails?: { from?: string; subject?: string; date?: string; snippet?: string; url?: string; mine?: boolean }[];
+        emails?: {
+          from?: string;
+          subject?: string;
+          date?: string;
+          snippet?: string;
+          url?: string;
+          mine?: boolean;
+        }[];
         events?: { title?: string; start?: string; location?: string }[];
       } | null;
     } | null;
@@ -613,7 +719,10 @@ async function searchHub(
           : "Search of all their Gmail: nothing found.",
       );
       em.slice(0, 15).forEach((m, i) => {
-        refs.set(`g${i + 1}`, { label: clip(m.subject, 80) || "Email", href: m.url });
+        refs.set(`g${i + 1}`, {
+          label: clip(m.subject, 80) || "Email",
+          href: m.url,
+        });
         lines.push(
           `[g${i + 1}] ${day(m.date)} ${m.mine ? "you sent" : `from ${clip(m.from, 80)}`}: "${clip(m.subject, 140)}" ${clip(m.snippet)}`,
         );
