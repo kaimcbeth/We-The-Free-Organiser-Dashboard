@@ -8,14 +8,21 @@
 // Questions (Kai, 8 Dec 2026): "What's happening with Devin Campbell?" gets
 // a short answer from the Hub with sources; when it asks the desk script to
 // search all of Gmail, the card waits for that and answers again.
+// Doing things (Kai, 9 Dec 2026: "Need lana to be able to do these things"):
+// she lines up a chat message (sent through Beeper, lana_send_chat) and a
+// calendar invite (made in Google Calendar by the desk script, 0305); each
+// is a card to check and change, and nothing goes until Send is pressed.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lana } from "@/components/lana";
 import { createClient } from "@/lib/supabase/client";
 
 type Guest = { name: string; email?: string };
+type ChatPick = { chat_id: string; title: string; network: string };
+type ChatMessage = ChatPick & { text: string; options: ChatPick[] };
 type Proposal = {
-  kind: "event" | "answer";
+  kind: "event" | "message" | "both" | "answer";
+  chat?: ChatMessage | null;
   message: string;
   event?: {
     title: string;
@@ -31,6 +38,14 @@ type Proposal = {
   lookup?: number | null;
   searching?: boolean;
   searched?: boolean;
+};
+
+type Sending = {
+  status: "idle" | "adding" | "queued" | "sending" | "sent" | "failed";
+  id?: string;
+  error?: string;
+  url?: string;
+  slow?: boolean;
 };
 
 const stamp = (d: string, t?: string) =>
@@ -99,8 +114,16 @@ function petTalk(q: string): "treat" | "cliff" | null {
 // Lana"); clicking her opens a chat above her. It's a conversation (Kai:
 // "more like a conversation with follow-up qs"): the last 6 turns go with
 // each question, and each answer offers follow-ups to tap.
-export function DeskAssistant({ tz }: { tz: string }) {
+export function DeskAssistant({ tz: homeTz }: { tz: string }) {
   const supabase = useMemo(() => createClient(), []);
+  // Where they are now, so "tomorrow" is their tomorrow (Kai, 9 Dec 2026).
+  const [tz] = useState(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || homeTz;
+    } catch {
+      return homeTz;
+    }
+  });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -108,6 +131,9 @@ export function DeskAssistant({ tz }: { tz: string }) {
   const [ev, setEv] = useState<Proposal["event"] | null>(null);
   const [guests, setGuests] = useState("");
   const [added, setAdded] = useState(false);
+  const [msg, setMsg] = useState<ChatMessage | null>(null);
+  const [msgSend, setMsgSend] = useState<Sending>({ status: "idle" });
+  const [evSend, setEvSend] = useState<Sending>({ status: "idle" });
   const box = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -151,6 +177,100 @@ export function DeskAssistant({ tz }: { tz: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
+
+  // Follow a sent chat message until the chat helper has sent it.
+  useEffect(() => {
+    if (!msgSend.id || !["queued", "sending"].includes(msgSend.status)) return;
+    const t = setInterval(async () => {
+      const { data } = await supabase
+        .from("beeper_outbox")
+        .select("status, error")
+        .eq("id", msgSend.id!)
+        .maybeSingle();
+      if (!data) return;
+      if (data.status === "sent") setMsgSend((m) => ({ ...m, status: "sent" }));
+      else if (data.status === "failed")
+        setMsgSend((m) => ({
+          ...m,
+          status: "failed",
+          error: data.error || "It didn't send.",
+        }));
+      else if (data.status === "sending")
+        setMsgSend((m) => ({ ...m, status: "sending" }));
+    }, 3000);
+    return () => clearInterval(t);
+  }, [msgSend.id, msgSend.status, supabase]);
+
+  // Follow an invite until the desk script has made it.
+  useEffect(() => {
+    if (!evSend.id || !["queued", "sending"].includes(evSend.status)) return;
+    const started = Date.now();
+    const t = setInterval(async () => {
+      const { data } = await supabase
+        .from("desk_calendar_out")
+        .select("status, error, event_url")
+        .eq("id", Number(evSend.id))
+        .maybeSingle();
+      if (!data) return;
+      if (data.status === "done")
+        setEvSend((e) => ({
+          ...e,
+          status: "sent",
+          url: data.event_url ?? undefined,
+        }));
+      else if (data.status === "error")
+        setEvSend((e) => ({
+          ...e,
+          status: "failed",
+          error: data.error || "Google Calendar said no.",
+        }));
+      else if (data.status === "taken")
+        setEvSend((e) => ({ ...e, status: "sending" }));
+      else if (Date.now() - started > 150_000)
+        setEvSend((e) => ({ ...e, slow: true }));
+    }, 4000);
+    return () => clearInterval(t);
+  }, [evSend.id, evSend.status, supabase]);
+
+  async function sendMessage() {
+    if (!msg || !msg.text.trim()) return;
+    setMsgSend({ status: "adding" });
+    const { data, error } = await supabase.rpc("lana_send_chat", {
+      p_chat: msg.chat_id,
+      p_body: msg.text,
+    });
+    if (error || !data)
+      return setMsgSend({
+        status: "failed",
+        error: /lana_send_chat|function/i.test(error?.message ?? "")
+          ? "Lana can't send yet: the Hub's update hasn't been approved."
+          : error?.message || "It didn't send.",
+      });
+    setMsgSend({ status: "queued", id: String(data) });
+  }
+
+  async function sendInvite() {
+    if (!finalEvent) return;
+    setEvSend({ status: "adding" });
+    const { data, error } = await supabase.rpc("desk_calendar_add", {
+      p_title: finalEvent.title,
+      p_date: finalEvent.date,
+      p_start: finalEvent.start || null,
+      p_minutes: finalEvent.minutes || 30,
+      p_tz: tz,
+      p_guests: (finalEvent.attendees ?? []).map((a) => a.email!),
+      p_location: finalEvent.location || null,
+      p_details: finalEvent.details || null,
+    });
+    if (error || !data)
+      return setEvSend({
+        status: "failed",
+        error: /desk_calendar_add|function/i.test(error?.message ?? "")
+          ? "Lana can't send invites yet: the Hub's update hasn't been approved."
+          : error?.message || "That didn't work.",
+      });
+    setEvSend({ status: "queued", id: String(data) });
+  }
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -199,6 +319,9 @@ export function DeskAssistant({ tz }: { tz: string }) {
       setWaiting(null);
       setText("");
       setEv(null);
+      setMsg(null);
+      setMsgSend({ status: "idle" });
+      setEvSend({ status: "idle" });
       setTurns((ts) => [...ts, { q, a: null }]);
     }
     const { data, error } = await supabase.functions.invoke("desk-assistant", {
@@ -219,12 +342,20 @@ export function DeskAssistant({ tz }: { tz: string }) {
     setCheer(true);
     setTimeout(() => setCheer(false), 2600);
     if (p.searching && p.lookup) setWaiting(p.lookup);
-    setEv(p.kind === "event" && p.event ? p.event : null);
-    setGuests(
-      (p.event?.attendees ?? [])
-        .map((a) => (a.email ? a.email : a.name))
-        .join(", "),
-    );
+    // After a Gmail search comes back, keep whatever was already sent.
+    const keepEv = lookup && evSend.status !== "idle";
+    const keepMsg = lookup && msgSend.status !== "idle";
+    if (!keepMsg) setMsg(p.chat ?? null);
+    if (!keepEv) {
+      setEv(
+        p.event && p.kind !== "answer" && p.kind !== "message" ? p.event : null,
+      );
+      setGuests(
+        (p.event?.attendees ?? [])
+          .map((a) => (a.email ? a.email : a.name))
+          .join(", "),
+      );
+    }
     box.current?.focus();
   }
 
@@ -272,6 +403,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
                 onClick={() => {
                   setTurns([]);
                   setEv(null);
+                  setMsg(null);
                   setWaiting(null);
                   setSlow(false);
                   box.current?.focus();
@@ -297,9 +429,10 @@ export function DeskAssistant({ tz }: { tz: string }) {
             {turns.length === 0 && (
               <p className="rounded-2xl rounded-bl-sm bg-stone-100 px-3 py-2 text-sm text-stone-700">
                 Hi! Ask me about someone (&ldquo;What&apos;s happening with
-                Devin Campbell?&rdquo;) or to set up a calendar event
-                (&ldquo;Book a 30 minute call with Neil on Thursday
-                afternoon&rdquo;).
+                Devin Campbell?&rdquo;), to message someone (&ldquo;Tell Matt
+                tomorrow arvo works&rdquo;) or to send an invite (&ldquo;Book a
+                30 minute call with Neil on Thursday afternoon&rdquo;). Nothing
+                sends until you press Send.
               </p>
             )}
             {turns.map((t, ti) => {
@@ -373,6 +506,83 @@ export function DeskAssistant({ tz }: { tz: string }) {
                   )}
                   {latest && (
                     <>
+                      {msg && (
+                        <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
+                            <span className="font-semibold text-navy">
+                              Message to {msg.title}
+                            </span>
+                            {msg.options.length > 1 ? (
+                              <select
+                                aria-label="Send on"
+                                value={msg.chat_id}
+                                disabled={msgSend.status !== "idle"}
+                                onChange={(e) => {
+                                  const o = msg.options.find(
+                                    (x) => x.chat_id === e.target.value,
+                                  );
+                                  if (o) setMsg({ ...msg, ...o });
+                                }}
+                                className="rounded border border-stone-200 bg-white px-1 py-0.5 text-xs"
+                              >
+                                {msg.options.map((o) => (
+                                  <option key={o.chat_id} value={o.chat_id}>
+                                    on {o.network}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span>on {msg.network}</span>
+                            )}
+                          </div>
+                          <textarea
+                            aria-label="Message"
+                            value={msg.text}
+                            disabled={
+                              msgSend.status !== "idle" &&
+                              msgSend.status !== "failed"
+                            }
+                            onChange={(e) =>
+                              setMsg({ ...msg, text: e.target.value })
+                            }
+                            rows={Math.min(
+                              6,
+                              Math.max(2, Math.ceil(msg.text.length / 48)),
+                            )}
+                            className={`${field} resize-none disabled:bg-stone-100 disabled:text-stone-500`}
+                          />
+                          <div className="flex items-center gap-3">
+                            {msgSend.status === "idle" ||
+                            msgSend.status === "failed" ? (
+                              <button
+                                type="button"
+                                disabled={!msg.text.trim()}
+                                onClick={sendMessage}
+                                className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90 disabled:opacity-40"
+                              >
+                                {msgSend.status === "failed"
+                                  ? "Try again"
+                                  : "Send"}
+                              </button>
+                            ) : null}
+                            <span
+                              className={`text-[11px] ${msgSend.status === "failed" ? "text-red-700" : msgSend.status === "sent" ? "font-semibold text-emerald-700" : "text-stone-500"}`}
+                            >
+                              {msgSend.status === "idle"
+                                ? "Check it, then press Send."
+                                : msgSend.status === "adding"
+                                  ? "Sending…"
+                                  : msgSend.status === "queued"
+                                    ? "Waiting for your computer to send it…"
+                                    : msgSend.status === "sending"
+                                      ? "Sending through your computer…"
+                                      : msgSend.status === "sent"
+                                        ? `Sent to ${msg.title} on ${msg.network}.`
+                                        : msgSend.error}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                       {ev && finalEvent && (
                         <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
                           <input
@@ -451,22 +661,65 @@ export function DeskAssistant({ tz }: { tz: string }) {
                             placeholder="Notes (optional)"
                             className={`${field} resize-none`}
                           />
-                          <div className="flex items-center gap-3">
-                            <a
-                              href={calendarLink(finalEvent, tz)}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={() => setAdded(true)}
-                              className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90"
+                          {evSend.status === "idle" ||
+                          evSend.status === "failed" ? (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <button
+                                type="button"
+                                disabled={!ev.title.trim() || !ev.date}
+                                onClick={sendInvite}
+                                className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white hover:bg-pink/90 disabled:opacity-40"
+                              >
+                                {evSend.status === "failed"
+                                  ? "Try again"
+                                  : finalEvent.attendees?.length
+                                    ? "Send invite"
+                                    : "Add to my calendar"}
+                              </button>
+                              <a
+                                href={calendarLink(finalEvent, tz)}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => setAdded(true)}
+                                className="text-[11px] text-stone-400 hover:text-navy hover:underline"
+                              >
+                                {added
+                                  ? "Press Save in Google Calendar to finish."
+                                  : "Or open it in Google Calendar"}
+                              </a>
+                              {evSend.error && (
+                                <p className="w-full text-xs text-red-700">
+                                  {evSend.error}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <p
+                              className={`text-xs ${evSend.status === "sent" ? "font-semibold text-emerald-700" : "text-stone-500"}`}
                             >
-                              Add to Google Calendar
-                            </a>
-                            <span className="text-[11px] text-stone-500">
-                              {added
-                                ? "Press Save in Google Calendar to finish."
-                                : "Opens it filled in, ready to save."}
-                            </span>
-                          </div>
+                              {evSend.status === "sent" ? (
+                                <>
+                                  {finalEvent.attendees?.length
+                                    ? `Invite sent to ${finalEvent.attendees.map((a) => a.email).join(", ")}.`
+                                    : "Added to your calendar."}{" "}
+                                  {evSend.url && (
+                                    <a
+                                      href={evSend.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-normal text-stone-500 underline hover:text-navy"
+                                    >
+                                      See it
+                                    </a>
+                                  )}
+                                </>
+                              ) : evSend.slow ? (
+                                "Your desk script hasn't picked it up. Copy the new script from Setup and run start, and it'll go out."
+                              ) : (
+                                "Your desk script is adding it to Google Calendar (up to a minute)…"
+                              )}
+                            </p>
+                          )}
                         </div>
                       )}
 

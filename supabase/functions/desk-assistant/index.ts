@@ -12,6 +12,11 @@
 // the desk asks again with {lookup} once the results are in.
 // God, Community Managers and RSLs. verify_jwt on. Needs ANTHROPIC_API_KEY;
 // optional DESK_ASSISTANT_MODEL (default Haiku: on demand, kept cheap).
+// v4 (Kai, 9 Dec 2026: "Need lana to be able to do these things"): lines up
+// a chat message (sent through Beeper by lana_send_chat) and a real calendar
+// invite (made by the desk script from desk_calendar_out, 0305), both only
+// after a press of Send on the card; looks in Gmail for a guest's email;
+// relative dates come from a day list in the user's time zone.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { whoIs } from "./who.ts";
@@ -37,14 +42,14 @@ const TOOL = {
     properties: {
       kind: {
         type: "string",
-        enum: ["event", "answer"],
+        enum: ["event", "message", "both", "answer"],
         description:
-          "event = a calendar event to add. answer = anything else: an answer to a question, a question back, or saying it can't do that yet.",
+          "event = a calendar event or invite. message = a chat message to send. both = a chat message and an event. answer = anything else: an answer to a question, a question back, or saying it can't do that yet.",
       },
       message: {
         type: "string",
         description:
-          "One short sentence to show above the card (event) or the whole answer (answer: a few short lines, plain text, newest first, dates included). Australian spelling, no em dashes.",
+          "One or two short sentences to show above the cards (event/message/both: say what's lined up and that nothing sends until they press Send) or the whole answer (answer: a few short lines, plain text, newest first, dates included). Australian spelling, no em dashes.",
       },
       event: {
         type: "object",
@@ -70,7 +75,8 @@ const TOOL = {
                 name: { type: "string" },
                 email: {
                   type: "string",
-                  description: "Only from the contact list; empty if unknown",
+                  description:
+                    "Only an address written below (contacts, people, Hub accounts, Gmail results); empty if unknown",
                 },
               },
               required: ["name"],
@@ -84,6 +90,23 @@ const TOOL = {
         },
         required: ["title", "date"],
       },
+      chat_message: {
+        type: "object",
+        description: "For message/both: the chat message to send, ready to go.",
+        properties: {
+          chat: {
+            type: "string",
+            description:
+              "The [ref] of the chat to send it in, from the Chats list (e.g. c1)",
+          },
+          text: {
+            type: "string",
+            description:
+              "The message itself, written as the user would text it: short, warm, plain, no sign-off.",
+          },
+        },
+        required: ["chat", "text"],
+      },
       sources: {
         type: "array",
         description:
@@ -93,7 +116,7 @@ const TOOL = {
       search_gmail: {
         type: "boolean",
         description:
-          "true when searching all their email (not just unread) would help answer and no Gmail search results are given below.",
+          "true when searching all their email (not just unread) would help (to answer, or to find a guest's email address) and no Gmail search results are given below.",
       },
       next: {
         type: "array",
@@ -186,6 +209,27 @@ Deno.serve(async (req) => {
         hour: "numeric",
         minute: "2-digit",
       }).format(new Date(iso));
+    // Relative dates (Kai, 9 Dec 2026): "tomorrow" etc. worked out in their
+    // own time zone, spelled out so the model never counts from UTC.
+    const dayIn = (d: Date) =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
+    const longDay = (d: Date) =>
+      new Intl.DateTimeFormat("en-AU", {
+        timeZone: tz,
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }).format(d);
+    const days = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(Date.now() + i * 864e5);
+      const label = i === 0 ? "today" : i === 1 ? "tomorrow" : "";
+      return `${dayIn(d)} = ${longDay(d)}${label ? ` (${label})` : ""}`;
+    }).join("\n");
     const now = new Intl.DateTimeFormat("en-AU", {
       timeZone: tz,
       weekday: "long",
@@ -198,13 +242,21 @@ Deno.serve(async (req) => {
 
     const prompt = `You are Lana, the assistant built into "My Desk" for ${who.intro}. Right now it is ${now} (${tz}).
 
-You can do two things:
-1. Set up calendar events (calls, meetings, reminders).
-2. Answer questions about people and what's been happening, using ONLY what was found below (their Hub, desk inbox, chats, calendar and, when given, a search of all their Gmail). Give the answer in a few short lines with dates, the most recent first, then what it means if that's clear (e.g. "booked a 1:1 call, then cancelled it twice"). Say plainly what you couldn't find. Cite what you used in sources by [ref]. Never make up facts. If the question needs older email and there's no Gmail search below yet, set search_gmail true and say you're also searching their Gmail.
-3. Say where to find We The Free resources (IBC, training, guides, Hub pages), giving the exact link from the resource list below.
+You can do these things:
+1. Set up calendar events (calls, meetings, reminders) and send calendar invites to guests from their Google Calendar.
+2. Send a chat message for them (WhatsApp, Messenger, Discord and so on, through their chat helper) to a chat in the Chats list below.
+Nothing is sent or added until they check your card and press Send, so line it up ready to go (kind event, message or both) and say in message what you've lined up.
+3. Answer questions about people and what's been happening, using ONLY what was found below (their Hub, desk inbox, chats, calendar and, when given, a search of all their Gmail). Give the answer in a few short lines with dates, the most recent first, then what it means if that's clear (e.g. "booked a 1:1 call, then cancelled it twice"). Say plainly what you couldn't find. Cite what you used in sources by [ref]. Never make up facts. If the question needs older email and there's no Gmail search below yet, set search_gmail true and say you're also searching their Gmail.
+4. Say where to find We The Free resources (IBC, training, guides, Hub pages), giving the exact link from the resource list below.
 For anything else, answer briefly and say that isn't something you can do yet.
 
-For an event: work out the title (e.g. "Call with Neil Smith"), date, start time and length (calls default to 30 minutes). Resolve "Thursday", "tomorrow", "next week" from today's date. If no time is given, pick a sensible free slot in working hours and say so in the message. Match people to the contact list by name and use their email; never invent an email (leave it empty and say so). Avoid clashes with the calendar below. Add a video call note in details only if they ask.
+Dates (${tz}):
+${days}
+Use this list for "today", "tomorrow", weekdays and "next week"; never work dates out any other way.
+
+For a chat message: pick the chat from the Chats list whose title is the person, preferring a direct chat over a group and the most recently active; give its [ref]. Write the message as they'd text it themselves: short, friendly, first person, no sign-off, no emoji unless they used one. If no chat matches, say you couldn't find a chat with them and don't propose a message.
+
+For an event: work out the title (e.g. "Call with Neil Smith"), date, start time and length (calls default to 30 minutes). Resolve "Thursday", "tomorrow", "next week" from today's date. If no time is given, pick a sensible free slot in working hours and say so in the message. Match guests by name to an email written below (contacts, people in the Hub, Hub accounts, Gmail results) and use it; never invent an email. If a guest's email isn't anywhere below and there's no Gmail search yet, set search_gmail true and say you're looking for their email in Gmail. If Gmail was searched and it's still not there, leave it empty and ask them for it in the message. Avoid clashes with the calendar below. Add a video call note in details only if they ask.
 
 Contacts (name <email>):
 ${[...contacts].map(([e, n]) => `${n || "?"} <${e}>`).join("\n") || "(none)"}
@@ -262,7 +314,33 @@ ${text}`;
       kind: string;
       sources?: string[];
       search_gmail?: boolean;
+      chat_message?: { chat?: string; text?: string };
     };
+    // The chat to send in, plus the other chats with the same name (Matt
+    // on WhatsApp and on Messenger) to switch to on the card.
+    let chatMessage: {
+      chat_id: string;
+      title: string;
+      network: string;
+      text: string;
+      options: { chat_id: string; title: string; network: string }[];
+    } | null = null;
+    const cm = input.chat_message;
+    const picked = cm?.chat
+      ? found.chats.get(String(cm.chat).replace(/[[\]]/g, ""))
+      : undefined;
+    if (picked && cm?.text?.trim()) {
+      const same = [...found.chats.values()].filter(
+        (c) =>
+          c.chat_id !== picked.chat_id &&
+          c.title.toLowerCase() === picked.title.toLowerCase(),
+      );
+      chatMessage = {
+        ...picked,
+        text: cm.text.trim().slice(0, 4000),
+        options: [picked, ...same],
+      };
+    }
     const sources = (input.sources ?? [])
       .map((r) => found.refs.get(String(r).replace(/[[\]]/g, "")))
       .filter(Boolean)
@@ -270,12 +348,7 @@ ${text}`;
     // Queue a search of all their Gmail (the desk script runs it).
     let lookup: number | null = null;
     let searching = false;
-    if (
-      input.kind === "answer" &&
-      input.search_gmail &&
-      !lookupId &&
-      found.terms.length
-    ) {
+    if (input.search_gmail && !lookupId && found.terms.length) {
       const { data: row } = await asUser
         .from("desk_lookups")
         .insert({ query: found.terms.join(" ").slice(0, 300) })
@@ -286,8 +359,18 @@ ${text}`;
         searching = true;
       }
     }
+    const { chat_message: _cm, ...rest } = input;
     return json({
-      ...input,
+      ...rest,
+      kind:
+        chatMessage && input.kind === "event"
+          ? "both"
+          : !chatMessage && input.kind === "message"
+            ? "answer"
+            : !chatMessage && input.kind === "both"
+              ? "event"
+              : input.kind,
+      chat: chatMessage,
       sources,
       lookup,
       searching,
@@ -303,7 +386,13 @@ ${text}`;
 // ---- Looking things up in the Hub ----------------------------------------
 
 type Ref = { label: string; href?: string };
-type Found = { text: string; refs: Map<string, Ref>; terms: string[] };
+type ChatRef = { chat_id: string; title: string; network: string };
+type Found = {
+  text: string;
+  refs: Map<string, Ref>;
+  terms: string[];
+  chats: Map<string, ChatRef>;
+};
 
 const STOP = new Set(
   `what whats what's who whos who's when where why how is are was were the a an and or of to for with about in on at from
@@ -311,7 +400,8 @@ const STOP = new Set(
   find show give search check look see know there their them they he she his her it its this that these those any much many
   hi hey please thanks call email emails message messages chat chats week month today yesterday recently lately been
   monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september
-  october november december wtf hub desk`
+  october november december wtf hub desk send invite invites calendar book booking meeting morning afternoon
+  evening tonight saying say text reply lana`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -343,6 +433,7 @@ async function searchHub(
 ): Promise<Found> {
   const terms = termsOf(text);
   const refs = new Map<string, Ref>();
+  const chatRefs = new Map<string, ChatRef>();
   const lines: string[] = [];
   const day = (iso?: string | null) =>
     iso
@@ -425,9 +516,12 @@ async function searchHub(
         safe(
           db
             .from("beeper_chats")
-            .select("chat_id, title, network, last_activity, preview")
+            .select(
+              "chat_id, title, network, chat_type, last_activity, preview",
+            )
             .or(or(["title"]))
-            .limit(10),
+            .order("last_activity", { ascending: false, nullsFirst: false })
+            .limit(20),
         ),
         safe(
           db
@@ -553,7 +647,7 @@ async function searchHub(
       lines.push("Hub accounts with a role:");
       os.forEach((o, i) =>
         lines.push(
-          `[o${i + 1}] ${o.name} (${o.access}), since ${day(o.created_at)}`,
+          `[o${i + 1}] ${o.name} (${o.access})${o.email ? `, ${o.email}` : ""}, since ${day(o.created_at)}`,
         ),
       );
       os.forEach((o, i) =>
@@ -609,6 +703,7 @@ async function searchHub(
       chat_id: string;
       title: string;
       network: string;
+      chat_type: string | null;
       last_activity: string;
       preview: string | null;
     };
@@ -619,7 +714,7 @@ async function searchHub(
       body: string;
       sent_at: string;
     };
-    const cs = best(chats as C[] | null, (c) => score(c.title), 4);
+    const cs = best(chats as C[] | null, (c) => score(c.title), 6);
     const bms = best(
       msgs as BM[] | null,
       (m) => score(m.body, m.sender_name),
@@ -633,8 +728,13 @@ async function searchHub(
           label: `${c.title} (${c.network})`,
           href: `/chats?chat=${encodeURIComponent(c.chat_id)}`,
         });
+        chatRefs.set(ref, {
+          chat_id: c.chat_id,
+          title: c.title,
+          network: c.network,
+        });
         lines.push(
-          `[${ref}] chat "${c.title}" on ${c.network}, last active ${day(c.last_activity)}${c.preview ? `: ${clip(c.preview, 140)}` : ""}`,
+          `[${ref}] ${c.chat_type === "single" ? "direct chat" : "group chat"} "${c.title}" on ${c.network}, last active ${day(c.last_activity)}${c.preview ? `: ${clip(c.preview, 140)}` : ""}`,
         );
       });
       bms.forEach((m, i) => {
@@ -708,6 +808,7 @@ async function searchHub(
           snippet?: string;
           url?: string;
           mine?: boolean;
+          to?: string;
         }[];
         events?: { title?: string; start?: string; location?: string }[];
       } | null;
@@ -726,7 +827,7 @@ async function searchHub(
           href: m.url,
         });
         lines.push(
-          `[g${i + 1}] ${day(m.date)} ${m.mine ? "you sent" : `from ${clip(m.from, 80)}`}: "${clip(m.subject, 140)}" ${clip(m.snippet)}`,
+          `[g${i + 1}] ${day(m.date)} ${m.mine ? `you sent to ${clip(m.to, 120)}` : `from ${clip(m.from, 80)}`}: "${clip(m.subject, 140)}" ${clip(m.snippet)}`,
         );
       });
       if (ev.length) {
@@ -743,5 +844,5 @@ async function searchHub(
     }
   }
 
-  return { text: lines.join("\n"), refs, terms };
+  return { text: lines.join("\n"), refs, terms, chats: chatRefs };
 }

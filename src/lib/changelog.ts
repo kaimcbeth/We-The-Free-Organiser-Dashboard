@@ -46,6 +46,24 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-09",
+    title: "Lana sends messages and invites",
+    changes: [
+      {
+        level: "regional_lead",
+        text: 'My Desk: ask Lana to message someone ("Tell Matt tomorrow arvo works") and she writes it in the right chat (WhatsApp, Messenger, Discord) for you to check and Send.',
+      },
+      {
+        level: "regional_lead",
+        text: "My Desk: Lana sends real calendar invites from your Google Calendar. If a guest's email isn't in the Hub she looks in your Gmail, or asks you. Needs the new desk script from Setup.",
+      },
+      {
+        level: "regional_lead",
+        text: 'My Desk: Lana works out "tomorrow" and weekdays in your own time zone. Confirmations like an accepted invite are no longer marked Pressing, and the Chats status shows when the newest message came in.',
+      },
+    ],
+  },
+  {
     date: "2026-12-08",
     title: "Share any piece of equipment",
     changes: [

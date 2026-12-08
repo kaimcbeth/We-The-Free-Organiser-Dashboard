@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-08b";
+export const DESK_SCRIPT_VERSION = "2026-12-09a";
 
 export function deskScript({
   url,
@@ -60,6 +60,11 @@ function tick() {
     lookups();
   } catch (e) {
     // Needs the Hub's assistant_search.sql; nothing to do without it.
+  }
+  try {
+    sent += calendarOut();
+  } catch (e) {
+    // Needs the Hub's Lana update (0305); nothing to do without it.
   }
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty("lastSync") || 0);
@@ -461,6 +466,42 @@ function lookups() {
     }
   });
   rpc("desk_lookup_done", { p_token: TOKEN, p_results: out });
+}
+
+// Events Lana lined up and you pressed Send on (9 Dec 2026): made in your
+// own calendar, inviting the guests (Google emails them the invite).
+function calendarOut() {
+  var items = rpc("desk_calendar_take", { p_token: TOKEN }) || [];
+  if (!items.length) return 0;
+  var cal = CalendarApp.getDefaultCalendar();
+  var out = items.map(function (it) {
+    try {
+      var opts = { description: it.details || "", location: it.location || "" };
+      if (it.guests && it.guests.length) {
+        opts.guests = it.guests.join(",");
+        opts.sendInvites = true;
+      }
+      var ev, s;
+      if (it.day) {
+        var p = String(it.day).split("-");
+        s = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        ev = cal.createAllDayEvent(it.title, s, opts);
+      } else {
+        s = new Date(it.start);
+        ev = cal.createEvent(it.title, s, new Date(it.end), opts);
+      }
+      return {
+        id: it.id,
+        url: "https://calendar.google.com/calendar/r/day/" +
+          s.getFullYear() + "/" + (s.getMonth() + 1) + "/" + s.getDate(),
+        event: ev.getId(),
+      };
+    } catch (e) {
+      return { id: it.id, error: String(e && e.message ? e.message : e) };
+    }
+  });
+  rpc("desk_calendar_done", { p_token: TOKEN, p_results: out });
+  return out.length;
 }
 
 function searchMail(query) {

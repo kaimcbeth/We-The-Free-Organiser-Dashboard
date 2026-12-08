@@ -1,6 +1,8 @@
 // My desk (Kai, 27 Nov 2026; built 3 Dec 2026; 0273): Claude reads Kai's new
 // unread emails and unread Beeper chats and flags the pressing ones with a
 // one-line reason (deadline, money, safety, someone waiting on him).
+// v11 (9 Dec 2026, Kai: Ruben confirming Friday's call was "not pressing"):
+// confirmations and acceptances with nothing left to do are never pressing.
 // v10 (8 Dec 2026): gists are the only thing the desk shows for an email
 // (Kai: "just a clear summary"), so up to 18 words with the key detail.
 // v7 (7 Dec 2026, 0287): also a one-line gist for every item ("a brief
@@ -81,11 +83,11 @@ Pressing means at least one of:
 - safety or wellbeing: someone hurt, unsafe, in distress, an incident, police, harassment
 - a real person waiting on ${who.first} personally for an answer or decision
 
-Not pressing: newsletters, marketing, notifications, automated emails, receipts that need nothing, group chatter, FYIs, thanks, things that can wait a few days. When unsure, say not pressing. Only use what's written; don't guess.
+Not pressing: newsletters, marketing, notifications, automated emails, receipts that need nothing, group chatter, FYIs, thanks, things that can wait a few days. Also never pressing: confirmations, acceptances and acknowledgements where nothing is left for ${who.first} to do (e.g. "See you Friday", someone accepting a meeting or call invite, "Got it, thanks", a thumbs up or a reaction). An upcoming meeting or deadline alone doesn't make it pressing: only an open question or request does. Ask yourself "what does ${who.first} have to do?": if the honest answer is nothing, it isn't pressing. When unsure, say not pressing. Only use what's written; don't guess.
 
 For every item give a gist: a clear one-sentence summary (under 18 words) of what they want or are telling ${who.first}, with the key detail (what, when, how much), not a copy of the message or its subject line (e.g. "Asking if Saturday's picnic is still on and whether to bring chairs", "Sharing 40 photos from Sunday's potluck", "Newsletter about a Melbourne protest on 14 December"). For emails this is all ${who.first} sees on the desk, so make it stand on its own. Write it about them, plain Australian English, no dashes.
 
-For every item give a verdict. For pressing ones, a reason: one short line under 12 words, plain Australian English, saying what's needed (e.g. "Venue needs an answer by Friday", "Grant payment details requested", "Ruben is waiting on your OK"). No dashes.
+For every item give a verdict. For pressing ones, a reason: one short line under 12 words, plain Australian English, saying what ${who.first} has to do (e.g. "Venue needs an answer by Friday", "Grant payment details requested", "Ruben is waiting on your OK"). No dashes.
 
 ${e ? `EMAILS\n\n${e}\n\n` : ""}${c ? `CHATS\n\n${c}` : ""}
 

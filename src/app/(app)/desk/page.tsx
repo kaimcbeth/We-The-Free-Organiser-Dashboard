@@ -51,6 +51,7 @@ export default async function DeskPage() {
     { data: guard },
     { data: sentEmails },
     { data: markRows },
+    { data: newest },
   ] = await Promise.all([
     supabase
       .from("desk_links")
@@ -119,6 +120,13 @@ export default async function DeskPage() {
       .from("desk_marks")
       .select("kind, ref, starred, snooze_until")
       .or("starred.eq.true,snooze_until.not.is.null"),
+    supabase
+      .from("beeper_chats")
+      .select("last_activity")
+      .not("last_activity", "is", null)
+      .order("last_activity", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   // Snoozed chats that aren't unread any more still come back on their day.
@@ -244,7 +252,13 @@ export default async function DeskPage() {
       }
       beeper={
         beeper
-          ? { lastSeenAt: beeper.last_seen_at, ok: beeper.beeper_ok }
+          ? {
+              lastSeenAt: beeper.last_seen_at,
+              ok: beeper.beeper_ok,
+              // When the newest message came in (Kai, 9 Dec 2026: "Chats
+              // says just now" while Beeper was still catching up).
+              newestAt: newest?.last_activity ?? null,
+            }
           : null
       }
       sentEmails={(sentEmails ?? []).map((o) => ({

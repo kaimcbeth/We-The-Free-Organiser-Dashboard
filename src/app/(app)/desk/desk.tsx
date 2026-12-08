@@ -161,7 +161,11 @@ export function Desk({
   now: number;
   tz: string;
   link: DeskLink | null;
-  beeper: { lastSeenAt: string | null; ok: boolean | null } | null;
+  beeper: {
+    lastSeenAt: string | null;
+    ok: boolean | null;
+    newestAt?: string | null;
+  } | null;
   emails: DeskEmail[];
   events: DeskEvent[];
   chats: DeskChat[];
@@ -672,7 +676,11 @@ export function Desk({
               live={!!chatsLive}
               label="Chats"
               detail={
-                beeper?.lastSeenAt ? ago(beeper.lastSeenAt, now) : "not set up"
+                !beeper?.lastSeenAt
+                  ? "not set up"
+                  : beeper.ok === false
+                    ? "Beeper isn't open"
+                    : `checked ${ago(beeper.lastSeenAt, now)}${beeper.newestAt ? ` · newest message ${ago(beeper.newestAt, now)}` : ""}`
               }
             />
             {!chatsLive && (
