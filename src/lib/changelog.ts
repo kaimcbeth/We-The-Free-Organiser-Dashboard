@@ -89,6 +89,14 @@ export const CHANGELOG: Release[] = [
         level: "regional_lead",
         text: "Lana's ears now rest folded over, and both perk up when you hover over her.",
       },
+      {
+        level: "regional_lead",
+        text: "My Desk: clicking a meeting opens it in the Hub with its agenda. Add items, tick them off as you cover them and reorder them; Google Calendar is a small link at the bottom.",
+      },
+      {
+        level: "regional_lead",
+        text: "My Desk: add an email, chat or action to a meeting's agenda from its hover menu or the reader. Meetings show how many items are on their agenda, and what's still to cover from an hour before.",
+      },
     ],
   },
   {

@@ -22,6 +22,16 @@ import {
   wakeLabel,
   type Mark,
 } from "./desk-marks";
+import {
+  AGENDA_COLUMNS,
+  AgendaMenu,
+  MeetingView,
+  addAgendaItem,
+  agendaFor,
+  withSort,
+  type AgendaItem,
+  type AgendaRow,
+} from "./desk-meeting";
 
 export type DeskEmail = {
   msg_id: string;
@@ -183,6 +193,41 @@ export function Desk({
   // Beeper caught up): treated as replied at once, until the sync agrees.
   const [sentAt, setSentAt] = useState<Record<string, string>>({});
   const [readNow, setReadNow] = useState<Record<string, string>>({});
+  // Agenda items for meetings (0302) and the meeting open in the Hub (Kai,
+  // 8 Dec 2026: clicking a meeting shouldn't go straight to Google Calendar).
+  const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+  const [meetingId, setMeetingId] = useState<string | null>(null);
+  useEffect(() => {
+    supabase
+      .from("desk_agenda")
+      .select(AGENDA_COLUMNS)
+      .gte("starts_at", new Date(Date.now() - 60 * 864e5).toISOString())
+      .order("sort_order")
+      .limit(1000)
+      .then(({ data }) => {
+        if (data) setAgenda((data as AgendaRow[]).map(withSort));
+      });
+  }, [supabase]);
+  // Meetings still to come, soonest first, for "Add to agenda".
+  const comingMeetings = events
+    .filter((e) => !e.all_day && Date.parse(e.ends_at ?? e.starts_at) > now)
+    .slice(0, 30);
+  const meeting = events.find((e) => e.event_id === meetingId) ?? null;
+  async function addToAgenda(
+    e: (typeof events)[number],
+    body: string,
+    from: { source: string; label: string },
+  ) {
+    const row = await addAgendaItem(
+      e,
+      body,
+      agendaFor(e, agenda, events, now),
+      from,
+    );
+    if ("error" in row) return setToast(row.error);
+    setAgenda((a) => [...a, row]);
+    setToast(`Added to ${e.title || "the meeting"}`);
+  }
   const chats = useMemo(
     () =>
       chatsIn.map((c) => {
@@ -334,8 +379,34 @@ export function Desk({
   // Star + Reply later, for a row's hover bar and the pop-ups.
   function markTools(kind: "email" | "chat", ref: string, inReader = false) {
     const m = markOf(kind, ref);
+    const em =
+      kind === "email" ? emails.find((x) => emailRef(x) === ref) : null;
+    const ch = kind === "chat" ? chats.find((x) => x.id === ref) : null;
+    const from =
+      kind === "email"
+        ? {
+            source: `email:${ref}`,
+            label:
+              em?.from_name || em?.from_email
+                ? `${em.from_name || em.from_email}'s email`
+                : "an email",
+          }
+        : { source: `chat:${ref}`, label: `the ${ch?.title || "chat"} chat` };
+    const suggestion =
+      kind === "email"
+        ? em?.subject || `Email from ${em?.from_name || em?.from_email || ""}`
+        : `Follow up: ${ch?.title || "chat"}`;
     return (
       <>
+        <AgendaMenu
+          meetings={comingMeetings}
+          tz={tz}
+          suggestion={suggestion}
+          from={from}
+          onAdd={addToAgenda}
+          label={inReader}
+          align={inReader ? "left" : "right"}
+        />
         <StarButton
           on={m.starred}
           onClick={() => setMark(kind, ref, { starred: !m.starred })}
@@ -678,7 +749,14 @@ export function Desk({
               )}
               <ul className="space-y-1">
                 {showTodays.map((e) => (
-                  <EventRow key={e.event_id} e={e} tz={tz} now={now} />
+                  <EventRow
+                    key={e.event_id}
+                    e={e}
+                    tz={tz}
+                    now={now}
+                    agenda={agendaFor(e, agenda, events, now)}
+                    onOpen={() => setMeetingId(e.event_id)}
+                  />
                 ))}
               </ul>
               {showLater.length > 0 && (
@@ -703,6 +781,8 @@ export function Desk({
                               e={e}
                               tz={tz}
                               now={now}
+                              agenda={agendaFor(e, agenda, events, now)}
+                              onOpen={() => setMeetingId(e.event_id)}
                             />
                           ))}
                         </ul>
@@ -781,6 +861,16 @@ export function Desk({
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                        <AgendaMenu
+                          meetings={comingMeetings}
+                          tz={tz}
+                          suggestion={a.title}
+                          from={{
+                            source: `action:${a.id}`,
+                            label: "an action",
+                          }}
+                          onAdd={addToAgenda}
+                        />
                         <MoveTask
                           taskId={a.id}
                           tz={tz}
@@ -1044,6 +1134,15 @@ export function Desk({
         </div>
       )}
 
+      {meeting && (
+        <MeetingView
+          event={meeting}
+          tz={tz}
+          items={agendaFor(meeting, agenda, events, now)}
+          setItems={setAgenda}
+          onClose={() => setMeetingId(null)}
+        />
+      )}
       {readingEmail && (
         <EmailReader
           email={readingEmail}
@@ -1438,27 +1537,50 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="px-2 py-2 text-sm text-stone-400">{children}</p>;
 }
 
-function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
+function EventRow({
+  e,
+  tz,
+  now,
+  agenda,
+  onOpen,
+}: {
+  e: DeskEvent;
+  tz: string;
+  now: number;
+  agenda: AgendaItem[];
+  onOpen: () => void;
+}) {
   const on =
     !e.all_day &&
     Date.parse(e.starts_at) <= now &&
     (!e.ends_at || Date.parse(e.ends_at) > now);
   const past = !e.all_day && e.ends_at && Date.parse(e.ends_at) <= now;
+  const open = agenda.filter((i) => !i.done_at);
+  // On now or starting within the hour: show what's still to cover.
+  const soon =
+    !e.all_day && !past && Date.parse(e.starts_at) - now < 36e5 && open.length;
   return (
     <li>
-      <a
-        href={e.url ?? "#"}
-        target="_blank"
-        rel="noreferrer"
-        className={`flex gap-3 rounded-lg px-2 py-2 hover:bg-stone-50 ${on ? "bg-cyan/10" : ""} ${past ? "opacity-50" : ""}`}
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`flex w-full gap-3 rounded-lg px-2 py-2 text-left hover:bg-stone-50 ${on ? "bg-cyan/10" : ""} ${past ? "opacity-50" : ""}`}
       >
         <span
           className={`w-1 shrink-0 rounded-full ${on ? "bg-cyan" : "bg-stone-200"}`}
         />
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-semibold text-stone-500">
             {e.all_day ? "All day" : time(e.starts_at, tz)}
             {on && <span className="ml-1.5 text-cyan-700">Now</span>}
+            {agenda.length > 0 && !soon && (
+              <span className="ml-1.5 font-medium text-stone-400">
+                ·{" "}
+                {open.length === 0
+                  ? "Agenda covered"
+                  : `${open.length} on the agenda`}
+              </span>
+            )}
           </span>
           <span className="block text-sm leading-snug">
             {e.title || "(no title)"}
@@ -1468,8 +1590,22 @@ function EventRow({ e, tz, now }: { e: DeskEvent; tz: string; now: number }) {
               {e.location}
             </span>
           )}
+          {soon ? (
+            <span className="mt-1 block space-y-0.5 border-l-2 border-cyan/60 pl-2">
+              {open.slice(0, 4).map((i) => (
+                <span key={i.id} className="block truncate text-xs text-navy">
+                  {i.body}
+                </span>
+              ))}
+              {open.length > 4 && (
+                <span className="block text-[11px] text-stone-400">
+                  + {open.length - 4} more
+                </span>
+              )}
+            </span>
+          ) : null}
         </span>
-      </a>
+      </button>
     </li>
   );
 }
