@@ -198,3 +198,22 @@ body {
     animation: none;
   }
 }
+
+/* Lana, the Hub's assistant: slow breathing, one sprite pixel up and down */
+.lana-breathe {
+  animation: lana-breathe 2.8s steps(1, end) infinite;
+}
+@keyframes lana-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3.125%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lana-breathe {
+    animation: none;
+  }
+}

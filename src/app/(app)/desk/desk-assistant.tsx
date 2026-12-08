@@ -10,6 +10,7 @@
 // search all of Gmail, the card waits for that and answers again.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Lana } from "@/components/lana";
 import { createClient } from "@/lib/supabase/client";
 
 type Guest = { name: string; email?: string };
@@ -79,6 +80,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
   const [asked, setAsked] = useState("");
   const [waiting, setWaiting] = useState<number | null>(null);
   const [slow, setSlow] = useState(false);
+  const [cheer, setCheer] = useState(false);
 
   // Wait for the desk script's Gmail search, then ask again with it.
   useEffect(() => {
@@ -129,6 +131,8 @@ export function DeskAssistant({ tz }: { tz: string }) {
     }
     const p = data as Proposal;
     setAnswer(p);
+    setCheer(true);
+    setTimeout(() => setCheer(false), 2600);
     if (p.searching && p.lookup) setWaiting(p.lookup);
     setEv(p.kind === "event" && p.event ? p.event : null);
     setGuests(
@@ -153,13 +157,20 @@ export function DeskAssistant({ tz }: { tz: string }) {
 
   return (
     <div className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/5">
-      <div>
-        <h2 className="font-bold">Assistant</h2>
-        <p className="text-xs text-stone-500">
-          Ask about someone (&ldquo;What&apos;s happening with Devin
-          Campbell?&rdquo;) or set up a calendar event (&ldquo;Book a 30 minute
-          call with Neil on Thursday afternoon&rdquo;).
-        </p>
+      <div className="flex items-center gap-3">
+        <Lana
+          size={72}
+          mood={busy || waiting ? "thinking" : cheer ? "happy" : "idle"}
+          className="shrink-0"
+        />
+        <div>
+          <h2 className="font-bold">Ask Lana</h2>
+          <p className="text-xs text-stone-500">
+            Ask about someone (&ldquo;What&apos;s happening with Devin
+            Campbell?&rdquo;) or set up a calendar event (&ldquo;Book a 30
+            minute call with Neil on Thursday afternoon&rdquo;).
+          </p>
+        </div>
       </div>
       <div className="flex items-end gap-2">
         <textarea
@@ -183,7 +194,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
           onClick={() => ask()}
           className="h-9 shrink-0 rounded-full bg-navy px-4 text-sm font-semibold text-white disabled:opacity-40"
         >
-          {busy ? "Thinking…" : "Go"}
+          {busy ? "Sniffing…" : "Go"}
         </button>
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}

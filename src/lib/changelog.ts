@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Meet Lana",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "The Hub's assistant is now Lana, an 8-bit version of Kai's dog. Ask Lana on My Desk: she tilts her head while she's looking things up and wags her tail when she has an answer.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "GST meetings on the Events tab",
     changes: [
       {

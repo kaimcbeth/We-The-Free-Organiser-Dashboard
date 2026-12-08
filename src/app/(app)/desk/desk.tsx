@@ -12,6 +12,7 @@ import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
+import { Lana } from "@/components/lana";
 import { VoiceMenu } from "./desk-voice";
 import { ScriptWalkthrough } from "./script-walkthrough";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
@@ -536,10 +537,11 @@ export function Desk({
             <button
               type="button"
               onClick={() => setAssist(true)}
-              title="Ask the assistant to set something up"
-              className="font-medium hover:text-navy"
+              title="Ask Lana about someone or to set something up"
+              className="inline-flex items-center gap-1 font-medium hover:text-navy"
             >
-              Assistant
+              <Lana size={22} />
+              Ask Lana
             </button>
             <button
               type="button"

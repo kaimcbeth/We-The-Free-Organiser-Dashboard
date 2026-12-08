@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { LANA_FRAMES, LANA_PALETTE, type LanaFrame } from "@/lib/lana-sprite";
+
+export type LanaMood = "idle" | "thinking" | "happy";
+
+type Run = { x: number; y: number; w: number; c: string };
+
+// Each frame drawn as runs of same-coloured pixels (fewer rects).
+const RUNS = Object.fromEntries(
+  (Object.keys(LANA_FRAMES) as LanaFrame[]).map((k) => {
+    const runs: Run[] = [];
+    LANA_FRAMES[k].forEach((row, y) => {
+      let x = 0;
+      while (x < row.length) {
+        const ch = row[x];
+        let w = 1;
+        while (row[x + w] === ch) w++;
+        if (ch !== ".") runs.push({ x, y, w, c: LANA_PALETTE[ch] });
+        x += w;
+      }
+    });
+    return [k, runs];
+  }),
+) as Record<LanaFrame, Run[]>;
+
+function quiet() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** Lana, the Hub's assistant (Kai's dog), as an animated 8-bit sprite.
+ *  idle: breathes, blinks, twitches an ear; thinking: tilts her head;
+ *  happy: wags her tail. */
+export function Lana({
+  mood = "idle",
+  size = 64,
+  className = "",
+  title = "Lana",
+}: {
+  mood?: LanaMood;
+  size?: number;
+  className?: string;
+  title?: string;
+}) {
+  const [frame, setFrame] = useState<LanaFrame>("idle");
+
+  useEffect(() => {
+    const still = quiet();
+    let timer: ReturnType<typeof setTimeout>;
+    let n = 0;
+    const later = (f: LanaFrame, ms: number) => {
+      timer = setTimeout(() => step(f), ms);
+    };
+    const step = (f: LanaFrame) => {
+      setFrame(f);
+      n++;
+      if (mood === "thinking") {
+        if (still) return;
+        const seq: LanaFrame[] = ["think", "think", "thinkEar", "think"];
+        later(seq[n % seq.length], 450);
+      } else if (mood === "happy") {
+        if (still) return;
+        later(f === "wag" ? (n % 7 === 0 ? "wagBlink" : "idle") : "wag", 170);
+      } else if (f === "idle") {
+        if (still) return;
+        const r = Math.random();
+        later(r < 0.7 ? "blink" : "ear", 2200 + Math.random() * 2600);
+      } else {
+        later("idle", f === "blink" ? 140 : 260);
+      }
+    };
+    timer = setTimeout(
+      () =>
+        step(mood === "thinking" ? "think" : mood === "happy" ? "wag" : "idle"),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [mood]);
+
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width={size}
+      height={size}
+      role="img"
+      aria-label={title}
+      shapeRendering="crispEdges"
+      className={`lana-sprite ${mood === "idle" ? "lana-breathe" : ""} ${className}`}
+    >
+      <title>{title}</title>
+      {RUNS[frame].map((r, i) => (
+        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />
+      ))}
+    </svg>
+  );
+}
