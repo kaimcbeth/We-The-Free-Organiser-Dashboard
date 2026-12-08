@@ -5,8 +5,11 @@
 // Type what you want → desk-assistant proposes it → a card to check and
 // change → "Add to Google Calendar" opens Google Calendar with it filled in,
 // ready to save. Nothing is created without that last click.
+// Questions (Kai, 8 Dec 2026): "What's happening with Devin Campbell?" gets
+// a short answer from the Hub with sources; when it asks the desk script to
+// search all of Gmail, the card waits for that and answers again.
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Guest = { name: string; email?: string };
@@ -23,6 +26,10 @@ type Proposal = {
     details?: string;
   };
   next?: string[];
+  sources?: { label: string; href?: string }[];
+  lookup?: number | null;
+  searching?: boolean;
+  searched?: boolean;
 };
 
 const stamp = (d: string, t?: string) =>
@@ -69,14 +76,51 @@ export function DeskAssistant({ tz }: { tz: string }) {
   const [guests, setGuests] = useState("");
   const [added, setAdded] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const [asked, setAsked] = useState("");
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const [slow, setSlow] = useState(false);
 
-  async function ask(what = text) {
+  // Wait for the desk script's Gmail search, then ask again with it.
+  useEffect(() => {
+    if (!waiting) return;
+    const started = Date.now();
+    let stop = false;
+    const t = setInterval(async () => {
+      if (stop) return;
+      if (Date.now() - started > 180_000) {
+        setSlow(true);
+        clearInterval(t);
+        return;
+      }
+      const { data } = await supabase
+        .from("desk_lookups")
+        .select("status")
+        .eq("id", waiting)
+        .maybeSingle();
+      if (data && (data.status === "done" || data.status === "error")) {
+        stop = true;
+        clearInterval(t);
+        setWaiting(null);
+        ask(asked, waiting);
+      }
+    }, 4000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
+  async function ask(what = text, lookup?: number) {
     if (!what.trim()) return;
     setBusy(true);
     setError("");
     setAdded(false);
+    setSlow(false);
+    if (!lookup) setWaiting(null);
+    setAsked(what);
     const { data, error } = await supabase.functions.invoke("desk-assistant", {
-      body: { text: what, tz },
+      body: { text: what, tz, lookup },
     });
     setBusy(false);
     if (error || !data || data.error) {
@@ -85,6 +129,7 @@ export function DeskAssistant({ tz }: { tz: string }) {
     }
     const p = data as Proposal;
     setAnswer(p);
+    if (p.searching && p.lookup) setWaiting(p.lookup);
     setEv(p.kind === "event" && p.event ? p.event : null);
     setGuests(
       (p.event?.attendees ?? [])
@@ -111,8 +156,9 @@ export function DeskAssistant({ tz }: { tz: string }) {
       <div>
         <h2 className="font-bold">Assistant</h2>
         <p className="text-xs text-stone-500">
-          Tell me what to set up. For now: calendar events, e.g. &ldquo;Book a
-          30 minute call with Neil on Thursday afternoon&rdquo;.
+          Ask about someone (&ldquo;What&apos;s happening with Devin
+          Campbell?&rdquo;) or set up a calendar event (&ldquo;Book a 30 minute
+          call with Neil on Thursday afternoon&rdquo;).
         </p>
       </div>
       <div className="flex items-end gap-2">
@@ -144,7 +190,52 @@ export function DeskAssistant({ tz }: { tz: string }) {
       {answer && (
         <div className="space-y-3">
           {answer.message && (
-            <p className="text-sm text-stone-700">{answer.message}</p>
+            <p className="text-sm whitespace-pre-line text-stone-700">
+              {answer.message}
+            </p>
+          )}
+          {(answer.sources?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-stone-400">From</span>
+              {answer.sources!.map((s, i) =>
+                s.href ? (
+                  <a
+                    key={i}
+                    href={s.href}
+                    target={s.href.startsWith("/") ? undefined : "_blank"}
+                    rel="noreferrer"
+                    className="max-w-[16rem] truncate rounded-full bg-stone-100 px-2 py-0.5 text-stone-600 hover:bg-navy/10 hover:text-navy"
+                  >
+                    {s.label}
+                  </a>
+                ) : (
+                  <span
+                    key={i}
+                    className="max-w-[16rem] truncate rounded-full bg-stone-100 px-2 py-0.5 text-stone-600"
+                  >
+                    {s.label}
+                  </span>
+                ),
+              )}
+            </div>
+          )}
+          {waiting && !slow && (
+            <p className="flex items-center gap-2 text-xs text-stone-500">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
+              Searching all your Gmail too. The answer updates in a minute or
+              two.
+            </p>
+          )}
+          {slow && (
+            <p className="text-xs text-amber-700">
+              Your desk script hasn&apos;t picked up the Gmail search. Copy the
+              new script from Setup and run start, then ask again.
+            </p>
+          )}
+          {answer.searched && (
+            <p className="text-[11px] text-stone-400">
+              Includes a search of all your Gmail.
+            </p>
           )}
           {ev && finalEvent && (
             <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">

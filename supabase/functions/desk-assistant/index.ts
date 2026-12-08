@@ -4,8 +4,14 @@
 // created here: v1 turns a calendar event into a Google Calendar "add event"
 // link (prefilled title, time, guests, notes) that the person opens and
 // saves. Contacts = people who've emailed them (desk_emails, own rows).
+// Questions (Kai, 8 Dec 2026: "What's happening with Devin Campbell?"): the
+// names in the question are looked up in the Hub (people, organisers,
+// actions, desk email, chats, calendar, sent replies, notifications) and the
+// answer cites them. When searching all of Gmail would help, a desk_lookups
+// row asks the desk script to search Gmail + the last 6 months of calendar;
+// the desk asks again with {lookup} once the results are in.
 // God, Community Managers and RSLs. verify_jwt on. Needs ANTHROPIC_API_KEY;
-// optional DESK_ASSISTANT_MODEL (default Sonnet).
+// optional DESK_ASSISTANT_MODEL (default Haiku: on demand, kept cheap).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { whoIs } from "./who.ts";
@@ -32,12 +38,12 @@ const TOOL = {
         type: "string",
         enum: ["event", "answer"],
         description:
-          "event = a calendar event to add. answer = anything else (a question back, or saying it can't do that yet).",
+          "event = a calendar event to add. answer = anything else: an answer to a question, a question back, or saying it can't do that yet.",
       },
       message: {
         type: "string",
         description:
-          "One short sentence to show above the card (event) or the whole answer (answer). Australian spelling, no em dashes.",
+          "One short sentence to show above the card (event) or the whole answer (answer: a few short lines, plain text, newest first, dates included). Australian spelling, no em dashes.",
       },
       event: {
         type: "object",
@@ -61,6 +67,17 @@ const TOOL = {
           details: { type: "string", description: "Short description, can be empty" },
         },
         required: ["title", "date"],
+      },
+      sources: {
+        type: "array",
+        description:
+          "For answers: the found items you used, by their [ref] from the lists, most useful first (max 5).",
+        items: { type: "string" },
+      },
+      search_gmail: {
+        type: "boolean",
+        description:
+          "true when searching all their email (not just unread) would help answer and no Gmail search results are given below.",
       },
       next: {
         type: "array",
@@ -103,6 +120,8 @@ Deno.serve(async (req) => {
     if (!text) return json({ error: "Say what you'd like." }, 400);
     const tz = String(body?.tz || "Australia/Sydney");
     const who = await whoIs(asUser, user.id);
+    const lookupId = Number(body?.lookup) || null;
+    const found = await searchHub(asUser, text, tz, lookupId);
 
     // Contacts: everyone who's emailed them lately (newest first).
     const { data: mails } = await asUser
@@ -146,7 +165,10 @@ Deno.serve(async (req) => {
 
     const prompt = `You are the assistant built into "My Desk" for ${who.intro}. Right now it is ${now} (${tz}).
 
-For now you can only set up calendar events (calls, meetings, reminders). For anything else, answer briefly and say that isn't something you can do yet.
+You can do two things:
+1. Set up calendar events (calls, meetings, reminders).
+2. Answer questions about people and what's been happening, using ONLY what was found below (their Hub, desk inbox, chats, calendar and, when given, a search of all their Gmail). Give the answer in a few short lines with dates, the most recent first, then what it means if that's clear (e.g. "booked a 1:1 call, then cancelled it twice"). Say plainly what you couldn't find. Cite what you used in sources by [ref]. Never make up facts. If the question needs older email and there's no Gmail search below yet, set search_gmail true and say you're also searching their Gmail.
+For anything else, answer briefly and say that isn't something you can do yet.
 
 For an event: work out the title (e.g. "Call with Neil Smith"), date, start time and length (calls default to 30 minutes). Resolve "Thursday", "tomorrow", "next week" from today's date. If no time is given, pick a sensible free slot in working hours and say so in the message. Match people to the contact list by name and use their email; never invent an email (leave it empty and say so). Avoid clashes with the calendar below. Add a video call note in details only if they ask.
 
@@ -155,6 +177,9 @@ ${[...contacts].map(([e, n]) => `${n || "?"} <${e}>`).join("\n") || "(none)"}
 
 Calendar:
 ${(evs ?? []).map((e) => `${e.all_day ? "all day " + e.starts_at.slice(0, 10) : fmt(e.starts_at) + "–" + fmt(e.ends_at)}: ${e.title}`).join("\n") || "(nothing)"}
+
+What was found for the words in the request:
+${found.text || "(nothing found in the Hub)"}
 
 Always answer by calling the propose tool.
 
@@ -169,8 +194,8 @@ ${text}`;
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: Deno.env.get("DESK_ASSISTANT_MODEL") ?? "claude-sonnet-5-5",
-        max_tokens: 800,
+        model: Deno.env.get("DESK_ASSISTANT_MODEL") ?? "claude-haiku-5-5",
+        max_tokens: 900,
         tools: [TOOL],
         tool_choice: { type: "auto" },
         messages: [{ role: "user", content: prompt }],
@@ -192,9 +217,420 @@ ${text}`;
         .trim();
       return json({ kind: "answer", message: said || "Sorry, try again." });
     }
-    return json({ ...use.input, tz });
+    const input = use.input as {
+      kind: string;
+      sources?: string[];
+      search_gmail?: boolean;
+    };
+    const sources = (input.sources ?? [])
+      .map((r) => found.refs.get(String(r).replace(/[[\]]/g, "")))
+      .filter(Boolean)
+      .slice(0, 5);
+    // Queue a search of all their Gmail (the desk script runs it).
+    let lookup: number | null = null;
+    let searching = false;
+    if (
+      input.kind === "answer" &&
+      input.search_gmail &&
+      !lookupId &&
+      found.terms.length
+    ) {
+      const { data: row } = await asUser
+        .from("desk_lookups")
+        .insert({ query: found.terms.join(" ").slice(0, 300) })
+        .select("id")
+        .maybeSingle();
+      if (row) {
+        lookup = row.id;
+        searching = true;
+      }
+    }
+    return json({
+      ...input,
+      sources,
+      lookup,
+      searching,
+      searched: !!lookupId,
+      tz,
+    });
   } catch (e) {
     console.error(e);
     return json({ error: "Something went wrong." }, 500);
   }
 });
+
+// ---- Looking things up in the Hub ----------------------------------------
+
+type Ref = { label: string; href?: string };
+type Found = { text: string; refs: Map<string, Ref>; terms: string[] };
+
+const STOP = new Set(
+  `what whats what's who whos who's when where why how is are was were the a an and or of to for with about in on at from
+  any anything happening happened going latest update news tell me my our us did does do has have had can could would should
+  find show give search check look see know there their them they he she his her it its this that these those any much many
+  hi hey please thanks call email emails message messages chat chats week month today yesterday recently lately been
+  monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september
+  october november december wtf hub desk`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+// Names and words worth searching for, best first (max 4).
+function termsOf(text: string): string[] {
+  const out: string[] = [];
+  const add = (t: string) => {
+    const v = t.replace(/[^\p{L}\p{N}@.'-]/gu, "").replace(/'s$/i, "");
+    if (v.length < 2 || STOP.has(v.toLowerCase())) return;
+    if (!out.some((o) => o.toLowerCase() === v.toLowerCase())) out.push(v);
+  };
+  for (const m of text.matchAll(/"([^"]{2,60})"/g))
+    for (const w of m[1].split(/\s+/)) add(w);
+  for (const m of text.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)) add(m[0]);
+  for (const m of text.matchAll(/\b\p{Lu}[\p{L}'-]+/gu)) add(m[0]);
+  if (!out.length)
+    for (const w of text.split(/\s+/)) if (w.length >= 4) add(w);
+  return out.slice(0, 4);
+}
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+async function searchHub(
+  db: Db,
+  text: string,
+  tz: string,
+  lookupId: number | null,
+): Promise<Found> {
+  const terms = termsOf(text);
+  const refs = new Map<string, Ref>();
+  const lines: string[] = [];
+  const day = (iso?: string | null) =>
+    iso
+      ? new Intl.DateTimeFormat("en-AU", {
+          timeZone: tz,
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }).format(new Date(iso))
+      : "?";
+  const clip = (s: unknown, n = 220) =>
+    String(s ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, n);
+  const or = (cols: string[]) =>
+    terms.flatMap((t) => cols.map((c) => `${c}.ilike.%${t}%`)).join(",");
+  // How many of the terms a row mentions (rows naming the whole name first).
+  const score = (...vals: unknown[]) => {
+    const hay = vals.map((v) => String(v ?? "")).join(" ").toLowerCase();
+    return terms.filter((t) => hay.includes(t.toLowerCase())).length;
+  };
+  const best = <T>(rows: T[] | null, f: (r: T) => number, n: number) =>
+    (rows ?? [])
+      .map((r) => [r, f(r)] as const)
+      .filter(([, s]) => s > 0)
+      .sort((a, b) => b[1] - a[1])
+      .filter(([, s], _, all) => s >= Math.min(2, all[0][1]))
+      .slice(0, n)
+      .map(([r]) => r);
+  const safe = async <T>(p: Promise<{ data: T | null }>) => {
+    try {
+      return (await p).data;
+    } catch {
+      return null;
+    }
+  };
+
+  if (terms.length) {
+    const [people, orgs, mails, sent, chats, msgs, events, notes] =
+      await Promise.all([
+        safe(
+          db
+            .from("people")
+            .select(
+              "id, first_name, last_name, email, phone, created_at, added_via, found_via, found_via_note, pending_role, moved_away_at, team:teams(name)",
+            )
+            .or(or(["first_name", "last_name", "email"]))
+            .eq("is_test", false)
+            .limit(40),
+        ),
+        safe(
+          db
+            .from("organisers")
+            .select("id, name, email, access, created_at")
+            .or(or(["name", "email"]))
+            .limit(20),
+        ),
+        safe(
+          db
+            .from("desk_emails")
+            .select(
+              "msg_id, from_name, from_email, subject, snippet, gist, received_at, url, replied_at",
+            )
+            .or(or(["from_name", "from_email", "subject", "snippet"]))
+            .order("received_at", { ascending: false })
+            .limit(30),
+        ),
+        safe(
+          db
+            .from("desk_outbox")
+            .select("id, body, mode, to_addr, created_at, done_at, error")
+            .or(or(["body", "to_addr"]))
+            .order("created_at", { ascending: false })
+            .limit(10),
+        ),
+        safe(
+          db
+            .from("beeper_chats")
+            .select("chat_id, title, network, last_activity, preview")
+            .or(or(["title"]))
+            .limit(10),
+        ),
+        safe(
+          db
+            .from("beeper_messages")
+            .select("chat_id, sender_name, is_mine, body, sent_at")
+            .or(or(["body", "sender_name"]))
+            .order("sent_at", { ascending: false })
+            .limit(30),
+        ),
+        safe(
+          db
+            .from("desk_events")
+            .select("title, starts_at, location, url")
+            .or(or(["title"]))
+            .order("starts_at", { ascending: false })
+            .limit(10),
+        ),
+        safe(
+          db
+            .from("notifications")
+            .select("title, body, url, created_at")
+            .or(or(["title", "body"]))
+            .order("created_at", { ascending: false })
+            .limit(20),
+        ),
+      ]);
+
+    // People + what they've come to, and actions about them.
+    type P = {
+      id: string;
+      first_name: string;
+      last_name: string | null;
+      email: string | null;
+      phone: string | null;
+      created_at: string;
+      added_via: string | null;
+      found_via: string | null;
+      found_via_note: string | null;
+      pending_role: string | null;
+      moved_away_at: string | null;
+      team: { name: string } | null;
+    };
+    const ps = best(
+      people as P[] | null,
+      (p) => score(p.first_name, p.last_name, p.email),
+      6,
+    );
+    if (ps.length) {
+      const ids = ps.map((p) => p.id);
+      const [att, tasks] = await Promise.all([
+        safe(
+          db
+            .from("attendance")
+            .select("person_id, checked_in_at")
+            .in("person_id", ids)
+            .order("checked_in_at", { ascending: false })
+            .limit(500),
+        ),
+        safe(
+          db
+            .from("tasks")
+            .select("kind, due_at, done_at, dismissed_at, note, person_id")
+            .in("person_id", ids)
+            .order("due_at", { ascending: false })
+            .limit(20),
+        ),
+      ]);
+      lines.push("People in the Hub:");
+      ps.forEach((p, i) => {
+        const ref = `p${i + 1}`;
+        const name = `${p.first_name} ${p.last_name ?? ""}`.trim();
+        refs.set(ref, { label: `${name} in the Hub`, href: `/people/${p.id}` });
+        const mine = ((att as { person_id: string; checked_in_at: string }[]) ??
+          []).filter((a) => a.person_id === p.id);
+        lines.push(
+          `[${ref}] ${name}${p.team ? ` (${p.team.name})` : ""}${p.email ? `, ${p.email}` : ""}; added ${day(p.created_at)}${p.added_via ? ` via ${p.added_via}` : ""}${p.found_via ? `; found us: ${p.found_via}${p.found_via_note ? ` (${clip(p.found_via_note, 80)})` : ""}` : ""}${p.pending_role ? `; invited as ${p.pending_role}` : ""}${p.moved_away_at ? "; moved away" : ""}; check-ins: ${mine.length}${mine.length ? `, last ${day(mine[0].checked_in_at)}` : ""}`,
+        );
+      });
+      const ts = (tasks ?? []) as {
+        kind: string;
+        due_at: string;
+        done_at: string | null;
+        dismissed_at: string | null;
+        note: string | null;
+        person_id: string;
+      }[];
+      if (ts.length) {
+        const { data: kinds } = await db
+          .from("task_kinds")
+          .select("key, title")
+          .in("key", [...new Set(ts.map((t) => t.kind))]);
+        const title = new Map(
+          ((kinds ?? []) as { key: string; title: string }[]).map((k) => [
+            k.key,
+            k.title,
+          ]),
+        );
+        lines.push("Actions about them:");
+        ts.slice(0, 8).forEach((t, i) => {
+          const ref = `t${i + 1}`;
+          refs.set(ref, { label: title.get(t.kind) ?? "Action", href: "/tasks" });
+          const p = ps.find((x) => x.id === t.person_id);
+          lines.push(
+            `[${ref}] ${title.get(t.kind) ?? t.kind} (${p?.first_name ?? ""}), due ${day(t.due_at)}, ${t.done_at ? `done ${day(t.done_at)}` : t.dismissed_at ? "dismissed" : "open"}${t.note ? `: ${clip(t.note, 120)}` : ""}`,
+          );
+        });
+      }
+    }
+
+    type O = { id: string; name: string; email: string; access: string; created_at: string };
+    const os = best(orgs as O[] | null, (o) => score(o.name, o.email), 4);
+    if (os.length) {
+      lines.push("Hub accounts with a role:");
+      os.forEach((o, i) =>
+        lines.push(
+          `[o${i + 1}] ${o.name} (${o.access}), since ${day(o.created_at)}`,
+        ),
+      );
+      os.forEach((o, i) => refs.set(`o${i + 1}`, { label: `${o.name} (${o.access})` }));
+    }
+
+    type M = {
+      from_name: string;
+      from_email: string;
+      subject: string;
+      snippet: string;
+      gist: string | null;
+      received_at: string;
+      url: string;
+      replied_at: string | null;
+    };
+    const ms = best(
+      mails as M[] | null,
+      (m) => score(m.from_name, m.from_email, m.subject, m.snippet),
+      8,
+    );
+    if (ms.length) {
+      lines.push("Unread email in their desk inbox:");
+      ms.forEach((m, i) => {
+        const ref = `e${i + 1}`;
+        refs.set(ref, { label: clip(m.subject, 80) || "Email", href: m.url });
+        lines.push(
+          `[${ref}] ${day(m.received_at)} from ${m.from_name || m.from_email} <${m.from_email}>: "${clip(m.subject, 140)}" ${clip(m.gist || m.snippet)}${m.replied_at ? " (replied)" : ""}`,
+        );
+      });
+    }
+
+    type S = { body: string; mode: string; to_addr: string | null; created_at: string; error: string | null };
+    const ss = best(sent as S[] | null, (o) => score(o.body, o.to_addr), 4);
+    if (ss.length) {
+      lines.push("Things they sent from the desk:");
+      ss.forEach((o, i) => {
+        refs.set(`s${i + 1}`, { label: `Sent ${day(o.created_at)}` });
+        lines.push(
+          `[s${i + 1}] ${day(o.created_at)} ${o.mode}${o.to_addr ? ` to ${o.to_addr}` : ""}${o.error ? " (failed)" : ""}: ${clip(o.body)}`,
+        );
+      });
+    }
+
+    type C = { chat_id: string; title: string; network: string; last_activity: string; preview: string | null };
+    type BM = { chat_id: string; sender_name: string; is_mine: boolean; body: string; sent_at: string };
+    const cs = best(chats as C[] | null, (c) => score(c.title), 4);
+    const bms = best(msgs as BM[] | null, (m) => score(m.body, m.sender_name), 10);
+    if (cs.length || bms.length) {
+      lines.push("Chats:");
+      cs.forEach((c, i) => {
+        const ref = `c${i + 1}`;
+        refs.set(ref, { label: `${c.title} (${c.network})`, href: `/chats?chat=${encodeURIComponent(c.chat_id)}` });
+        lines.push(
+          `[${ref}] chat "${c.title}" on ${c.network}, last active ${day(c.last_activity)}${c.preview ? `: ${clip(c.preview, 140)}` : ""}`,
+        );
+      });
+      bms.forEach((m, i) => {
+        const ref = `m${i + 1}`;
+        refs.set(ref, { label: `Chat message ${day(m.sent_at)}`, href: `/chats?chat=${encodeURIComponent(m.chat_id)}` });
+        lines.push(
+          `[${ref}] ${day(m.sent_at)} ${m.is_mine ? "you" : m.sender_name}: ${clip(m.body)}`,
+        );
+      });
+    }
+
+    type E = { title: string; starts_at: string; location: string | null; url: string | null };
+    const es = best(events as E[] | null, (e) => score(e.title), 5);
+    if (es.length) {
+      lines.push("Their calendar (next 8 days only):");
+      es.forEach((e, i) => {
+        refs.set(`k${i + 1}`, { label: clip(e.title, 80), href: e.url ?? undefined });
+        lines.push(`[k${i + 1}] ${day(e.starts_at)}: ${clip(e.title, 140)}`);
+      });
+    }
+
+    type N = { title: string; body: string | null; url: string | null; created_at: string };
+    const ns = best(notes as N[] | null, (n) => score(n.title, n.body), 5);
+    if (ns.length) {
+      lines.push("Hub notifications:");
+      ns.forEach((n, i) => {
+        refs.set(`n${i + 1}`, { label: clip(n.title, 80), href: n.url ?? undefined });
+        lines.push(`[n${i + 1}] ${day(n.created_at)}: ${clip(n.title, 120)} ${clip(n.body, 160)}`);
+      });
+    }
+  }
+
+  // Results of the Gmail + calendar search the desk script ran.
+  if (lookupId) {
+    const row = await safe(
+      db
+        .from("desk_lookups")
+        .select("status, results, error")
+        .eq("id", lookupId)
+        .maybeSingle(),
+    );
+    const r = row as {
+      status: string;
+      error: string | null;
+      results: {
+        emails?: { from?: string; subject?: string; date?: string; snippet?: string; url?: string; mine?: boolean }[];
+        events?: { title?: string; start?: string; location?: string }[];
+      } | null;
+    } | null;
+    if (r?.status === "done") {
+      const em = r.results?.emails ?? [];
+      const ev = r.results?.events ?? [];
+      lines.push(
+        em.length
+          ? "Search of all their Gmail (newest first):"
+          : "Search of all their Gmail: nothing found.",
+      );
+      em.slice(0, 15).forEach((m, i) => {
+        refs.set(`g${i + 1}`, { label: clip(m.subject, 80) || "Email", href: m.url });
+        lines.push(
+          `[g${i + 1}] ${day(m.date)} ${m.mine ? "you sent" : `from ${clip(m.from, 80)}`}: "${clip(m.subject, 140)}" ${clip(m.snippet)}`,
+        );
+      });
+      if (ev.length) {
+        lines.push("Calendar, last 6 months and coming up:");
+        ev.slice(0, 10).forEach((e, i) => {
+          refs.set(`h${i + 1}`, { label: clip(e.title, 80) });
+          lines.push(`[h${i + 1}] ${day(e.start)}: ${clip(e.title, 140)}`);
+        });
+      }
+    } else if (r?.status === "error") {
+      lines.push(`The Gmail search failed: ${clip(r.error, 120)}`);
+    } else {
+      lines.push("The Gmail search hasn't come back yet.");
+    }
+  }
+
+  return { text: lines.join("\n"), refs, terms };
+}

@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every minute it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-08a";
+export const DESK_SCRIPT_VERSION = "2026-12-08b";
 
 export function deskScript({
   url,
@@ -55,6 +55,11 @@ function tick() {
     sent = outbox();
   } catch (e) {
     // The outbox needs the Hub's email_replies.sql; keep syncing without it.
+  }
+  try {
+    lookups();
+  } catch (e) {
+    // Needs the Hub's assistant_search.sql; nothing to do without it.
   }
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty("lastSync") || 0);
@@ -441,6 +446,72 @@ function events() {
     });
   });
   return out;
+}
+
+// Searches the desk's Assistant asked for (8 Dec 2026): all of Gmail (not
+// just unread) and the calendar from 6 months ago to 2 months ahead.
+function lookups() {
+  var asks = rpc("desk_lookup_take", { p_token: TOKEN }) || [];
+  if (!asks.length) return;
+  var out = asks.map(function (a) {
+    try {
+      return { id: a.id, emails: searchMail(a.query), events: searchCalendar(a.query) };
+    } catch (e) {
+      return { id: a.id, error: String(e && e.message ? e.message : e) };
+    }
+  });
+  rpc("desk_lookup_done", { p_token: TOKEN, p_results: out });
+}
+
+function searchMail(query) {
+  var words = String(query).split(/\s+/).filter(String);
+  var list = function (q) {
+    return (api().Users.Messages.list("me", { q: q + " -in:spam", maxResults: 15 }).messages || []);
+  };
+  var found = list(words.join(" "));
+  // Nothing with every word (a typo in a name, say): any of them.
+  if (found.length < 3 && words.length > 1) {
+    var seen = {};
+    found.forEach(function (m) { seen[m.id] = true; });
+    list("{" + words.join(" ") + "}").forEach(function (m) {
+      if (!seen[m.id] && found.length < 15) found.push(m);
+    });
+  }
+  var me = myEmail();
+  return found.map(function (f) {
+    var m = api().Users.Messages.get("me", f.id, {
+      format: "metadata",
+      metadataHeaders: ["From", "To", "Subject", "Date"],
+    });
+    var from = hdr(m, "From");
+    return {
+      from: from,
+      to: hdr(m, "To"),
+      subject: hdr(m, "Subject"),
+      date: new Date(Number(m.internalDate)).toISOString(),
+      snippet: String(m.snippet || "").slice(0, 300),
+      mine: (m.labelIds || []).indexOf("SENT") >= 0 || (me && from.toLowerCase().indexOf(me) >= 0),
+      url: "https://mail.google.com/mail/u/0/#all/" + m.threadId,
+    };
+  }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+}
+
+function searchCalendar(query) {
+  var now = new Date();
+  var from = new Date(now.getTime() - 183 * 24 * 3600 * 1000);
+  var to = new Date(now.getTime() + 61 * 24 * 3600 * 1000);
+  var seen = {};
+  var out = [];
+  String(query).split(/\s+/).filter(String).forEach(function (w) {
+    CalendarApp.getDefaultCalendar().getEvents(from, to, { search: w }).forEach(function (ev) {
+      var s = ev.getStartTime();
+      var id = ev.getId() + "@" + s.getTime();
+      if (seen[id] || out.length >= 20) return;
+      seen[id] = true;
+      out.push({ title: ev.getTitle(), start: s.toISOString(), location: ev.getLocation() });
+    });
+  });
+  return out.sort(function (a, b) { return a.start < b.start ? 1 : -1; });
 }
 
 function post(body) {

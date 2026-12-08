@@ -1,6 +1,8 @@
 // My desk (Kai, 27 Nov 2026; built 3 Dec 2026; 0273): Claude reads Kai's new
 // unread emails and unread Beeper chats and flags the pressing ones with a
 // one-line reason (deadline, money, safety, someone waiting on him).
+// v10 (8 Dec 2026): gists are the only thing the desk shows for an email
+// (Kai: "just a clear summary"), so up to 18 words with the key detail.
 // v7 (7 Dec 2026, 0287): also a one-line gist for every item ("a brief
 // preview … a summary of the message"), shown on the desk rows.
 // Called by desk_sync after each Apps Script post, and every 5 minutes by
@@ -81,7 +83,7 @@ Pressing means at least one of:
 
 Not pressing: newsletters, marketing, notifications, automated emails, receipts that need nothing, group chatter, FYIs, thanks, things that can wait a few days. When unsure, say not pressing. Only use what's written; don't guess.
 
-For every item give a gist: one line under 12 words saying what they want or are telling ${who.first}, not a copy of the message (e.g. "Asking if Saturday's picnic is still on", "Sharing photos from the potluck", "Newsletter about a Melbourne protest"). Write it about them, plain Australian English, no dashes.
+For every item give a gist: a clear one-sentence summary (under 18 words) of what they want or are telling ${who.first}, with the key detail (what, when, how much), not a copy of the message or its subject line (e.g. "Asking if Saturday's picnic is still on and whether to bring chairs", "Sharing 40 photos from Sunday's potluck", "Newsletter about a Melbourne protest on 14 December"). For emails this is all ${who.first} sees on the desk, so make it stand on its own. Write it about them, plain Australian English, no dashes.
 
 For every item give a verdict. For pressing ones, a reason: one short line under 12 words, plain Australian English, saying what's needed (e.g. "Venue needs an answer by Friday", "Grant payment details requested", "Ruben is waiting on your OK"). No dashes.
 

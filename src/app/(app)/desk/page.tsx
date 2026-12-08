@@ -217,6 +217,7 @@ export default async function DeskPage() {
   return (
     <Desk
       now={now}
+      addRegionId={organiser.leadRegionIds[0] ?? null}
       chatTeams={(rslTeams.length ? rslTeams : organiser.teams).map((t) => ({
         id: t.id,
         name: t.name,

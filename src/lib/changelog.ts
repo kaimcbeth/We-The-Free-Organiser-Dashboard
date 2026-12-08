@@ -47,6 +47,28 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "Ask My Desk about people",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "My Desk's Assistant answers questions like \"What's happening with Devin Campbell?\": it looks through the Hub (people, check-ins, actions, your desk inbox, chats, calendar) and can search all of your Gmail too, then answers in a few lines with links to where it found things. Copy the new desk script from Setup to turn on the Gmail search.",
+      },
+      {
+        level: "regional_lead",
+        text: "My Desk's inbox shows a short summary of each email under the sender instead of the subject and preview. Pressing emails go to the top with a pink Pressing tag and what's needed.",
+      },
+      {
+        level: "regional_lead",
+        text: "Add an action straight from My Desk's Actions card: a name and a due date.",
+      },
+      {
+        level: "regional_lead",
+        text: "The Archive button is gone from My Desk's emails. Mark as read is still there.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Event photos straight from your phone",
     changes: [
       {

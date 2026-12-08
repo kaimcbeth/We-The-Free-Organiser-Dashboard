@@ -150,13 +150,6 @@ export function EmailReader({
             >
               Mark as read
             </button>
-            <button
-              type="button"
-              onClick={() => onTidy("archive")}
-              className="rounded-full px-2.5 py-1 font-medium text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50 hover:text-navy"
-            >
-              Archive
-            </button>
             {onNotPressing && (
               <button
                 type="button"

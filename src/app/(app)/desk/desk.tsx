@@ -136,7 +136,10 @@ export function Desk({
   chatTeams = [],
   sentEmails = [],
   marks: marksIn = {},
+  addRegionId = null,
 }: {
+  // Where "+ Add an action" puts one-offs: their RSL region (0209).
+  addRegionId?: string | null;
   // Starred and snoozed emails and chats, keyed "email:<thread>" /
   // "chat:<id>" (0290).
   marks?: Record<string, Mark>;
@@ -450,10 +453,19 @@ export function Desk({
   // Snoozed emails stay off the desk (and out of the progress bar) until
   // their day.
   const snoozedEmails = allMail.filter((e) => asleep(emailMark(e)));
+  // Pressing emails first (Kai, 8 Dec 2026: "should auto flag anything
+  // pressing"), then back-from-snooze and starred, then newest.
+  const isPressing = (e: DeskEmail) =>
+    e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
   const inbox = pinned(
     allMail.filter((e) => !asleep(emailMark(e))),
     emailMark,
-  );
+  )
+    .map((x, i) => ({ x, i }))
+    .sort(
+      (a, b) => Number(isPressing(b.x)) - Number(isPressing(a.x)) || a.i - b.i,
+    )
+    .map((a) => a.x);
 
   // Today's replies (Kai, 7 Dec 2026: "a progress bar … how many I still
   // have to reply to for the day"; then "why does it say 3 … when there are
@@ -663,6 +675,16 @@ export function Desk({
             more={{ href: "/tasks", label: "See all" }}
           >
             <Scroll>
+              {addRegionId && (
+                <QuickAddAction
+                  regionId={addRegionId}
+                  tz={tz}
+                  onAdded={(msg) => {
+                    setToast(msg);
+                    router.refresh();
+                  }}
+                />
+              )}
               {openActions.length === 0 && (
                 <Empty>Nothing due this week.</Empty>
               )}
@@ -742,13 +764,12 @@ export function Desk({
               )}
               <ul className="space-y-1">
                 {inbox.map((e) => {
-                  const flagged =
-                    e.flag === "pressing" && !hidden.has(`email:${e.msg_id}`);
+                  const flagged = isPressing(e);
                   const em = emailMark(e);
                   return (
                     <li
                       key={e.msg_id}
-                      className={`group relative rounded-lg hover:bg-stone-50 ${flagged ? "bg-pink/5" : ""}`}
+                      className={`group relative rounded-lg hover:bg-stone-50 ${flagged ? "bg-pink/5 ring-1 ring-pink/30" : ""}`}
                     >
                       <button
                         type="button"
@@ -779,16 +800,28 @@ export function Desk({
                             {ago(e.received_at, now)}
                           </span>
                         </span>
-                        <span className="block truncate text-sm text-stone-700">
-                          {e.subject || "(no subject)"}
-                        </span>
-                        {flagged && e.flag_reason ? (
-                          <span className="block text-xs font-medium text-pink-ink">
-                            {e.flag_reason}
+                        {/* Just the AI summary, no subject or preview
+                            (Kai, 8 Dec 2026: "I just want a clear summary
+                            of the content of the email"). */}
+                        {e.gist ? (
+                          <span className="line-clamp-2 text-sm text-stone-700">
+                            {e.gist}
                           </span>
                         ) : (
-                          <span className="line-clamp-1 text-xs text-stone-500">
-                            {e.gist || e.snippet}
+                          <span className="block text-xs text-stone-400 italic">
+                            Summary on its way…
+                          </span>
+                        )}
+                        {flagged && (
+                          <span className="mt-1 flex items-start gap-1.5 text-xs font-medium text-pink-ink">
+                            <span className="shrink-0 rounded-full bg-pink px-1.5 py-px text-[10px] font-bold tracking-wide text-white uppercase">
+                              Pressing
+                            </span>
+                            {e.flag_reason && (
+                              <span className="line-clamp-2">
+                                {e.flag_reason}
+                              </span>
+                            )}
                           </span>
                         )}
                       </button>
@@ -799,12 +832,6 @@ export function Desk({
                           onClick={() => tidyEmail(e.msg_id, "read")}
                         >
                           <ReadIcon />
-                        </IconButton>
-                        <IconButton
-                          label="Archive"
-                          onClick={() => tidyEmail(e.msg_id, "archive")}
-                        >
-                          <ArchiveIcon />
                         </IconButton>
                       </div>
                     </li>
@@ -817,7 +844,7 @@ export function Desk({
                   items={snoozedEmails.map((e) => ({
                     key: e.msg_id,
                     title: e.from_name || e.from_email || "Email",
-                    sub: e.subject || "(no subject)",
+                    sub: e.gist || "",
                     until: emailMark(e).snooze!,
                     open: () => setReading({ kind: "email", id: e.msg_id }),
                     back: () => setMark("email", emailRef(e), { snooze: null }),
@@ -1254,14 +1281,6 @@ function ReadIcon() {
     </svg>
   );
 }
-function ArchiveIcon() {
-  return (
-    <svg {...icon}>
-      <rect x="3" y="4" width="18" height="5" rx="1" />
-      <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
-    </svg>
-  );
-}
 
 function Status({
   live,
@@ -1648,5 +1667,107 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         </div>
       )}
     </section>
+  );
+}
+
+// "+ Add an action" on the desk (Kai, 8 Dec 2026: "Want to be able to add
+// actions from the actions panel"): a name and a due date make a one-off
+// RSL action (add_region_task 'once', 15 min), the same kind the Actions
+// tab's "+ Add an action" makes.
+function QuickAddAction({
+  regionId,
+  tz,
+  onAdded,
+}: {
+  regionId: string;
+  tz: string;
+  onAdded: (msg: string) => void;
+}) {
+  const todayKey = () =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [due, setDue] = useState(todayKey);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function add() {
+    if (!title.trim()) return setError("Give it a name.");
+    setBusy(true);
+    setError("");
+    const { data, error } = await createClient().rpc("add_region_task", {
+      p_region: regionId,
+      p_title: title.trim(),
+      p_minutes: 15,
+      p_how: "once",
+      p_due: new Date(`${due}T23:59:00`).toISOString(),
+    });
+    setBusy(false);
+    if (error || !data) return setError("Couldn't add it. Try again.");
+    const days = Math.round(
+      (Date.parse(`${due}T00:00:00`) - Date.parse(`${todayKey()}T00:00:00`)) /
+        86_400_000,
+    );
+    onAdded(
+      days > 7 ? "Added. It shows here in the week it's due." : "Action added.",
+    );
+    setTitle("");
+    setDue(todayKey());
+    setOpen(false);
+  }
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mb-1 w-full rounded-lg px-2 py-1.5 text-left text-xs font-medium text-stone-400 hover:bg-stone-50 hover:text-navy"
+      >
+        + Add an action
+      </button>
+    );
+  return (
+    <div className="mb-2 space-y-2 rounded-lg bg-stone-50 p-2 ring-1 ring-stone-200">
+      <input
+        autoFocus
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") add();
+          if (e.key === "Escape") setOpen(false);
+        }}
+        maxLength={80}
+        placeholder="What needs doing?"
+        className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm focus:border-navy/40 focus:outline-none"
+      />
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1.5 text-xs text-stone-500">
+          Due
+          <input
+            type="date"
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+            className="rounded-lg border border-stone-200 bg-white px-1.5 py-1 text-xs"
+          />
+        </label>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="text-xs text-stone-400 hover:text-navy"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={busy || !title.trim()}
+          onClick={add}
+          className="rounded-full bg-navy px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
+        >
+          {busy ? "Adding…" : "Add"}
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-700">{error}</p>}
+    </div>
   );
 }
