@@ -187,6 +187,12 @@ export default async function DeskPage() {
           ? `RSL · ${teamName[t.teamId] ?? ""}`
           : (teamName[t.teamId] ?? ""),
       minutes: t.estimateLabel,
+      // Regional milestones each say which milestone (Kai, 8 Dec 2026: they
+      // all looked the same).
+      detail:
+        t.kind === "rsl_social_milestone"
+          ? (t.description ?? "").split(/(?<=\.)\s/)[0]
+          : undefined,
     }));
 
   const flagBy = new Map((flags ?? []).map((f) => [f.chat_id, f]));

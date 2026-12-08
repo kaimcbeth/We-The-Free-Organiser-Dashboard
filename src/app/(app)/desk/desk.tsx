@@ -71,6 +71,7 @@ export type DeskAction = {
   dueAt: string;
   where: string;
   minutes: string;
+  detail?: string;
 };
 
 type DeskLink = {
@@ -709,6 +710,11 @@ export function Desk({
                       />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm leading-snug">{a.title}</p>
+                        {a.detail && (
+                          <p className="text-xs leading-snug text-stone-500">
+                            {a.detail}
+                          </p>
+                        )}
                         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
                           <span
                             className={`rounded-full px-2 py-px font-semibold ${chip.cls}`}
