@@ -159,12 +159,30 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
         clearInterval(t);
         return;
       }
-      const { data } = await supabase
+      // Extra inboxes (0307) answer too: wait for them, but not past 90 s.
+      const full = await supabase
         .from("desk_lookups")
-        .select("status")
+        .select("status, context_wanted, context_done")
         .eq("id", waiting)
         .maybeSingle();
-      if (data && (data.status === "done" || data.status === "error")) {
+      const data = full.error
+        ? (
+            await supabase
+              .from("desk_lookups")
+              .select("status")
+              .eq("id", waiting)
+              .maybeSingle()
+          ).data
+        : full.data;
+      const extras =
+        !full.data ||
+        full.data.context_done >= full.data.context_wanted ||
+        Date.now() - started > 90_000;
+      if (
+        data &&
+        (data.status === "done" || data.status === "error") &&
+        extras
+      ) {
         stop = true;
         clearInterval(t);
         setWaiting(null);

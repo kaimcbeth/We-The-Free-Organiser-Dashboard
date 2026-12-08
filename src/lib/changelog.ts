@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "My Desk: connect other Gmail inboxes (like join@) for Lana only. She searches them when you ask her something; they never show on your desk. Setup → Other inboxes for Lana.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: the email and calendar script now keeps itself up to date, so you paste it one last time and never again. Only one copy can run: starting it somewhere new switches the old one off. Setup is now three short steps.",
       },
       {

@@ -2066,7 +2066,147 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         </details>
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
+      {connected && <ExtraInboxes now={now} />}
     </section>
+  );
+}
+
+type ExtraInbox = {
+  id: number;
+  account: string | null;
+  last_seen_at: string | null;
+  last_error: string | null;
+};
+
+// Other Gmail accounts Lana can search (0307; Kai, 9 Dec 2026: join@
+// "I don't want to see it in my emails but I want it in the context").
+function ExtraInboxes({ now }: { now: number }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [list, setList] = useState<ExtraInbox[] | null>(null);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    supabase
+      .from("desk_context_links")
+      .select("id, account, last_seen_at, last_error")
+      .order("created_at")
+      .then(({ data, error }) => setList(error ? [] : (data ?? [])));
+  }, [supabase, tick]);
+
+  async function add() {
+    setError("");
+    const { data, error } = await supabase.rpc("desk_new_context_link");
+    if (error)
+      return setError(
+        /function|does not exist/i.test(error.message)
+          ? "This needs the Hub's database update first (desk_context_accounts.sql)."
+          : "Couldn't make it. Try again.",
+      );
+    setToken(data as string);
+  }
+  async function remove(id: number) {
+    if (!confirm("Remove this inbox? Lana stops searching it.")) return;
+    await supabase.rpc("desk_remove_context_link", { p_id: id });
+    setTick((t) => t + 1);
+  }
+  async function copy() {
+    await navigator.clipboard.writeText(
+      deskScript({
+        url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        apiKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+        token,
+        context: true,
+      }),
+    );
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  const live = (list ?? []).filter((l) => l.last_seen_at || l.account);
+  return (
+    <div className="space-y-2 border-t border-stone-100 pt-3">
+      <h3 className="text-sm font-semibold">Other inboxes for Lana</h3>
+      <p className="text-xs text-stone-500">
+        Lana searches these when you ask her something. They don&apos;t show on
+        your desk.
+      </p>
+      {live.map((l) => (
+        <div key={l.id} className="flex items-center gap-2 text-sm">
+          <span className="font-medium">{l.account ?? "Starting…"}</span>
+          <span className="text-xs text-stone-500">
+            {l.last_seen_at ? `checked ${ago(l.last_seen_at, now)}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => remove(l.id)}
+            className="ml-auto text-xs text-stone-400 underline"
+          >
+            Remove
+          </button>
+          {l.last_error && (
+            <span className="basis-full text-xs text-red-700">
+              {/Gmail API/i.test(l.last_error)
+                ? "Add Gmail API under Services in that project, then it works on its own."
+                : l.last_error}
+            </span>
+          )}
+        </div>
+      ))}
+      {!token ? (
+        <button
+          type="button"
+          onClick={add}
+          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy ring-1 ring-navy/30 hover:bg-stone-50"
+        >
+          Add an inbox
+        </button>
+      ) : (
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
+          <li>
+            <button
+              type="button"
+              onClick={copy}
+              className="rounded-lg bg-pink px-3 py-1.5 text-sm font-semibold text-white"
+            >
+              {copied ? "Copied" : "Copy the script"}
+            </button>
+          </li>
+          <li>
+            Sign in to that account, open{" "}
+            <a
+              href="https://script.google.com/home/projects/create"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              a new Apps Script project
+            </a>
+            , delete what&apos;s there, paste, save.
+          </li>
+          <li>
+            Press <b>+</b> next to <b>Services</b>, pick <b>Gmail API</b>, press
+            Add.
+          </li>
+          <li>
+            Pick <b>start</b> at the top, press Run and allow it.{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setToken("");
+                setTick((t) => t + 1);
+              }}
+              className="text-xs text-stone-500 underline"
+            >
+              Done
+            </button>
+          </li>
+        </ol>
+      )}
+      {error && <p className="text-xs text-red-700">{error}</p>}
+    </div>
   );
 }
 

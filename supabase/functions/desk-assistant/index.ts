@@ -790,13 +790,22 @@ async function searchHub(
 
   // Results of the Gmail + calendar search the desk script ran.
   if (lookupId) {
-    const row = await safe(
-      db
-        .from("desk_lookups")
-        .select("status, results, error")
-        .eq("id", lookupId)
-        .maybeSingle(),
-    );
+    // context_results needs 0307; read without it until that's in.
+    const row =
+      (await safe(
+        db
+          .from("desk_lookups")
+          .select("status, results, error, context_results")
+          .eq("id", lookupId)
+          .maybeSingle(),
+      )) ??
+      (await safe(
+        db
+          .from("desk_lookups")
+          .select("status, results, error")
+          .eq("id", lookupId)
+          .maybeSingle(),
+      ));
     const r = row as {
       status: string;
       error: string | null;
@@ -812,6 +821,19 @@ async function searchHub(
         }[];
         events?: { title?: string; start?: string; location?: string }[];
       } | null;
+      context_results?: {
+        account?: string | null;
+        error?: string | null;
+        emails?: {
+          from?: string;
+          subject?: string;
+          date?: string;
+          snippet?: string;
+          url?: string;
+          mine?: boolean;
+          to?: string;
+        }[];
+      }[];
     } | null;
     if (r?.status === "done") {
       const em = r.results?.emails ?? [];
@@ -841,6 +863,31 @@ async function searchHub(
       lines.push(`The Gmail search failed: ${clip(r.error, 120)}`);
     } else {
       lines.push("The Gmail search hasn't come back yet.");
+    }
+    // Extra inboxes connected for context only (0307), e.g. join@.
+    let k = 0;
+    for (const c of r?.context_results ?? []) {
+      const who = c.account || "another inbox";
+      if (c.error) {
+        lines.push(`Search of the ${who} inbox failed: ${clip(c.error, 120)}`);
+        continue;
+      }
+      const em = c.emails ?? [];
+      lines.push(
+        em.length
+          ? `Search of the ${who} inbox (a shared inbox they can read; newest first):`
+          : `Search of the ${who} inbox: nothing found.`,
+      );
+      em.slice(0, 10).forEach((m) => {
+        k += 1;
+        refs.set(`j${k}`, {
+          label: clip(m.subject, 80) || "Email",
+          href: m.url,
+        });
+        lines.push(
+          `[j${k}] ${day(m.date)} ${m.mine ? `${who} sent to ${clip(m.to, 120)}` : `from ${clip(m.from, 80)}`}: "${clip(m.subject, 140)}" ${clip(m.snippet)}`,
+        );
+      });
     }
   }
 

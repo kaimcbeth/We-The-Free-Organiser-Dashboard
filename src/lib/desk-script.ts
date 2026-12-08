@@ -19,15 +19,24 @@ export function deskScript({
   url,
   apiKey,
   token,
+  context = false,
 }: {
   url: string;
   apiKey: string;
   token: string;
+  // An extra Gmail account for Lana's searches only (0307): nothing from it
+  // shows on the desk.
+  context?: boolean;
 }) {
-  return `// Movement Hub: My Desk
+  return `// Movement Hub: My Desk${context ? " (extra inbox for Lana)" : ""}
 // Paste this once. It keeps itself up to date, so you never paste it again.
-// It sends your unread inbox and calendar to your desk in the Hub and sends
-// the replies you write there from your Gmail. Only you can see them.
+${
+  context
+    ? `// It lets Lana search this Gmail account when you ask her something.
+// Nothing from it shows on your desk, and it never sends anything.`
+    : `// It sends your unread inbox and calendar to your desk in the Hub and sends
+// the replies you write there from your Gmail. Only you can see them.`
+}
 // Before the first run: press + next to Services on the left, pick Gmail API,
 // press Add. Then pick "start" in the menu above, press Run and allow it.
 
@@ -37,6 +46,7 @@ var KEY = ${JSON.stringify(apiKey)};
 var LINK = ${JSON.stringify(token)};
 var TOKEN = LINK;
 var VERSION = "loader";
+var MODE = ${JSON.stringify(context ? "context" : "desk")};
 
 function start() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -160,6 +170,7 @@ function stop() {
 // Every minute: send any replies waiting on the desk; refresh the inbox
 // after sending, or every 5 minutes.
 function tick() {
+  if (typeof MODE !== "undefined" && MODE === "context") return contextTick();
   var sent = 0;
   try {
     sent = outbox();
@@ -182,6 +193,7 @@ function tick() {
 }
 
 function sync() {
+  if (typeof MODE !== "undefined" && MODE === "context") return contextTick();
   try {
     post({ p_emails: emails(), p_events: events() });
     PropertiesService.getScriptProperties().setProperty("lastSync", String(Date.now()));
@@ -578,6 +590,28 @@ function lookups() {
   rpc("desk_lookup_done", { p_token: TOKEN, p_results: out });
 }
 
+// An extra inbox (0307): only answers Lana's Gmail searches.
+function contextTick() {
+  try {
+    api();
+    var asks = rpc("desk_context_take", { p_token: TOKEN, p_account: Session.getActiveUser().getEmail() }) || [];
+    if (!asks.length) return;
+    var out = asks.map(function (a) {
+      try {
+        return { id: a.id, emails: searchMail(a.query) };
+      } catch (e) {
+        return { id: a.id, error: String(e && e.message ? e.message : e) };
+      }
+    });
+    rpc("desk_context_done", { p_token: TOKEN, p_results: out });
+  } catch (e) {
+    try {
+      rpc("desk_context_error", { p_token: TOKEN, p_error: String(e && e.message ? e.message : e) });
+    } catch (e2) {}
+    throw e;
+  }
+}
+
 // Events Lana lined up and you pressed Send on (9 Dec 2026): made in your
 // own calendar, inviting the guests (Google emails them the invite).
 function calendarOut() {
@@ -642,7 +676,7 @@ function searchMail(query) {
       date: new Date(Number(m.internalDate)).toISOString(),
       snippet: String(m.snippet || "").slice(0, 300),
       mine: (m.labelIds || []).indexOf("SENT") >= 0 || (me && from.toLowerCase().indexOf(me) >= 0),
-      url: "https://mail.google.com/mail/u/0/#all/" + m.threadId,
+      url: "https://mail.google.com/mail/?authuser=" + encodeURIComponent(myEmail()) + "#all/" + m.threadId,
     };
   }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
 }
