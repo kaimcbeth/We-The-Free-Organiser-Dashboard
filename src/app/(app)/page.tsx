@@ -31,6 +31,9 @@ import {
   todayInTz,
 } from "@/lib/time";
 import { isGlobal } from "@/lib/roles";
+import { loadGstMeetings, type GstMeeting } from "@/lib/gst-meetings";
+import { GstMeetingButton } from "@/components/gst-meetings";
+import { GstRow } from "@/components/gst-row";
 
 type EventRow = {
   id: string;
@@ -148,7 +151,13 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
   // Last time they chose the calendar view.
   if (jar.get("events_view")?.value === "calendar") redirect("/calendar");
   if (organiser.allCommunities)
-    return <RegionEvents supabase={supabase} teams={organiser.teams} />;
+    return (
+      <RegionEvents
+        supabase={supabase}
+        teams={organiser.teams}
+        role={organiser.role}
+      />
+    );
   const { start: todayStart, end: todayEnd } = dayBoundsUtc(todayInTz());
 
   const select =
@@ -270,6 +279,18 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
     (h) => !lastShown || h.starts_at <= lastShown,
   );
   const suggestions = (suggestData ?? []) as Suggestion[];
+
+  // GST meetings (RSLs, CMs, God) over the same stretch as Upcoming.
+  const gst = organiser.exampleMode
+    ? []
+    : await loadGstMeetings(
+        supabase,
+        organiser.role,
+        new Date(Date.parse(nowIso()) - 2 * 36e5).toISOString(),
+        lastShown ??
+          new Date(Date.parse(todayStart) + 183 * 864e5).toISOString(),
+      );
+  const editGst = isGlobal(organiser.role);
 
   // Nearby communities' events over the same stretch as Upcoming.
   const { data: nearbyData } =
@@ -516,6 +537,16 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
         title="Upcoming"
         events={upcoming.data ?? []}
         hangouts={hangouts}
+        gst={gst}
+        editGst={editGst}
+        extra={
+          editGst && !organiser.exampleMode ? (
+            <GstMeetingButton
+              label="+ Add a GST meeting"
+              className="text-xs font-medium text-stone-400 hover:text-navy hover:underline"
+            />
+          ) : undefined
+        }
         planHangouts={
           isGlobal(organiser.role) || organiser.role === "regional_lead"
         }
@@ -619,12 +650,16 @@ function EventList({
   nextId,
   actions,
   hangouts = [],
+  gst = [],
+  editGst = false,
   nearby = [],
   extra,
   newestFirst = false,
   planHangouts = false,
 }: {
   planHangouts?: boolean; // RSL / God: "Plan it" on hangouts
+  gst?: GstMeeting[]; // GST meetings (RSLs, CMs, God)
+  editGst?: boolean;
   nearby?: NearbyRow[];
   extra?: React.ReactNode; // beside the heading
   newestFirst?: boolean; // the full past list: newest at the top
@@ -642,18 +677,28 @@ function EventList({
       event: e,
       hangout: null,
       near: null,
+      gst: null,
     })),
     ...hangouts.map((h) => ({
       at: h.starts_at,
       event: null,
       hangout: h,
       near: null,
+      gst: null,
     })),
     ...nearby.map((n) => ({
       at: n.starts_at,
       event: null,
       hangout: null,
       near: n,
+      gst: null,
+    })),
+    ...gst.map((g) => ({
+      at: g.starts_at,
+      event: null,
+      hangout: null,
+      near: null,
+      gst: g,
     })),
   ].sort((a, b) =>
     newestFirst ? b.at.localeCompare(a.at) : a.at.localeCompare(b.at),
@@ -671,8 +716,10 @@ function EventList({
         <p className="text-sm text-stone-500">{empty}</p>
       ) : (
         <ul className="divide-y divide-black/5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
-          {rows.map(({ event: e, hangout: h, near: n }) =>
-            n ? (
+          {rows.map(({ event: e, hangout: h, near: n, gst: g }) =>
+            g ? (
+              <GstRow key={`g-${g.id}`} meeting={g} canEdit={editGst} />
+            ) : n ? (
               <li
                 key={`n-${n.id}`}
                 className="flex items-center bg-cyan/5 hover:bg-stone-50"

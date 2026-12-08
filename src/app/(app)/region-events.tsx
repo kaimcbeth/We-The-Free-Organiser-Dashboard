@@ -2,6 +2,11 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LoadError } from "@/components/load-error";
 import type { Team } from "@/lib/organiser";
+import type { ViewRole } from "@/lib/roles";
+import { isGlobal } from "@/lib/roles";
+import { loadGstMeetings, type GstMeeting } from "@/lib/gst-meetings";
+import { GstMeetingButton } from "@/components/gst-meetings";
+import { GstRow } from "@/components/gst-row";
 import {
   dateInTz,
   formatEventDate,
@@ -30,9 +35,11 @@ const short = (name: string) =>
 export async function RegionEvents({
   supabase,
   teams,
+  role,
 }: {
   supabase: SupabaseClient;
   teams: Team[];
+  role: ViewRole;
 }) {
   const ids = teams.map((t) => t.id);
   const byId = Object.fromEntries(teams.map((t) => [t.id, t]));
@@ -60,6 +67,14 @@ export async function RegionEvents({
       .returns<Row[]>(),
   ]);
   if (soon.error || past.error) return <LoadError what="events" />;
+  // GST meetings (RSLs, CMs, God) over the next six months.
+  const gst = await loadGstMeetings(
+    supabase,
+    role,
+    new Date(Date.parse(now) - 2 * 36e5).toISOString(),
+    new Date(Date.parse(now) + 183 * 864e5).toISOString(),
+  );
+  const editGst = isGlobal(role);
 
   const tzOf = (e: Row) => byId[e.team_id]?.timezone;
   const isToday = (e: Row) =>
@@ -122,6 +137,8 @@ export async function RegionEvents({
         events={upcoming}
         byId={byId}
         empty="Nothing scheduled yet."
+        gst={gst}
+        editGst={editGst}
       />
 
       {quiet.length > 0 && (
@@ -146,22 +163,42 @@ function List({
   events,
   byId,
   empty,
+  gst = [],
+  editGst = false,
 }: {
   title: string;
   events: Row[];
   byId: Record<string, Team>;
   empty: string;
+  gst?: GstMeeting[];
+  editGst?: boolean;
 }) {
+  // Events and GST meetings together, in date order.
+  const rows = [
+    ...events.map((e) => ({ at: e.starts_at, e, g: null })),
+    ...gst.map((g) => ({ at: g.starts_at, e: null, g })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   return (
     <section>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
-        {title}
-      </h2>
-      {events.length === 0 ? (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+          {title}
+        </h2>
+        {editGst && (
+          <GstMeetingButton
+            label="+ Add a GST meeting"
+            className="text-xs font-medium text-stone-400 hover:text-navy hover:underline"
+          />
+        )}
+      </div>
+      {rows.length === 0 ? (
         <p className="text-sm text-stone-500">{empty}</p>
       ) : (
         <ul className="divide-y divide-black/5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
-          {events.map((e) => {
+          {rows.map(({ e, g }) => {
+            if (g)
+              return <GstRow key={`g-${g.id}`} meeting={g} canEdit={editGst} />;
+            if (!e) return null;
             const team = byId[e.team_id];
             return (
               <li key={e.id}>

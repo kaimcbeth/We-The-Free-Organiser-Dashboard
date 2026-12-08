@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-08",
+    title: "GST meetings on the Events tab",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "Global Support Team meetings now show in Upcoming on the Events tab for Regional Support Leads and Community Managers, with a violet GST tag. Tap one to join the call.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Ask My Desk about people",
     changes: [
       {
