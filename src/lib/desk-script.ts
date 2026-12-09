@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every 3 minutes it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-09c";
+export const DESK_SCRIPT_VERSION = "2026-12-09d";
 
 // Where the loader fetches the script from (Kai, 9 Dec 2026: pasting a new
 // version into a new project every time was confusing and risked two copies
@@ -238,8 +238,22 @@ function hdr(m, name) {
   return header(m.payload && m.payload.headers, name);
 }
 
+// Gmail's base64 is web-safe, often without padding; the advanced service can
+// also hand back bytes already. A part that still won't decode is skipped.
+function bytesOf(data) {
+  if (data && typeof data !== "string" && data.length !== undefined) return data;
+  var s = String(data || "").replace(/\s+/g, "");
+  if (!s) return null;
+  var safe = s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  while (safe.length % 4) safe += "=";
+  try { return Utilities.base64DecodeWebSafe(safe); } catch (e) {}
+  try { return Utilities.base64Decode(safe.replace(/-/g, "+").replace(/_/g, "/")); } catch (e) {}
+  return null;
+}
+
 function decode(data, charset) {
-  var bytes = Utilities.base64DecodeWebSafe(data);
+  var bytes = bytesOf(data);
+  if (!bytes) return "";
   try {
     return Utilities.newBlob(bytes).getDataAsString(charset || "UTF-8");
   } catch (e) {
@@ -445,7 +459,7 @@ function forwardIt(g, m, it) {
     return {
       name: p.filename,
       type: p.mimeType,
-      data: Utilities.base64Encode(Utilities.base64DecodeWebSafe(data)),
+      data: Utilities.base64Encode(bytesOf(data) || []),
     };
   });
   var to = uniqueAddresses(splitAddresses(it.to), []);
