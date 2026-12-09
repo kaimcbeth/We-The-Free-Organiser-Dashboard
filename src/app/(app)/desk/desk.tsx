@@ -657,7 +657,7 @@ export function Desk({
       ref={box}
       className="ml-[calc(50%-min(calc(50vw-0.75rem),900px))] flex w-[min(calc(100vw-1.5rem),1800px)] flex-col text-navy"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl bg-[#f3f4f7] p-3 ring-1 ring-black/5 sm:p-4 lg:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-2xl bg-[var(--desk-bg,#f3f4f7)] p-3 ring-1 ring-black/5 sm:p-4 lg:overflow-hidden">
         <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-1">
           <h1 className="flex items-baseline gap-2">
             <span className="text-lg font-bold tracking-tight">My Desk</span>
@@ -690,9 +690,7 @@ export function Desk({
             />
             {!chatsLive &&
               (PERSONAL ? (
-                <span className="font-medium text-pink-ink">
-                  Open Beeper on your Mac
-                </span>
+                <ChatsHelp seen={!!beeper?.lastSeenAt} />
               ) : (
                 <Link
                   href="/chats?setup=1"
@@ -1100,7 +1098,7 @@ export function Desk({
 
           <Card
             icon={<ChatIcon />}
-            tint="bg-[#2f7cf6]/10 text-[#2f7cf6]"
+            tint="bg-[var(--desk-accent,#2f7cf6)]/10 text-[var(--desk-accent,#2f7cf6)]"
             title="Chats"
             count={keptChats.length}
             progress={{ done: chatsDone, total: chatsDone + keptChats.length }}
@@ -1749,7 +1747,7 @@ export function ChatRow({
             {back && <BackPill />}
           </span>
           {c.unread > 0 && (
-            <span className="shrink-0 rounded-full bg-[#2f7cf6] px-1.5 text-[11px] font-bold text-white">
+            <span className="shrink-0 rounded-full bg-[var(--desk-accent,#2f7cf6)] px-1.5 text-[11px] font-bold text-white">
               {c.unread}
             </span>
           )}
@@ -2407,5 +2405,87 @@ function SearchIcon() {
       <circle cx="8.5" cy="8.5" r="5.5" />
       <path d="m13 13 4 4" />
     </svg>
+  );
+}
+
+// Personal desk: what "Chats · not set up" means (Kai, 9 Dec 2026: "Can't
+// click this"). Chats come from the same Beeper helper on the Mac as the
+// work desk; a helper older than 2026-12-09b doesn't know about this desk
+// yet and needs its install line run once (from the Hub's Chats setup, which
+// has the link code; the Keychain token is reused, so nothing is asked).
+function ChatsHelp({ seen }: { seen: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="font-medium text-pink-ink hover:underline"
+      >
+        {seen ? "Chats not coming through?" : "Set up chats"}
+      </button>
+      {open && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/30 p-4"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 text-sm text-stone-700 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-semibold text-navy">
+              Your chats come from your Mac
+            </h2>
+            <p>
+              There&apos;s nothing separate to set up. The same Beeper helper
+              that feeds your work desk sends your personal chats here too.
+            </p>
+            {seen ? (
+              <ol className="list-decimal space-y-1 pl-5">
+                <li>Make sure Beeper is open on your Mac.</li>
+                <li>Make sure the Mac is awake (lid open).</li>
+                <li>Give it a minute, then refresh this page.</li>
+              </ol>
+            ) : (
+              <>
+                <p>The helper just needs a one-time update:</p>
+                <ol className="list-decimal space-y-1 pl-5">
+                  <li>
+                    Open the{" "}
+                    <a
+                      href="https://wtf-movement-hub.vercel.app/chats?setup=1"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-pink-ink underline"
+                    >
+                      chats setup in the Hub
+                    </a>{" "}
+                    (signed in as your work account).
+                  </li>
+                  <li>Click Get my install line, then Copy the line.</li>
+                  <li>
+                    Open Terminal on your Mac, paste it, and press Return. It
+                    won&apos;t ask for anything.
+                  </li>
+                  <li>
+                    Within a minute your chats start appearing here under To
+                    sort. Mark the ones you want as Personal.
+                  </li>
+                </ol>
+              </>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

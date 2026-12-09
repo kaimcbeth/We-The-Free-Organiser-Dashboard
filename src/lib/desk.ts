@@ -25,3 +25,10 @@ export function showDeskTab(o: DeskPerson) {
 // stay apart from the Hub's), shows only the desk, and sorts chats into
 // Personal / Not personal. See 0309_personal_desk.sql.
 export const PERSONAL = process.env.NEXT_PUBLIC_DESK_MODE === "personal";
+
+// The personal desk's look (Kai, 9 Dec 2026: distinct from work). One of
+// sunday (warm cream + terracotta, serif headings), night (dark) or
+// seaside; set NEXT_PUBLIC_DESK_THEME on kai-desk to change it.
+export const PERSONAL_THEME = PERSONAL
+  ? `desk-theme-${process.env.NEXT_PUBLIC_DESK_THEME || "sunday"}`
+  : "";

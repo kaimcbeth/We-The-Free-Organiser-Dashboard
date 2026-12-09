@@ -5,7 +5,7 @@ import "./globals.css";
 import { TestAccountBar } from "@/components/test-account-bar";
 import { AuthFromLink } from "@/components/auth-from-link";
 import { UsageTracker } from "@/components/usage-tracker";
-import { PERSONAL } from "@/lib/desk";
+import { PERSONAL, PERSONAL_THEME } from "@/lib/desk";
 
 // The personal desk (NEXT_PUBLIC_DESK_MODE=personal) carries no Hub name or
 // logo. The icons used to be app/favicon.ico, app/icon.png and
@@ -55,7 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-AU"
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${PERSONAL_THEME} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthFromLink />

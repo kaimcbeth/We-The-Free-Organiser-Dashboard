@@ -20,7 +20,7 @@ export default async function PersonalDeskPage() {
   const { data: who } = await supabase.rpc("desk_who");
   if (!who?.allowed)
     return (
-      <main className="flex flex-1 items-center justify-center bg-[#f3f4f7] px-4 py-12">
+      <main className="flex flex-1 items-center justify-center bg-[var(--desk-bg,#f3f4f7)] px-4 py-12">
         <div className="max-w-sm space-y-3 text-navy">
           <h1 className="text-2xl font-semibold">My Desk</h1>
           <p className="text-sm text-stone-600">
@@ -43,7 +43,7 @@ export default async function PersonalDeskPage() {
   const now = Date.now();
   const desk = await loadDesk(supabase, now);
   return (
-    <main className="flex min-h-screen flex-1 flex-col bg-white px-0 pt-3">
+    <main className="flex min-h-screen flex-1 flex-col bg-[var(--desk-bg,#fff)] px-0 pt-3">
       <Desk {...desk} now={now} tz="Australia/Sydney" actions={[]} />
     </main>
   );

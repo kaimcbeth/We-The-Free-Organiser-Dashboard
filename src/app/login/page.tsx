@@ -8,7 +8,7 @@ export default function LoginPage() {
   // branding").
   if (PERSONAL)
     return (
-      <main className="flex flex-1 items-center justify-center bg-[#f3f4f7] px-4 py-12">
+      <main className="flex flex-1 items-center justify-center bg-[var(--desk-bg,#f3f4f7)] px-4 py-12">
         <div className="w-full max-w-sm">
           <h1 className="text-3xl font-semibold tracking-tight text-navy">
             My Desk

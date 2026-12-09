@@ -10,6 +10,13 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Brand colours. Not inline, so utilities read the variables and the
+   personal desk can swap them (desk-theme-* below). */
+@theme {
   --color-navy: #071130;
   --color-navy-2: #212c4c;
   --color-pink: #ff47b9;
@@ -27,9 +34,6 @@
   --color-stone-700: #212c4c;
   --color-stone-800: #121b3a;
   --color-stone-900: #071130;
-
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
 body {
@@ -302,4 +306,102 @@ body {
   .lana-huff {
     animation: none;
   }
+}
+
+@font-face {
+  font-family: "Gloock";
+  src: url("/fonts/gloock.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Personal desk looks (Kai, 9 Dec 2026: "a significantly different colour
+   pallette and aesthetic for my own desk to make it feel distinct from
+   work"). Set on <html> on the kai-desk deployment; they repaint the brand
+   colour names, so the desk code is shared. */
+.desk-theme-sunday {
+  --background: #efe7da;
+  --foreground: #2f2a24;
+  --desk-bg: #efe7da;
+  --desk-heading: "Gloock", Georgia, "Times New Roman", serif;
+  --color-white: #fffdf8;
+  --color-navy: #2f2a24;
+  --color-navy-2: #4a4137;
+  --color-pink: #c8643b;
+  --color-pink-strong: #b4552f;
+  --color-pink-ink: #a14a26;
+  --color-cyan: #8a9a5b;
+  --color-yellow: #e0b04a;
+  --color-stone-50: #f7f2e9;
+  --color-stone-100: #efe7da;
+  --color-stone-200: #e3d8c6;
+  --color-stone-300: #d2c4ad;
+  --color-stone-400: #a39580;
+  --color-stone-500: #7a6d5b;
+  --color-stone-600: #64584a;
+  --color-stone-700: #4a4137;
+  --color-stone-800: #362f28;
+  --color-stone-900: #2f2a24;
+  --desk-mine: #c8643b;
+  --desk-accent: #8a9a5b;
+}
+.desk-theme-night {
+  --background: #121614;
+  --foreground: #ece6d8;
+  --desk-bg: #121614;
+  --desk-heading: "Gloock", Georgia, serif;
+  --color-white: #1c221f;
+  --color-black: #000;
+  --color-navy: #ece6d8;
+  --color-navy-2: #cfc8b8;
+  --color-pink: #e8a87c;
+  --color-pink-strong: #f0b88f;
+  --color-pink-ink: #f0b88f;
+  --color-cyan: #7fb7a4;
+  --color-yellow: #e6c56b;
+  --color-stone-50: #181d1a;
+  --color-stone-100: #222824;
+  --color-stone-200: #2c332e;
+  --color-stone-300: #3b443e;
+  --color-stone-400: #7d857e;
+  --color-stone-500: #a3aaa3;
+  --color-stone-600: #b9bfb8;
+  --color-stone-700: #d4d8d2;
+  --color-stone-800: #e6e8e3;
+  --color-stone-900: #f2f2ee;
+  --desk-mine: #a8cbb9;
+  --desk-accent: #7fb7a4;
+  color-scheme: dark;
+}
+.desk-theme-seaside {
+  --background: #e6f0ef;
+  --foreground: #12343b;
+  --desk-bg: #e6f0ef;
+  --desk-heading: inherit;
+  --color-navy: #12343b;
+  --color-navy-2: #2b4d54;
+  --color-pink: #e2725b;
+  --color-pink-strong: #d65f47;
+  --color-pink-ink: #b8482f;
+  --color-cyan: #3aa6a0;
+  --color-yellow: #f2c879;
+  --color-stone-50: #f0f6f5;
+  --color-stone-100: #e3eeec;
+  --color-stone-200: #d2e2df;
+  --color-stone-300: #b8cfcb;
+  --color-stone-400: #7f9a97;
+  --color-stone-500: #57716f;
+  --color-stone-600: #44605e;
+  --color-stone-700: #2b4d54;
+  --color-stone-800: #1b3c43;
+  --color-stone-900: #12343b;
+  --desk-mine: #3aa6a0;
+  --desk-accent: #3aa6a0;
+}
+.desk-theme-sunday h1,
+.desk-theme-sunday h2,
+.desk-theme-night h1,
+.desk-theme-night h2 {
+  font-family: var(--desk-heading);
+  font-weight: 400;
+  letter-spacing: 0;
 }

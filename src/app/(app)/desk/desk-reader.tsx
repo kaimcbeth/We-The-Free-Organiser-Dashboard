@@ -2020,7 +2020,7 @@ export function ChatReader({
                   className={`flex ${m.is_mine ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm shadow-sm ${m.is_mine ? "rounded-br-sm bg-[#2f7cf6] text-white" : "rounded-bl-sm bg-white"}`}
+                    className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm shadow-sm ${m.is_mine ? "rounded-br-sm bg-[var(--desk-mine,#2f7cf6)] text-white" : "rounded-bl-sm bg-white"}`}
                   >
                     {group && !m.is_mine && m.sender_name && (
                       <p className="text-[11px] font-semibold text-pink-ink">
@@ -2084,7 +2084,7 @@ export function ChatReader({
               return (
                 <div key={w.id} className="flex flex-col items-end">
                   <div
-                    className={`max-w-[85%] rounded-2xl rounded-br-sm px-3 py-1.5 text-sm text-white shadow-sm ${failed ? "bg-red-500" : "bg-[#2f7cf6]"}`}
+                    className={`max-w-[85%] rounded-2xl rounded-br-sm px-3 py-1.5 text-sm text-white shadow-sm ${failed ? "bg-red-500" : "bg-[var(--desk-mine,#2f7cf6)]"}`}
                   >
                     {w.url ? (
                       // eslint-disable-next-line @next/next/no-img-element
