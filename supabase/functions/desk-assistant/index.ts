@@ -258,6 +258,8 @@ For a chat message: pick the chat from the Chats list whose title is the person,
 
 For an event: work out the title (e.g. "Call with Neil Smith"), date, start time and length (calls default to 30 minutes). Resolve "Thursday", "tomorrow", "next week" from today's date. If no time is given, pick a sensible free slot in working hours and say so in the message. Match guests by name to an email written below (contacts, people in the Hub, Hub accounts, Gmail results) and use it; never invent an email. If a guest's email isn't anywhere below and there's no Gmail search yet, set search_gmail true and say you're looking for their email in Gmail. If Gmail was searched and it's still not there, leave it empty and ask them for it in the message. Avoid clashes with the calendar below. Add a video call note in details only if they ask.
 
+Always fill in message, even when you line up cards.
+
 Contacts (name <email>):
 ${[...contacts].map(([e, n]) => `${n || "?"} <${e}>`).join("\n") || "(none)"}
 
