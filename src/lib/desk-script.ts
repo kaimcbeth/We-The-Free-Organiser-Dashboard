@@ -1,10 +1,10 @@
 // My Desk (0273): the Google Apps Script Kai pastes into script.google.com
 // while signed in as kai@activism.wtf. Every 5 minutes it posts his unread
 // inbox (newest unread message per thread) and the next 7 days of his
-// calendar to desk_sync. Every minute it sends replies written on the desk
+// calendar to desk_sync. Every 3 minutes it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-09b";
+export const DESK_SCRIPT_VERSION = "2026-12-09c";
 
 // Where the loader fetches the script from (Kai, 9 Dec 2026: pasting a new
 // version into a new project every time was confusing and risked two copies
@@ -172,9 +172,15 @@ function stop() {
   });
 }
 
-// Every minute: send any replies waiting on the desk; refresh the inbox
+// Every 3 minutes: send any replies waiting on the desk; refresh the inbox
 // after sending, or every 5 minutes.
 function tick() {
+  // Check the desk every 3 minutes, not every minute (Kai, 9 Dec 2026: keep
+  // Supabase on the free plan; each check is a request and a log line).
+  var props = PropertiesService.getScriptProperties();
+  var checked = Number(props.getProperty("lastCheck") || 0);
+  if (Date.now() - checked < 2.5 * 60 * 1000) return;
+  props.setProperty("lastCheck", String(Date.now()));
   if (typeof MODE !== "undefined" && MODE === "context") return contextTick();
   var sent = 0;
   try {
@@ -192,7 +198,6 @@ function tick() {
   } catch (e) {
     // Needs the Hub's Lana update (0305); nothing to do without it.
   }
-  var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty("lastSync") || 0);
   if (sent > 0 || Date.now() - last > 4.5 * 60 * 1000) sync();
 }
@@ -203,6 +208,8 @@ function sync() {
     post({ p_emails: emails(), p_events: events() });
     PropertiesService.getScriptProperties().setProperty("lastSync", String(Date.now()));
   } catch (e) {
+    // Try again in 5 minutes, not every minute.
+    PropertiesService.getScriptProperties().setProperty("lastSync", String(Date.now()));
     post({ p_error: String(e && e.message ? e.message : e) });
     throw e;
   }

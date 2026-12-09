@@ -246,7 +246,7 @@ export function Desk({
     check();
     const id = setInterval(() => {
       if (document.visibilityState === "visible") check();
-    }, 30_000);
+    }, 180_000);
     return () => clearInterval(id);
   }, [supabase, reading]);
   // Meetings still to come, soonest first, for "Add to agenda".
@@ -304,12 +304,13 @@ export function Desk({
         (foundChat?.id === reading.id ? foundChat : undefined))
       : undefined;
 
-  // Landing page cookie + fresh data every minute while the tab is open.
+  // Landing page cookie + fresh data every 3 minutes while the tab is open
+  // (was every minute; Kai, 9 Dec 2026: keep Supabase on the free plan).
   useEffect(() => {
     document.cookie = DESK_COOKIE;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
-    }, 60_000);
+    }, 180_000);
     return () => clearInterval(id);
   }, [router]);
 
@@ -548,8 +549,8 @@ export function Desk({
     } else {
       setToast(
         mode === "archive"
-          ? "Archived. Gmail catches up within a minute."
-          : "Marked as read. Gmail catches up within a minute.",
+          ? "Archived. Gmail catches up within a few minutes."
+          : "Marked as read. Gmail catches up within a few minutes.",
       );
     }
   }

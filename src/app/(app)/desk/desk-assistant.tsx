@@ -154,12 +154,12 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
     let stop = false;
     const t = setInterval(async () => {
       if (stop) return;
-      if (Date.now() - started > 180_000) {
+      if (Date.now() - started > 360_000) {
         setSlow(true);
         clearInterval(t);
         return;
       }
-      // Extra inboxes (0307) answer too: wait for them, but not past 90 s.
+      // Extra inboxes (0307) answer too: wait for them, but not past 4 min.
       const full = await supabase
         .from("desk_lookups")
         .select("status, context_wanted, context_done")
@@ -177,7 +177,7 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
       const extras =
         !full.data ||
         full.data.context_done >= full.data.context_wanted ||
-        Date.now() - started > 90_000;
+        Date.now() - started > 240_000;
       if (
         data &&
         (data.status === "done" || data.status === "error") &&
@@ -244,7 +244,7 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
         }));
       else if (data.status === "taken")
         setEvSend((e) => ({ ...e, status: "sending" }));
-      else if (Date.now() - started > 150_000)
+      else if (Date.now() - started > 330_000)
         setEvSend((e) => ({ ...e, slow: true }));
     }, 4000);
     return () => clearInterval(t);
@@ -505,7 +505,7 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                         <p className="flex items-center gap-2 text-xs text-stone-500">
                           <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
                           Searching all your Gmail too. The answer updates in a
-                          minute or two.
+                          few minutes.
                         </p>
                       )}
                       {latest && slow && (
@@ -755,7 +755,7 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                               ) : evSend.slow ? (
                                 "Your Gmail connection hasn't picked it up yet. Click Setup at the top of the desk to see what to fix, and it'll go out after that."
                               ) : (
-                                "Your desk script is adding it to Google Calendar (up to a minute)…"
+                                "Your desk script is adding it to Google Calendar (up to 3 minutes)…"
                               )}
                             </p>
                           )}

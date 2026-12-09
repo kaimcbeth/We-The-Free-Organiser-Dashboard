@@ -623,8 +623,8 @@ function EmailReply({ email }: { email: DeskEmail }) {
           <p className="flex flex-wrap items-center gap-2 text-stone-600">
             <span className="h-2 w-2 animate-pulse rounded-full bg-pink" />
             {sent.mode === "draft" || sent.mode === "forward_draft"
-              ? "Saving it in your Gmail drafts (within a minute)…"
-              : "Sending from your Gmail (within a minute)…"}
+              ? "Saving it in your Gmail drafts (within 3 minutes)…"
+              : "Sending from your Gmail (within 3 minutes)…"}
             {!state?.taken && (
               <button
                 type="button"
