@@ -991,12 +991,12 @@ function ChatComposer({
     setTimeout(() => changeBox.current?.focus(), 50);
   }
   const hint = ghost
-    ? "Tab or Space uses the suggestion, Enter sends"
+    ? "Tab or Space uses the suggestion, Ctrl+Enter or ⌘+Enter sends"
     : based
       ? "Change it to ask the AI for changes"
       : noSuggest && noSuggest === lastId && !text
         ? "No suggested reply right now"
-        : "Enter sends, Write it turns your note into a message";
+        : "Ctrl+Enter or ⌘+Enter sends, Write it turns your note into a message";
   return (
     <div className="shrink-0 space-y-2 border-t border-stone-100 p-2">
       {draft === null ? (
@@ -1092,8 +1092,10 @@ function ChatComposer({
                 e.preventDefault();
                 onWrite(text);
               } else if (
+                // Only Cmd/Ctrl+Enter sends; plain Enter is a new line
+                // (Kai, 9 Dec 2026).
                 e.key === "Enter" &&
-                (!e.shiftKey || e.metaKey || e.ctrlKey)
+                (e.metaKey || e.ctrlKey)
               ) {
                 e.preventDefault();
                 onSend();

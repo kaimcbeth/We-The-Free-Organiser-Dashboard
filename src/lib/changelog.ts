@@ -55,6 +55,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "regional_lead",
+        text: "In desk chats, Enter now starts a new line. Press Ctrl+Enter (or ⌘+Enter on a Mac) to send.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: send photos in chat replies. Use the paperclip, paste a photo into the reply box, or drag it onto the chat (up to 4 at a time). Your computer sends them through Beeper.",
       },
       {
