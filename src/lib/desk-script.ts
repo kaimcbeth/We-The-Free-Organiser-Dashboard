@@ -13,7 +13,10 @@ export const DESK_SCRIPT_VERSION = "2026-12-09b";
 // Google by themselves. Running start claims the desk link (0306
 // desk_claim_script): the token changes, so any other copy stops at its next
 // run (desk_script_alive) and deletes its own triggers.
-export const DESK_SITE = "https://wtf-movement-hub.vercel.app";
+// The personal desk (NEXT_PUBLIC_DESK_MODE=personal) serves the same script
+// from its own address (NEXT_PUBLIC_SITE_URL).
+export const DESK_SITE =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://wtf-movement-hub.vercel.app";
 
 export function deskScript({
   url,
@@ -28,13 +31,13 @@ export function deskScript({
   // shows on the desk.
   context?: boolean;
 }) {
-  return `// Movement Hub: My Desk${context ? " (extra inbox for Lana)" : ""}
+  return `// ${process.env.NEXT_PUBLIC_DESK_MODE === "personal" ? "My Desk" : "Movement Hub: My Desk"}${context ? " (extra inbox for Lana)" : ""}
 // Paste this once. It keeps itself up to date, so you never paste it again.
 ${
   context
     ? `// It lets Lana search this Gmail account when you ask her something.
 // Nothing from it shows on your desk, and it never sends anything.`
-    : `// It sends your unread inbox and calendar to your desk in the Hub and sends
+    : `// It sends your unread inbox and calendar to your desk${process.env.NEXT_PUBLIC_DESK_MODE === "personal" ? "" : " in the Hub"} and sends
 // the replies you write there from your Gmail. Only you can see them.`
 }
 // To switch it on: on the left, click the + next to Services, click Gmail API,

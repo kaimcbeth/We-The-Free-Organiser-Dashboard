@@ -9,6 +9,7 @@ export type Who = {
   first: string;
   intro: string;
   tags: Record<string, string>;
+  personal?: boolean;
 };
 
 const ROLE: Record<string, string> = {
@@ -56,5 +57,19 @@ export async function whoIs(db: Db, userId: string): Promise<Who> {
       team: "the We The Free staff team",
       local: city ? `${first}'s local ${city} team` : `${first}'s local team`,
     },
+  };
+}
+
+// The personal desk (0309, Kai 9 Dec 2026: "my personal accounts - no WTF
+// branding"): friends, family and everyday life, nothing about We The Free.
+export function personalWho(fullName: string | null | undefined): Who {
+  const name = String(fullName ?? "").trim() || "the user";
+  const first = name.split(/\s+/)[0];
+  return {
+    name,
+    first,
+    intro: `${name}, in their personal life (these are ${first}'s personal email and chats with friends, family and everyday contacts, not work)`,
+    tags: { local: `someone from ${first}'s personal life` },
+    personal: true,
   };
 }

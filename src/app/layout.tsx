@@ -5,17 +5,45 @@ import "./globals.css";
 import { TestAccountBar } from "@/components/test-account-bar";
 import { AuthFromLink } from "@/components/auth-from-link";
 import { UsageTracker } from "@/components/usage-tracker";
+import { PERSONAL } from "@/lib/desk";
 
-export const metadata: Metadata = {
-  title: "Movement Hub",
-  description:
-    "We The Free Movement Hub: events, attendance and actions for our communities",
-  appleWebApp: {
-    capable: true,
-    title: "Movement Hub",
-    statusBarStyle: "default",
-  },
-};
+// The personal desk (NEXT_PUBLIC_DESK_MODE=personal) carries no Hub name or
+// logo. The icons used to be app/favicon.ico, app/icon.png and
+// app/apple-icon.png (now in public/).
+export const metadata: Metadata = PERSONAL
+  ? {
+      title: "My Desk",
+      description: "Email and chats in one place",
+      icons: {
+        icon: [
+          { url: "/desk-favicon.ico", sizes: "any" },
+          { url: "/desk-icon.svg", type: "image/svg+xml" },
+        ],
+        apple: "/desk-icon.png",
+      },
+      appleWebApp: {
+        capable: true,
+        title: "My Desk",
+        statusBarStyle: "default",
+      },
+    }
+  : {
+      title: "Movement Hub",
+      description:
+        "We The Free Movement Hub: events, attendance and actions for our communities",
+      icons: {
+        icon: [
+          { url: "/favicon.ico", sizes: "any" },
+          { url: "/brand/app-icon.png", type: "image/png" },
+        ],
+        apple: "/brand/app-apple-icon.png",
+      },
+      appleWebApp: {
+        capable: true,
+        title: "Movement Hub",
+        statusBarStyle: "default",
+      },
+    };
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -31,9 +59,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthFromLink />
-        <UsageTracker />
+        {!PERSONAL && <UsageTracker />}
         {children}
-        <TestAccountBar />
+        {!PERSONAL && <TestAccountBar />}
       </body>
     </html>
   );

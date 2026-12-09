@@ -11,7 +11,7 @@
 //   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-09a";
+var VERSION = "2026-12-09b";
 var STARTED = Date.now();
 function elapsed() {
   return Date.now() - STARTED;
@@ -305,6 +305,20 @@ function main() {
   }
   hub("beeper_status", { p_token: config.link, p_ok: true, p_error: null });
 
+  // The same person's personal desk (0309, Kai 9 Dec 2026): every chat goes
+  // to it too, under its own link code, and it sorts them itself.
+  var extra = [];
+  try {
+    extra = hub("beeper_extra_links", { p_token: config.link }) || [];
+  } catch (e) {}
+  extra.forEach(function (l) {
+    try {
+      hub("beeper_status", { p_token: l, p_ok: true, p_error: null });
+    } catch (e) {}
+  });
+  // Which link the messages being read now belong to (for their photos).
+  var curLink = config.link;
+
   // Reactions as [{key: "😂", n: 5}] (custom emoji pictures are left off).
   var reactionsOf = function (m) {
     var counts = {};
@@ -348,7 +362,7 @@ function main() {
       reactions: reactionsOf(m),
       attachments: (m.attachments || []).map(function (a, idx) {
         if (a.type === "img" && !a.isVoiceNote)
-          photos.push({ chatID: chatID, id: m.id, idx: idx, a: a });
+          photos.push({ chatID: chatID, id: m.id, idx: idx, a: a, link: curLink });
         return {
           type: a.type,
           name: a.fileName || null,
@@ -415,8 +429,9 @@ function main() {
       }
     });
     (res.want || []).forEach(function (chatID) {
-      if (fetched[chatID] && Date.now() - fetched[chatID] < 20000) return;
-      fetched[chatID] = Date.now();
+      var fk = curLink + "|" + chatID;
+      if (fetched[fk] && Date.now() - fetched[fk] < 20000) return;
+      fetched[fk] = Date.now();
       var names = namesFor(chatID, pending);
       try {
         var page = beeper("GET", "/v1/chats/" + encodeURIComponent(chatID) + "/messages");
@@ -455,14 +470,15 @@ function main() {
         }
       } catch (e) {}
       try {
-        hub("beeper_history_done", { p_token: config.link, p_chat: h.chat });
+        hub("beeper_history_done", { p_token: curLink, p_chat: h.chat });
       } catch (e) {}
     });
   };
 
-  var sync = function (pending) {
+  var sync = function (pending, link) {
+    curLink = link || config.link;
     for (var round = 0; round < 4; round++) {
-      pending.p_token = config.link;
+      pending.p_token = curLink;
       pending.p_version = VERSION;
       var res = hub("beeper_sync", pending);
       pending = { p_chats: [], p_messages: [], p_sent: [] };
@@ -474,6 +490,12 @@ function main() {
   };
 
   var leftover = sync({ p_chats: chats, p_messages: [], p_sent: [] });
+  var extraLeft = {};
+  extra.forEach(function (l) {
+    try {
+      extraLeft[l] = sync({ p_chats: chats, p_messages: [], p_sent: [] }, l);
+    } catch (e) {}
+  });
 
   // Photos: a small copy of each (shrunk here with macOS's sips) so they
   // show in the Hub. Just-opened chats come first; as many as fit in the
@@ -487,7 +509,7 @@ function main() {
     var keys = Object.keys(done);
     for (var i = 0; i < photos.length && elapsed() < 40000; i++) {
       var ph = photos[i];
-      var key = ph.chatID + "|" + ph.id + "|" + ph.idx;
+      var key = (ph.link === config.link ? "" : ph.link.slice(0, 8) + "|") + ph.chatID + "|" + ph.id + "|" + ph.idx;
       if (done[key]) continue;
       var data = shrink(ph.a, auth);
       done[key] = 1; // sent, or couldn't open it: don't try every run
@@ -495,7 +517,7 @@ function main() {
       if (!data) continue;
       try {
         hub("beeper_save_media", {
-          p_token: config.link,
+          p_token: ph.link,
           p_media: [{ chatID: ph.chatID, id: ph.id, idx: ph.idx, mime: "image/jpeg", data: data }],
         });
       } catch (e) {
@@ -529,6 +551,11 @@ function main() {
     delay(3);
     try {
       leftover = sync(leftover);
+      extra.forEach(function (l) {
+        try {
+          extraLeft[l] = sync(extraLeft[l] || { p_chats: [], p_messages: [], p_sent: [] }, l);
+        } catch (e) {}
+      });
       if (photos.length) sendPhotos();
     } catch (e) {
       break;

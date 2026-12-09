@@ -43,8 +43,24 @@ const HOME_HOST = "wtf-movement-hub.vercel.app";
 // redirect (no CORS on it) or don't need a login: leave them where they are.
 const STAY_ON_OLD_HOST = ["/resources/movie-player.html", "/calendar"];
 
+// The personal desk (NEXT_PUBLIC_DESK_MODE=personal, Vercel project
+// kai-desk): only the desk, its login and what the desk script and the
+// Mac helper fetch. "/" shows the desk; anything else goes back to it.
+const PERSONAL = process.env.NEXT_PUBLIC_DESK_MODE === "personal";
+const PERSONAL_PATHS = ["/login", "/auth", "/desk-script", "/beeper"];
+
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (
+    PERSONAL &&
+    path !== "/" &&
+    !PERSONAL_PATHS.some((p) => path === p || path.startsWith(p + "/"))
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
   if (
     (request.headers.get("host") ?? request.nextUrl.hostname).split(":")[0] ===
       OLD_HOST &&
@@ -84,6 +100,24 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  if (PERSONAL) {
+    if (!user && path === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    if (path === "/") {
+      const rewrite = NextResponse.rewrite(
+        new URL("/personal-desk", request.url),
+        { request },
+      );
+      response.cookies.getAll().forEach((c) => rewrite.cookies.set(c));
+      return rewrite;
+    }
+    return response;
+  }
 
   const isPublic = PUBLIC_PATHS.some(
     (p) => path === p || path.startsWith(p + "/"),

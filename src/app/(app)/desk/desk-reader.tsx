@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { PERSONAL } from "@/lib/desk";
 import { AddressInput } from "./address-input";
 import { ago, chatText } from "@/lib/beeper";
 import type { DeskChat, DeskEmail } from "./desk";
@@ -1249,12 +1250,16 @@ const KEPT = new Set(["organiser", "local", "team"]);
 
 type Member = { id: string; name: string };
 
-const TAG_NAMES: Record<string, string> = {
-  organiser: "Regional organiser",
-  local: "Local community",
-  team: "WTF team",
-  other: "Not relevant",
-};
+// The personal desk (0309) has two: Personal (kept as 'local') and Not
+// personal ('other').
+const TAG_NAMES: Record<string, string> = PERSONAL
+  ? { local: "Personal", other: "Not personal" }
+  : {
+      organiser: "Regional organiser",
+      local: "Local community",
+      team: "WTF team",
+      other: "Not relevant",
+    };
 
 // The chat's category as a quiet drop-down: click it to sort the chat again
 // (Kai, 7 Dec 2026: "marked this chat as the wrong category").
@@ -1338,19 +1343,28 @@ export function ChatTagPicker({
             To sort
           </option>
         )}
-        <optgroup label="Regional organiser">
-          <option value="organiser:">
-            Regional organiser (community not set)
-          </option>
-          {teams.map((t) => (
-            <option key={t.id} value={`organiser:${t.id}`}>
-              Regional organiser · {t.name}
-            </option>
-          ))}
-        </optgroup>
-        <option value="local">Local community</option>
-        <option value="team">WTF team</option>
-        <option value="other">Not relevant</option>
+        {PERSONAL ? (
+          <>
+            <option value="local">Personal</option>
+            <option value="other">Not personal</option>
+          </>
+        ) : (
+          <>
+            <optgroup label="Regional organiser">
+              <option value="organiser:">
+                Regional organiser (community not set)
+              </option>
+              {teams.map((t) => (
+                <option key={t.id} value={`organiser:${t.id}`}>
+                  Regional organiser · {t.name}
+                </option>
+              ))}
+            </optgroup>
+            <option value="local">Local community</option>
+            <option value="team">WTF team</option>
+            <option value="other">Not relevant</option>
+          </>
+        )}
       </select>
     </label>
   );
@@ -1375,30 +1389,61 @@ function SortChat({
     <div className="shrink-0 space-y-1.5 border-b border-stone-100 bg-amber-50/60 px-4 py-2">
       <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
         <span className="mr-0.5 shrink-0 whitespace-nowrap text-xs font-medium text-stone-600">
-          Sort:
+          {PERSONAL ? "Is this chat personal?" : "Sort:"}
         </span>
-        <button
-          type="button"
-          onClick={() =>
-            teams.length ? setPicking(!picking) : onSort("organiser")
-          }
-          className={picking ? `${btn} border-navy bg-navy text-white` : btn}
-        >
-          Regional organiser
-        </button>
-        <button type="button" onClick={() => onSort("local")} className={btn}>
-          Local community
-        </button>
-        <button type="button" onClick={() => onSort("team")} className={btn}>
-          WTF team
-        </button>
-        <button
-          type="button"
-          onClick={() => onSort("other")}
-          className="shrink-0 whitespace-nowrap px-1.5 py-1 text-xs text-stone-500 hover:text-navy"
-        >
-          Not relevant
-        </button>
+        {PERSONAL ? (
+          <>
+            <button
+              type="button"
+              onClick={() => onSort("local")}
+              className={btn}
+            >
+              Personal
+            </button>
+            <button
+              type="button"
+              onClick={() => onSort("other")}
+              className="shrink-0 whitespace-nowrap px-1.5 py-1 text-xs text-stone-500 hover:text-navy"
+            >
+              Not personal
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                teams.length ? setPicking(!picking) : onSort("organiser")
+              }
+              className={
+                picking ? `${btn} border-navy bg-navy text-white` : btn
+              }
+            >
+              Regional organiser
+            </button>
+            <button
+              type="button"
+              onClick={() => onSort("local")}
+              className={btn}
+            >
+              Local community
+            </button>
+            <button
+              type="button"
+              onClick={() => onSort("team")}
+              className={btn}
+            >
+              WTF team
+            </button>
+            <button
+              type="button"
+              onClick={() => onSort("other")}
+              className="shrink-0 whitespace-nowrap px-1.5 py-1 text-xs text-stone-500 hover:text-navy"
+            >
+              Not relevant
+            </button>
+          </>
+        )}
       </div>
       {picking && (
         <div className="flex flex-wrap items-center gap-2">
@@ -2124,9 +2169,13 @@ export function ChatReader({
                   : "isn't set up"}
                 . They&apos;ll go out on their own once it&apos;s back; check
                 Beeper is open on your computer, or{" "}
-                <a href="/chats?setup=1" className="font-semibold underline">
-                  set it up again
-                </a>
+                {PERSONAL ? (
+                  "restart your Mac"
+                ) : (
+                  <a href="/chats?setup=1" className="font-semibold underline">
+                    set it up again
+                  </a>
+                )}
                 .
               </p>
             )}
@@ -2382,7 +2431,8 @@ function ChatSummary({ chatId }: { chatId: string }) {
                     month: "short",
                     year: "numeric",
                   })}
-                  , the oldest message the Hub has for this chat.
+                  , the oldest message {PERSONAL ? "the desk" : "the Hub"} has
+                  for this chat.
                 </p>
               )}
               {short && (

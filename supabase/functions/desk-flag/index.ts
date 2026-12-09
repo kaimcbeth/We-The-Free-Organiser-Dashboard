@@ -18,7 +18,7 @@
 // between runs and 30 min after a failure (0291).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { whoIs, type Who } from "./who.ts";
+import { personalWho, whoIs, type Who } from "./who.ts";
 
 type Email = {
   id: string;
@@ -212,7 +212,14 @@ Deno.serve(async (req) => {
       .from("desk_links")
       .update({ flag_run_at: new Date().toISOString() })
       .eq("user_id", item.user_id);
-    const v = await judge(key, item, now, await whoIs(supabase, item.user_id));
+    // Personal desks (0309) are judged as the person's personal life.
+    const { data: dw } = await supabase.rpc("desk_who_for", {
+      p_user: item.user_id,
+    });
+    const who = dw?.personal
+      ? personalWho(dw.name)
+      : await whoIs(supabase, item.user_id);
+    const v = await judge(key, item, now, who);
     if (!v) {
       await supabase
         .from("desk_links")

@@ -1,5 +1,6 @@
 "use client";
 
+import { PERSONAL } from "@/lib/desk";
 import { useEffect, useState, type ReactNode } from "react";
 
 // A short animated walkthrough of updating the desk script (Kai, 8 Dec 2026:
@@ -10,11 +11,11 @@ import { useEffect, useState, type ReactNode } from "react";
 const SCENES = [
   {
     title: "Open your existing project",
-    text: "Go to script.google.com and open Movement Hub Desk. Don't make a new project.",
+    text: "Go to script.google.com and open your desk project. Don't make a new project.",
   },
   {
     title: "Copy the newest script",
-    text: "Back in the Hub, press Copy the script.",
+    text: "Back on the desk, press Copy the script.",
   },
   {
     title: "Paste over the old code",
@@ -142,7 +143,7 @@ function Projects() {
           <span className="grid h-5 w-5 place-items-center rounded bg-[#4285f4] text-[9px] font-bold text-white">
             {"</>"}
           </span>
-          <b>Movement Hub Desk</b>
+          <b>{PERSONAL ? "My Desk" : "Movement Hub Desk"}</b>
           <span className="ml-auto text-[10px] text-stone-400">Open this</span>
         </div>
         <div className="mt-1.5 flex items-center gap-2 px-2 py-1.5 text-xs text-stone-400">
@@ -287,7 +288,9 @@ function Editor({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-stone-100 px-2 py-1 text-[10px] text-stone-600">
-        <b className="text-stone-800">Movement Hub Desk</b>
+        <b className="text-stone-800">
+          {PERSONAL ? "My Desk" : "Movement Hub Desk"}
+        </b>
         <span className="text-stone-400">Code.gs</span>
         {toolbar && (
           <span className="ml-auto flex items-center gap-1.5">

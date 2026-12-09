@@ -32,8 +32,8 @@
 // {email: {msg, instruction, forward: "to"}} writes a note for a forward.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { whoIs, type Who } from "./who.ts";
-import { linksText } from "./links.ts";
+import { personalWho, whoIs, type Who } from "./who.ts";
+import { linksText as hubLinks } from "./links.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -252,8 +252,8 @@ async function ask(
   return text.slice(0, 8000);
 }
 
-const rules = (K: string) =>
-  `Usually one or two short sentences, like a real text, but answer every question in their latest message (a few short sentences if there are several). Where something they ask for isn't in the links you were given or the Hub, say so plainly (e.g. "those aren't in the Hub yet, I'll send them through") rather than skipping it. Always finish the message. Australian spelling. No em dashes. Don't promise things, dates or money ${K} hasn't already agreed to; if it needs ${K}'s decision, acknowledge and say ${K} will get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
+const rules = (K: string, personal = false) =>
+  `Usually one or two short sentences, like a real text, but answer every question in their latest message (a few short sentences if there are several). ${personal ? `Where you don't know something they ask, say ${K} will check or get back to them` : `Where something they ask for isn't in the links you were given or the Hub, say so plainly (e.g. "those aren't in the Hub yet, I'll send them through")`} rather than skipping it. Always finish the message. Australian spelling. No em dashes. Don't promise things, dates or money ${K} hasn't already agreed to; if it needs ${K}'s decision, acknowledge and say ${K} will get back to them. Don't invent facts. Reply with only the message text, nothing else. If no reply is needed (e.g. the conversation has naturally ended), reply with exactly: NONE`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -271,18 +271,30 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "Not set up." }, 500);
 
-    const { data: allowed } = await asUser
-      .from("organisers")
-      .select("id")
-      .eq("id", user.id)
-      .or(
-        "access.in.(god,community_manager,regional_lead),lead_region_id.not.is.null",
-      )
-      .maybeSingle();
+    // v16 (0309): personal desks too, written as the person in their
+    // personal life, with no Hub links or WTF context.
+    const { data: dw, error: dwError } = await asUser.rpc("desk_who");
+    let allowed = !!dw?.allowed;
+    if (dwError) {
+      // Before 0309.
+      const { data } = await asUser
+        .from("organisers")
+        .select("id")
+        .eq("id", user.id)
+        .or(
+          "access.in.(god,community_manager,regional_lead),lead_region_id.not.is.null",
+        )
+        .maybeSingle();
+      allowed = !!data;
+    }
     if (!allowed) return json({ error: "Not allowed." }, 403);
-    const who: Who = await whoIs(asUser, user.id);
+    const who: Who = dw?.personal
+      ? personalWho(dw.name)
+      : await whoIs(asUser, user.id);
     const K = who.first;
-    const RULES = rules(K);
+    const RULES = rules(K, !!who.personal);
+    const linksText: typeof hubLinks = (...args) =>
+      who.personal ? Promise.resolve("") : hubLinks(...args);
 
     const body = await req.json();
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { PERSONAL } from "@/lib/desk";
 import { TaskDoneBox } from "@/components/task-done-box";
 import { MoveTask } from "@/components/move-task";
 import { dismissTask } from "@/app/actions";
@@ -686,14 +687,19 @@ export function Desk({
                     : `checked ${ago(beeper.lastSeenAt, now)}${beeper.newestAt ? ` · newest message ${ago(beeper.newestAt, now)}` : ""}`
               }
             />
-            {!chatsLive && (
-              <Link
-                href="/chats?setup=1"
-                className="font-medium text-pink-ink hover:underline"
-              >
-                Reconnect chats
-              </Link>
-            )}
+            {!chatsLive &&
+              (PERSONAL ? (
+                <span className="font-medium text-pink-ink">
+                  Open Beeper on your Mac
+                </span>
+              ) : (
+                <Link
+                  href="/chats?setup=1"
+                  className="font-medium text-pink-ink hover:underline"
+                >
+                  Reconnect chats
+                </Link>
+              ))}
             {failedChats.length > 0 && (
               <button
                 type="button"
@@ -792,7 +798,9 @@ export function Desk({
 
         {/* Top row of tiles removed (Kai, 7 Dec 2026: "Ditch this whole
             row"). Pressing items still show a pink dot in their lists. */}
-        <div className="grid shrink-0 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-4">
+        <div
+          className={`grid shrink-0 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:shrink ${PERSONAL ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
+        >
           <Card
             icon={<CalendarIcon />}
             tint="bg-cyan/15 text-cyan-800"
@@ -866,105 +874,107 @@ export function Desk({
             </Scroll>
           </Card>
 
-          <Card
-            icon={<CheckIcon />}
-            tint="bg-yellow/40 text-navy"
-            title="Actions"
-            count={openActions.length}
-            note={overdue ? `${overdue} overdue` : undefined}
-            more={{ href: "/tasks", label: "See all" }}
-            search={{
-              value: find.actions,
-              onChange: setFindFor("actions"),
-              placeholder: "Search your actions",
-            }}
-          >
-            <Scroll>
-              {addRegionId && (
-                <QuickAddAction
-                  regionId={addRegionId}
-                  tz={tz}
-                  onAdded={(msg) => {
-                    setToast(msg);
-                    router.refresh();
-                  }}
-                />
-              )}
-              {find.actions && showActions.length === 0 && (
-                <Empty>No actions match.</Empty>
-              )}
-              {!find.actions && openActions.length === 0 && (
-                <Empty>Nothing due this week.</Empty>
-              )}
-              <ul className="space-y-1">
-                {showActions.map((a) => {
-                  const chip = dueChip(a.dueAt, now);
-                  return (
-                    <li
-                      key={a.id}
-                      className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-stone-50"
-                    >
-                      <TaskDoneBox
-                        taskId={a.id}
-                        initialDone={false}
-                        onChange={(d) => {
-                          if (d)
-                            setTimeout(
-                              () => setDone((s) => new Set(s).add(a.id)),
-                              600,
-                            );
-                        }}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-snug">{a.title}</p>
-                        {a.detail && (
-                          <p className="text-xs leading-snug text-stone-500">
-                            {a.detail}
-                          </p>
-                        )}
-                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
-                          <span
-                            className={`rounded-full px-2 py-px font-semibold ${chip.cls}`}
-                          >
-                            {chip.text}
-                          </span>
-                          {a.where && <span>{a.where}</span>}
-                          {a.minutes && <span>· ~{a.minutes} min</span>}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
-                        <AgendaMenu
-                          meetings={comingMeetings}
-                          tz={tz}
-                          suggestion={a.title}
-                          from={{
-                            source: `action:${a.id}`,
-                            label: "an action",
-                          }}
-                          onAdd={addToAgenda}
-                        />
-                        <MoveTask
+          {!PERSONAL && (
+            <Card
+              icon={<CheckIcon />}
+              tint="bg-yellow/40 text-navy"
+              title="Actions"
+              count={openActions.length}
+              note={overdue ? `${overdue} overdue` : undefined}
+              more={{ href: "/tasks", label: "See all" }}
+              search={{
+                value: find.actions,
+                onChange: setFindFor("actions"),
+                placeholder: "Search your actions",
+              }}
+            >
+              <Scroll>
+                {addRegionId && (
+                  <QuickAddAction
+                    regionId={addRegionId}
+                    tz={tz}
+                    onAdded={(msg) => {
+                      setToast(msg);
+                      router.refresh();
+                    }}
+                  />
+                )}
+                {find.actions && showActions.length === 0 && (
+                  <Empty>No actions match.</Empty>
+                )}
+                {!find.actions && openActions.length === 0 && (
+                  <Empty>Nothing due this week.</Empty>
+                )}
+                <ul className="space-y-1">
+                  {showActions.map((a) => {
+                    const chip = dueChip(a.dueAt, now);
+                    return (
+                      <li
+                        key={a.id}
+                        className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-stone-50"
+                      >
+                        <TaskDoneBox
                           taskId={a.id}
-                          tz={tz}
-                          eventAt={null}
-                          onMoved={() => {
-                            setDone((s) => new Set(s).add(a.id));
-                            setToast("Moved. It comes back that morning.");
+                          initialDone={false}
+                          onChange={(d) => {
+                            if (d)
+                              setTimeout(
+                                () => setDone((s) => new Set(s).add(a.id)),
+                                600,
+                              );
                           }}
                         />
-                        <IconButton
-                          label="Remove this action"
-                          onClick={() => removeAction(a.id)}
-                        >
-                          <XIcon />
-                        </IconButton>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Scroll>
-          </Card>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm leading-snug">{a.title}</p>
+                          {a.detail && (
+                            <p className="text-xs leading-snug text-stone-500">
+                              {a.detail}
+                            </p>
+                          )}
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
+                            <span
+                              className={`rounded-full px-2 py-px font-semibold ${chip.cls}`}
+                            >
+                              {chip.text}
+                            </span>
+                            {a.where && <span>{a.where}</span>}
+                            {a.minutes && <span>· ~{a.minutes} min</span>}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                          <AgendaMenu
+                            meetings={comingMeetings}
+                            tz={tz}
+                            suggestion={a.title}
+                            from={{
+                              source: `action:${a.id}`,
+                              label: "an action",
+                            }}
+                            onAdd={addToAgenda}
+                          />
+                          <MoveTask
+                            taskId={a.id}
+                            tz={tz}
+                            eventAt={null}
+                            onMoved={() => {
+                              setDone((s) => new Set(s).add(a.id));
+                              setToast("Moved. It comes back that morning.");
+                            }}
+                          />
+                          <IconButton
+                            label="Remove this action"
+                            onClick={() => removeAction(a.id)}
+                          >
+                            <XIcon />
+                          </IconButton>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Scroll>
+            </Card>
+          )}
 
           <Card
             icon={<MailIcon />}
@@ -1093,7 +1103,7 @@ export function Desk({
             title="Chats"
             count={keptChats.length}
             progress={{ done: chatsDone, total: chatsDone + keptChats.length }}
-            more={{ href: "/chats", label: "Open" }}
+            more={PERSONAL ? undefined : { href: "/chats", label: "Open" }}
             search={{
               value: find.chats,
               onChange: setFindFor("chats"),
@@ -1101,7 +1111,13 @@ export function Desk({
             }}
           >
             <Scroll>
-              {!beeper && <Empty>Connect Beeper on the Chats page.</Empty>}
+              {!beeper && (
+                <Empty>
+                  {PERSONAL
+                    ? "Your chats show here once Beeper is running on your Mac."
+                    : "Connect Beeper on the Chats page."}
+                </Empty>
+              )}
               {find.chats &&
                 showKept.length +
                   showReplied.length +
@@ -1163,7 +1179,8 @@ export function Desk({
                   open={!!find.chats || undefined}
                 >
                   <summary className="cursor-pointer text-xs font-semibold text-stone-500 hover:text-navy">
-                    Not relevant ({showOther.length})
+                    {PERSONAL ? "Not personal" : "Not relevant"} (
+                    {showOther.length})
                   </summary>
                   <ul className="mt-1 space-y-1">
                     {showOther.map((c) => (
@@ -1294,7 +1311,7 @@ export function Desk({
           />
         </Modal>
       )}
-      <DeskAssistant tz={tz} />
+      {!PERSONAL && <DeskAssistant tz={tz} />}
       {voice && (
         <Modal onClose={() => setVoice(false)}>
           <VoiceMenu />
@@ -1848,6 +1865,16 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  // The personal desk opens Google's script page in the personal account
+  // (authuser), so it isn't made in the work Gmail by mistake.
+  const [me, setMe] = useState("");
+  useEffect(() => {
+    if (!PERSONAL) return;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setMe(data.session?.user.email ?? ""));
+  }, [supabase]);
+  const newProject = `https://script.google.com/home/projects/create${me ? `?authuser=${encodeURIComponent(me)}` : ""}`;
 
   const script = token
     ? deskScript({
@@ -1876,7 +1903,7 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
   async function disconnect() {
     if (
       !confirm(
-        "Disconnect? This forgets your email and calendar in the Hub, and the script in Google switches itself off.",
+        `Disconnect? This forgets your email and calendar ${PERSONAL ? "on the desk" : "in the Hub"}, and the script in Google switches itself off.`,
       )
     )
       return;
@@ -2015,15 +2042,25 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
                 <>
                   Click{" "}
                   <a
-                    href="https://script.google.com/home/projects/create"
+                    href={newProject}
                     target="_blank"
                     rel="noreferrer"
                     className="underline"
                   >
                     this link
                   </a>{" "}
-                  while signed in to the Gmail you want on the desk. Google
-                  opens a new script page.
+                  {PERSONAL && me ? (
+                    <>
+                      . It opens a new script page in <b>{me}</b>. If Google
+                      shows a different account, switch to {me} first (your
+                      picture, top right).
+                    </>
+                  ) : (
+                    <>
+                      while signed in to the Gmail you want on the desk. Google
+                      opens a new script page.
+                    </>
+                  )}
                 </>
               }
             />
@@ -2093,7 +2130,7 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         </details>
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
-      {connected && <ExtraInboxes now={now} />}
+      {connected && !PERSONAL && <ExtraInboxes now={now} />}
     </section>
   );
 }

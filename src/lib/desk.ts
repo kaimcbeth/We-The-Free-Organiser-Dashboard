@@ -17,3 +17,11 @@ export function showDeskTab(o: DeskPerson) {
     ["god", "community_manager", "regional_lead"].includes(o.role ?? o.access)
   );
 }
+
+// Kai's personal desk (9 Dec 2026: "a version of my desk … for my personal
+// accounts, no WTF branding"): the same app deployed a second time on Vercel
+// (project kai-desk) with NEXT_PUBLIC_DESK_MODE=personal. It signs in as his
+// personal Google account (its own Supabase user, so its email and calendar
+// stay apart from the Hub's), shows only the desk, and sorts chats into
+// Personal / Not personal. See 0309_personal_desk.sql.
+export const PERSONAL = process.env.NEXT_PUBLIC_DESK_MODE === "personal";
