@@ -4,7 +4,7 @@
 // calendar to desk_sync. Every 3 minutes it sends replies written on the desk
 // (desk_outbox, 0277) from his Gmail. No Google Cloud app, no Workspace admin.
 
-export const DESK_SCRIPT_VERSION = "2026-12-09d";
+export const DESK_SCRIPT_VERSION = "2026-12-09e";
 
 // Where the loader fetches the script from (Kai, 9 Dec 2026: pasting a new
 // version into a new project every time was confusing and risked two copies
@@ -531,9 +531,41 @@ function emails() {
   var g = api();
   var out = [];
   var me = myEmail();
-  var list = g.Users.Threads.list("me", { q: "in:inbox is:unread", maxResults: 60 });
+  var list = gmailCall(function () { return g.Users.Threads.list("me", { q: "in:inbox is:unread", maxResults: 60 }); });
+  var cache = CacheService.getScriptCache();
   (list.threads || []).forEach(function (ts) {
-    var t = g.Users.Threads.get("me", ts.id, { format: "full" });
+    // A thread that hasn't changed since last time comes from the cache, so
+    // Google is only asked about new or changed threads (Gmail allows a
+    // limited amount a minute).
+    var key = "t:" + ts.id + ":" + ts.historyId;
+    var kept = cache.get(key);
+    if (kept) {
+      if (kept !== "-") out.push(JSON.parse(kept));
+      return;
+    }
+    var item = oneThread(g, ts.id, me);
+    var json = item ? JSON.stringify(item) : "-";
+    if (json.length < 95000) cache.put(key, json, 6 * 3600);
+    if (item) out.push(item);
+  });
+  return out;
+}
+
+// Gmail says "Quota exceeded" when asked too much in one minute: wait and
+// ask again (up to about a minute and a half in all).
+function gmailCall(fn) {
+  for (var i = 0; ; i++) {
+    try {
+      return fn();
+    } catch (e) {
+      if (i >= 3 || !/quota|rate limit|too many/i.test(String(e && e.message))) throw e;
+      Utilities.sleep(15000 * (i + 1));
+    }
+  }
+}
+
+function oneThread(g, id, me) {
+    var t = gmailCall(function () { return g.Users.Threads.get("me", id, { format: "full" }); });
     // You've already replied (from your phone, another app…): mark it read
     // and leave it off the desk.
     // Drafts don't count: only a reply that was really sent.
@@ -541,15 +573,15 @@ function emails() {
     var last = real[real.length - 1];
     if (me && last && String(hdr(last, "From")).toLowerCase().indexOf(me) >= 0) {
       markThreadRead(g, t.id, false);
-      return;
+      return null;
     }
     var unread = real.filter(function (m) { return hasLabel(m, "UNREAD"); });
-    if (!unread.length) return;
+    if (!unread.length) return null;
     var m = unread[unread.length - 1];
     var from = hdr(m, "From");
     var match = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
     var newest = parts(m);
-    out.push({
+    return {
       id: m.id,
       thread: t.id,
       fromName: match ? match[1].trim() : "",
@@ -573,9 +605,7 @@ function emails() {
           msg.html = b.html;
         return msg;
       }),
-    });
-  });
-  return out;
+    };
 }
 
 function events() {
