@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -14,8 +14,8 @@ import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
 import { VoiceMenu } from "./desk-voice";
-import { ScriptWalkthrough } from "./script-walkthrough";
 import { AllowStep, GmailStep, PasteStep, TurnOnStep } from "./script-steps";
+import { SetupWizard } from "./setup-wizard";
 import { FailedSends, WrongAccount, type OutboxItem } from "./desk-failed";
 import {
   SnoozeMenu,
@@ -1924,156 +1924,50 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
     : "https://script.google.com/home";
   const needsGmailApi = /Gmail API/i.test(link?.error ?? "");
 
-  const copyButton = (
-    <button
-      type="button"
-      onClick={copy}
-      className="rounded-lg bg-pink px-3 py-1.5 text-sm font-semibold text-white"
-    >
-      {copied ? "Copied" : "Copy the script"}
-    </button>
-  );
+  const incomplete = !token || !connected || !selfUpdating || needsGmailApi;
+  const checkIn = useCallback(() => router.refresh(), [router]);
+
+  if (incomplete)
+    return (
+      <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
+        <SetupWizard
+          needs={{
+            token: !!token,
+            fresh: !connected,
+            update: !connected || !selfUpdating,
+            gmail:
+              !connected || needsGmailApi
+                ? "needed"
+                : selfUpdating
+                  ? "no"
+                  : "maybe",
+            projectUrl,
+            newProject,
+            account: PERSONAL ? me : "",
+          }}
+          busy={busy}
+          copied={copied}
+          error={error}
+          onMake={makeToken}
+          onCopy={copy}
+          onRestart={makeToken}
+          onCheck={checkIn}
+        />
+      </section>
+    );
 
   return (
     <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
       <h2 className="font-bold">Your email and calendar</h2>
-      {connected && (
-        <p className="text-sm text-stone-600">
-          Connected{link?.account ? ` as ${link.account}` : ""}, last sent{" "}
-          {ago(link!.lastSeenAt!, now)}.
-          {selfUpdating && " It keeps itself up to date."}
-        </p>
-      )}
+      <p className="text-sm text-stone-600">
+        Connected{link?.account ? ` as ${link.account}` : ""}, last sent{" "}
+        {ago(link!.lastSeenAt!, now)}. It keeps itself up to date.
+      </p>
       {link?.error && (
         <p className="text-sm text-red-700">
-          {needsGmailApi ? (
-            <>
-              <b>Your desk can&apos;t read Gmail yet.</b> One fix, once:
-              <ol className="mt-1 list-decimal space-y-1 pl-5 text-stone-700">
-                <li>
-                  Open{" "}
-                  <a
-                    href={projectUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    your desk project
-                  </a>{" "}
-                  (it opens Google&apos;s script page in a new tab).
-                </li>
-                <li>
-                  <GmailStep />
-                </li>
-                <li>
-                  <TurnOnStep />
-                </li>
-              </ol>
-            </>
-          ) : (
-            <>
-              Something went wrong last time it checked your email ({link.error}
-              ). Try Setup → More → Start again with a new script.
-            </>
-          )}
+          Something went wrong last time it checked your email ({link.error}).
+          Try More → Start again with a new script.
         </p>
-      )}
-
-      {!token && (
-        <div className="space-y-2">
-          <p className="text-sm text-stone-600">
-            Your inbox and calendar on the desk, and replies sent from your
-            Gmail. It takes about two minutes, once.
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={makeToken}
-            className="rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {busy ? "Making it…" : "Make my script"}
-          </button>
-        </div>
-      )}
-
-      {token && !selfUpdating && connected && (
-        <div className="space-y-2 rounded-xl bg-yellow/40 p-3">
-          <p className="text-sm font-semibold text-navy">
-            One last update. After this it keeps itself up to date.
-          </p>
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
-            <li>{copyButton}</li>
-            <li>
-              <PasteStep
-                where={
-                  <>
-                    Open{" "}
-                    <a
-                      href="https://script.google.com/home"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline"
-                    >
-                      your desk project
-                    </a>{" "}
-                    (the one that&apos;s working now).
-                  </>
-                }
-              />
-            </li>
-            <li>
-              <TurnOnStep />
-            </li>
-          </ol>
-          <p className="text-xs text-stone-500">
-            Got other desk projects at script.google.com? You can delete them:
-            they stop working on their own once this one is on.
-          </p>
-        </div>
-      )}
-
-      {token && !connected && (
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-stone-700">
-          <li>{copyButton}</li>
-          <li>
-            <PasteStep
-              where={
-                <>
-                  Click{" "}
-                  <a
-                    href={newProject}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    this link
-                  </a>{" "}
-                  {PERSONAL && me ? (
-                    <>
-                      . It opens a new script page in <b>{me}</b>. If Google
-                      shows a different account, switch to {me} first (your
-                      picture, top right).
-                    </>
-                  ) : (
-                    <>
-                      while signed in to the Gmail you want on the desk. Google
-                      opens a new script page.
-                    </>
-                  )}
-                </>
-              }
-            />
-          </li>
-          <li>
-            <GmailStep />
-          </li>
-          <li>
-            <TurnOnStep />
-          </li>
-          <li>
-            <AllowStep />
-          </li>
-        </ol>
       )}
 
       {token && (
@@ -2082,7 +1976,6 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
             More
           </summary>
           <div className="mt-3 space-y-3">
-            {!connected && <ScriptWalkthrough />}
             <div className="flex flex-wrap gap-3 text-xs text-stone-500">
               {selfUpdating && (
                 <a
@@ -2129,7 +2022,7 @@ function Setup({ link, now }: { link: DeskLink | null; now: number }) {
         </details>
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
-      {connected && !PERSONAL && <ExtraInboxes now={now} />}
+      {!PERSONAL && <ExtraInboxes now={now} />}
     </section>
   );
 }

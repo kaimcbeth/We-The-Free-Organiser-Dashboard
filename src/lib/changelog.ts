@@ -59,6 +59,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "regional_lead",
+        text: "My Desk: Setup is now one step at a time, with a picture of exactly where to click on Google's page. It skips steps you've already done, and the extras only show once you're connected.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: Cmd+Enter (Ctrl+Enter on Windows) sends, in chat replies, email replies and Lana's message and invite cards. Add Shift to have it written for you instead.",
       },
       {
