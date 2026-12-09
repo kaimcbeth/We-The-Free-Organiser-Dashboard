@@ -51,7 +51,7 @@ export function SetupWizard({
   copied: boolean;
   error: string;
   onMake: () => void;
-  onCopy: () => void;
+  onCopy: () => void | Promise<void>;
   onRestart: () => void;
   onCheck: () => void;
 }) {
@@ -96,20 +96,34 @@ export function SetupWizard({
     },
     copy: {
       say: "Copy your desk script.",
-      action: copied ? (
-        <Big onClick={next}>Copied. Next</Big>
-      ) : (
-        <Big onClick={onCopy}>Copy it</Big>
+      action: (
+        <Big
+          onClick={async () => {
+            await onCopy();
+            next();
+          }}
+        >
+          Copy it
+        </Big>
       ),
     },
     open: {
-      say: needs.fresh
-        ? needs.account
-          ? `Open a new Google script page in ${needs.account}. If Google shows another account, switch to it first (your picture, top right).`
-          : "Open a new Google script page. Use the Gmail account you want on the desk."
-        : needs.projectUrl.includes("/projects/")
-          ? "Open your desk script in Google."
-          : "Open Google's script page and click your desk project.",
+      say: (
+        <>
+          {copied && (
+            <span className="mb-2 block text-sm font-semibold text-emerald-600">
+              ✓ Copied
+            </span>
+          )}
+          {needs.fresh
+            ? needs.account
+              ? `Open a new Google script page in ${needs.account}. If Google shows another account, switch to it first (your picture, top right).`
+              : "Open a new Google script page. Use the Gmail account you want on the desk."
+            : needs.projectUrl.includes("/projects/")
+              ? "Open your desk script in Google."
+              : "Open Google's script page and click your desk project."}
+        </>
+      ),
       action: (
         <a
           href={openHref}
