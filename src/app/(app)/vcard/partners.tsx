@@ -11,6 +11,7 @@ import { tillName } from "@/lib/tills";
 import { createClient } from "@/lib/supabase/client";
 import { Sheet } from "@/components/sheet";
 import { ShareLink } from "@/components/share-link";
+import { CardQrLink } from "./card-qr-link";
 
 type Statement = {
   id: string;
@@ -145,6 +146,8 @@ export function VCardPartners() {
           </div>
         </div>
       )}
+
+      <CardQrLink />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       {partners === null && !error && (

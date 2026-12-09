@@ -21,6 +21,7 @@ const PUBLIC_PATHS = [
   "/facts", // fact cards for outreach, anyone can read and share (0284)
   "/upcoming", // a community's upcoming events, to share with anyone
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
+  "/v", // the V-Card's QR code: redirects to the link set on /vcard (0311)
   "/partner", // V-Card partner shop connect page (0274; the link is the secret)
   "/share", // a community's resources for anyone, link or QR (2 Dec 2026)
   "/stock-photos", // stock photo search + image for the graphic maker (2 Dec 2026)
