@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { PERSONAL } from "@/lib/desk";
 import { AddressInput } from "./address-input";
@@ -1526,6 +1527,7 @@ export function ChatReader({
   onNotPressing?: () => void;
 }) {
   const supabase = useMemo(() => createClient(), []);
+  const [summarySlot, setSummarySlot] = useState<HTMLDivElement | null>(null);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
   const [waiting, setWaiting] = useState<Outgoing[]>([]);
   const [text, setText] = useState("");
@@ -1948,7 +1950,7 @@ export function ChatReader({
                 {chat.at && ` · ${ago(chat.at, now)}`}
               </p>
             </div>
-            {readable && <ChatSummary chatId={chat.id} />}
+            {readable && <ChatSummary chatId={chat.id} slot={summarySlot} />}
             {tools}
             {onRead && (
               <button
@@ -1968,6 +1970,9 @@ export function ChatReader({
               Close
             </button>
           </header>
+          {/* The chat summary opens here, inside the chat (Kai, 9 Dec 2026:
+              it hung off the left edge as a pop-up). */}
+          <div ref={setSummarySlot} className="shrink-0 empty:hidden" />
           {chat.reason && (
             <p className="shrink-0 bg-pink/10 px-4 py-1.5 text-xs font-medium text-pink-ink">
               {chat.reason}
@@ -2327,7 +2332,13 @@ const PERIODS = [
   // the computer fetches; the newest 400 messages are summarised.
   { days: 0, label: "From the start" },
 ];
-function ChatSummary({ chatId }: { chatId: string }) {
+function ChatSummary({
+  chatId,
+  slot,
+}: {
+  chatId: string;
+  slot: HTMLElement | null;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -2393,71 +2404,74 @@ function ChatSummary({ chatId }: { chatId: string }) {
           ))}
         </div>
       )}
-      {(out || err) && (
-        <div className="absolute right-0 top-full z-[80] mt-1 w-[min(26rem,80vw)] rounded-xl border border-stone-200 bg-white p-3 text-sm text-navy shadow-xl">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-              {err ? "Summary" : `${label} · ${out?.count ?? 0} messages`}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setOut(null);
-                setErr("");
-              }}
-              aria-label="Close the summary"
-              className="text-stone-400 hover:text-navy"
-            >
-              ×
-            </button>
-          </div>
-          {err ? (
-            <p className="text-red-700">{err}</p>
-          ) : out && !out.count ? (
-            <p className="text-stone-600">
-              Nothing here for that stretch yet. Older messages are on their way
-              from your computer: try again in a minute.
-            </p>
-          ) : (
-            <>
-              <p className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap">
-                {out?.text}
+      {(out || err) &&
+        slot &&
+        createPortal(
+          <div className="border-b border-stone-100 bg-stone-50 px-4 py-3 text-sm text-navy">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                {err ? "Summary" : `${label} · ${out?.count ?? 0} messages`}
               </p>
-              {out?.days === 0 && out.from && (
-                <p className="mt-2 text-xs text-stone-500">
-                  From{" "}
-                  {new Date(out.from).toLocaleString("en-AU", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                  , the oldest message {PERSONAL ? "the desk" : "the Hub"} has
-                  for this chat.
+              <button
+                type="button"
+                onClick={() => {
+                  setOut(null);
+                  setErr("");
+                }}
+                aria-label="Close the summary"
+                className="text-stone-400 hover:text-navy"
+              >
+                ×
+              </button>
+            </div>
+            {err ? (
+              <p className="text-red-700">{err}</p>
+            ) : out && !out.count ? (
+              <p className="text-stone-600">
+                Nothing here for that stretch yet. Older messages are on their
+                way from your computer: try again in a minute.
+              </p>
+            ) : (
+              <>
+                <p className="max-h-[35vh] overflow-y-auto whitespace-pre-wrap">
+                  {out?.text}
                 </p>
-              )}
-              {short && (
-                <p className="mt-2 text-xs text-stone-500">
-                  Covers from{" "}
-                  {new Date(out!.from!).toLocaleString("en-AU", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                  })}
-                  . Older messages are on their way from your computer:{" "}
-                  <button
-                    type="button"
-                    onClick={() => run(out!.days)}
-                    className="font-semibold underline"
-                  >
-                    summarise again
-                  </button>{" "}
-                  in a minute for the whole stretch.
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      )}
+                {out?.days === 0 && out.from && (
+                  <p className="mt-2 text-xs text-stone-500">
+                    From{" "}
+                    {new Date(out.from).toLocaleString("en-AU", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                    , the oldest message {PERSONAL ? "the desk" : "the Hub"} has
+                    for this chat.
+                  </p>
+                )}
+                {short && (
+                  <p className="mt-2 text-xs text-stone-500">
+                    Covers from{" "}
+                    {new Date(out!.from!).toLocaleString("en-AU", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                    })}
+                    . Older messages are on their way from your computer:{" "}
+                    <button
+                      type="button"
+                      onClick={() => run(out!.days)}
+                      className="font-semibold underline"
+                    >
+                      summarise again
+                    </button>{" "}
+                    in a minute for the whole stretch.
+                  </p>
+                )}
+              </>
+            )}
+          </div>,
+          slot,
+        )}
     </div>
   );
 }

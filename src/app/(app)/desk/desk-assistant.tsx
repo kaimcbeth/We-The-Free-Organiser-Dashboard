@@ -127,6 +127,16 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // "Still working" after 15 s (Kai, 9 Dec 2026: she looked like she'd hung).
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => setLongWait(true), 15_000);
+    return () => {
+      clearTimeout(t);
+      setLongWait(false);
+    };
+  }, [busy]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [ev, setEv] = useState<Proposal["event"] | null>(null);
   const [guests, setGuests] = useState("");
@@ -342,12 +352,31 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
       setEvSend({ status: "idle" });
       setTurns((ts) => [...ts, { q, a: null }]);
     }
-    const { data, error } = await supabase.functions.invoke("desk-assistant", {
-      body: { text: q, tz, lookup, history: earlier },
-    });
+    // Never hang: give up after 90 s with a Try again.
+    const timedOut = { data: null, error: new Error("timeout") };
+    const { data, error } = await Promise.race([
+      supabase.functions.invoke("desk-assistant", {
+        body: { text: q, tz, lookup, history: earlier },
+      }),
+      new Promise<typeof timedOut>((r) =>
+        setTimeout(() => r(timedOut), 90_000),
+      ),
+    ]);
     setBusy(false);
-    if (error || !data || data.error) {
-      const msg = data?.error || "Lana couldn't answer just now.";
+    const empty =
+      data &&
+      !data.error &&
+      !String(data.message ?? "").trim() &&
+      !data.chat &&
+      !data.event;
+    if (error || !data || data.error || empty) {
+      const msg =
+        error?.message === "timeout"
+          ? "Lana took too long to answer."
+          : data?.error ||
+            (empty
+              ? "Lana lost her train of thought."
+              : "Lana couldn't answer just now.");
       setTurns((ts) =>
         ts.map((t, i) => (i === ts.length - 1 ? { ...t, error: msg } : t)),
       );
@@ -461,10 +490,25 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
                   <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-navy px-3 py-2 text-sm whitespace-pre-line text-white">
                     {t.q}
                   </p>
-                  {t.error && <p className="text-sm text-red-700">{t.error}</p>}
+                  {t.error && (
+                    <p className="text-sm text-red-700">
+                      {t.error}{" "}
+                      {latest && !busy && (
+                        <button
+                          type="button"
+                          onClick={() => ask(t.q)}
+                          className="font-semibold underline hover:text-red-900"
+                        >
+                          Try again
+                        </button>
+                      )}
+                    </p>
+                  )}
                   {latest && busy && !a && (
                     <p className="w-fit rounded-2xl rounded-bl-sm bg-stone-100 px-3 py-2 text-sm text-stone-500">
-                      Sniffing around…
+                      {longWait
+                        ? "Still working on it. Big asks can take up to a minute…"
+                        : "Sniffing around…"}
                     </p>
                   )}
                   {a && (

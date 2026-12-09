@@ -279,26 +279,73 @@ ${history.map((h: { q: string; a: string }) => `Them: ${h.q}\nYou: ${h.a}`).join
 The request:
 ${text}`;
 
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: Deno.env.get("DESK_ASSISTANT_MODEL") ?? "claude-haiku-5-5",
-        max_tokens: 900,
-        tools: [TOOL],
-        tool_choice: { type: "auto" },
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-    if (!res.ok) {
-      console.error(res.status, await res.text());
-      return json({ error: "The assistant couldn't answer just now." }, 502);
+    // Ask the model; one retry when the answer comes back cut off or empty
+    // (Kai, 9 Dec 2026: "Lana's not responding" = an empty answer bubble).
+    const callModel = async (maxTokens: number) => {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: Deno.env.get("DESK_ASSISTANT_MODEL") ?? "claude-haiku-5-5",
+          max_tokens: maxTokens,
+          tools: [TOOL],
+          tool_choice: { type: "auto" },
+          messages: [{ role: "user", content: prompt }],
+        }),
+      });
+      if (!res.ok) {
+        console.error(res.status, await res.text());
+        return null;
+      }
+      return await res.json();
+    };
+    const usable = (o: {
+      stop_reason?: string;
+      content?: {
+        type: string;
+        text?: string;
+        input?: Record<string, unknown>;
+      }[];
+    }) => {
+      if (o.stop_reason === "max_tokens") return false;
+      const u = (o.content ?? []).find((c) => c.type === "tool_use");
+      if (!u)
+        return (o.content ?? []).some(
+          (c) => c.type === "text" && c.text?.trim(),
+        );
+      const inp = u.input ?? {};
+      return (
+        String(inp.message ?? "").trim() !== "" ||
+        !!inp.event ||
+        !!(inp.chat_message as { text?: string } | undefined)?.text
+      );
+    };
+    let out = await callModel(1600);
+    if (out && !usable(out)) {
+      console.error(
+        "unusable answer, retrying",
+        out.stop_reason,
+        JSON.stringify(out.content).slice(0, 1500),
+      );
+      out = await callModel(2400);
     }
-    const out = await res.json();
+    if (!out)
+      return json({ error: "Lana couldn't answer just now. Try again." }, 502);
+    if (!usable(out)) {
+      console.error(
+        "unusable answer twice",
+        out.stop_reason,
+        JSON.stringify(out.content).slice(0, 1500),
+      );
+      return json(
+        { error: "Lana lost her train of thought. Try asking again." },
+        502,
+      );
+    }
     const use = (out.content ?? []).find(
       (c: { type: string }) => c.type === "tool_use",
     );
@@ -360,8 +407,23 @@ ${text}`;
       }
     }
     const { chat_message: _cm, ...rest } = input;
+    const ev = (input as { event?: unknown }).event;
+    const said = String((input as { message?: string }).message ?? "").trim();
+    const wantedChat = input.kind === "message" || input.kind === "both";
+    const message =
+      said ||
+      (chatMessage || ev
+        ? "Here's what I've lined up. Nothing sends until you press Send."
+        : wantedChat
+          ? "I couldn't find that chat in your desk. Which app do you talk to them on?"
+          : "Sorry, I couldn't work that one out. Try asking another way.");
+    const extra =
+      wantedChat && !chatMessage && said
+        ? "\n\nI couldn't find that chat in your desk, so there's no message to send."
+        : "";
     return json({
       ...rest,
+      message: message + extra,
       kind:
         chatMessage && input.kind === "event"
           ? "both"
