@@ -50,10 +50,6 @@ export const CHANGELOG: Release[] = [
     title: "Lana sends messages and invites",
     changes: [
       {
-        level: "god",
-        text: "V-Card partner shops has a Card QR code box: the big QR on the back of every V-Card goes wherever you set there, so it can change without reprinting cards.",
-      },
-      {
         level: "regional_lead",
         text: "Chats have a new Other category, for chats worth keeping that aren't organisers, your local community or the WTF team. All five choices now fit on one line when you sort a chat.",
       },
