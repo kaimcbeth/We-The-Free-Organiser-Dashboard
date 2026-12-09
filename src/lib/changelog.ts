@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "regional_lead",
+        text: "Chats have a new Other category, for chats worth keeping that aren't organisers, your local community or the WTF team. All five choices now fit on one line when you sort a chat.",
+      },
+      {
+        level: "regional_lead",
         text: "My Desk: send photos in chat replies. Use the paperclip, paste a photo into the reply box, or drag it onto the chat (up to 4 at a time). Your computer sends them through Beeper.",
       },
       {

@@ -1247,7 +1247,7 @@ function ChatComposer({
   );
 }
 
-const KEPT = new Set(["organiser", "local", "team"]);
+const KEPT = new Set(["organiser", "local", "team", "misc"]);
 
 type Member = { id: string; name: string };
 
@@ -1259,6 +1259,7 @@ const TAG_NAMES: Record<string, string> = PERSONAL
       organiser: "Regional organiser",
       local: "Local community",
       team: "WTF team",
+      misc: "Other",
       other: "Not relevant",
     };
 
@@ -1363,6 +1364,7 @@ export function ChatTagPicker({
             </optgroup>
             <option value="local">Local community</option>
             <option value="team">WTF team</option>
+            <option value="misc">Other</option>
             <option value="other">Not relevant</option>
           </>
         )}
@@ -1383,15 +1385,17 @@ function SortChat({
 }) {
   const [picking, setPicking] = useState(false);
   const btn =
-    "shrink-0 whitespace-nowrap rounded-full border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-navy hover:border-navy";
+    "shrink-0 whitespace-nowrap rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[11px] font-medium text-navy hover:border-navy";
   // One line, always (Kai, 8 Dec 2026: "Liked when this was all on the same
   // line"): no wrapping; scrolls sideways if the reader is very narrow.
   return (
     <div className="shrink-0 space-y-1.5 border-b border-stone-100 bg-amber-50/60 px-4 py-2">
-      <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
-        <span className="mr-0.5 shrink-0 whitespace-nowrap text-xs font-medium text-stone-600">
-          {PERSONAL ? "Is this chat personal?" : "Sort:"}
-        </span>
+      <div className="flex flex-nowrap items-center gap-1 overflow-x-auto">
+        {PERSONAL && (
+          <span className="mr-0.5 shrink-0 whitespace-nowrap text-xs font-medium text-stone-600">
+            Is this chat personal?
+          </span>
+        )}
         {PERSONAL ? (
           <>
             <button
@@ -1438,8 +1442,15 @@ function SortChat({
             </button>
             <button
               type="button"
+              onClick={() => onSort("misc")}
+              className={btn}
+            >
+              Other
+            </button>
+            <button
+              type="button"
               onClick={() => onSort("other")}
-              className="shrink-0 whitespace-nowrap px-1.5 py-1 text-xs text-stone-500 hover:text-navy"
+              className="shrink-0 whitespace-nowrap px-1 py-0.5 text-[11px] text-stone-500 hover:text-navy"
             >
               Not relevant
             </button>

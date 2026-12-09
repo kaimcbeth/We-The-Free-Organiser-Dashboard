@@ -45,7 +45,7 @@ type Chat = {
   last_theirs_at: string | null;
   preview: string | null;
   preview_mine: boolean | null;
-  tag: "organiser" | "local" | "team" | "other" | null;
+  tag: "organiser" | "local" | "team" | "misc" | "other" | null;
   team_id: string | null;
 };
 
@@ -67,14 +67,15 @@ type Out = {
   sent_at: string | null;
 };
 
-type Tab = "organiser" | "local" | "team" | "sort" | "other";
-type Kept = "organiser" | "local" | "team";
-const KEPT: Kept[] = ["organiser", "local", "team"];
+type Tab = "organiser" | "local" | "team" | "misc" | "sort" | "other";
+type Kept = "organiser" | "local" | "team" | "misc";
+const KEPT: Kept[] = ["organiser", "local", "team", "misc"];
 // Kai, 13 Nov 2026: Regional Organiser / Local Team / WTF Team / Not relevant.
 const CATEGORY: Record<Kept | "other", string> = {
   organiser: "Regional organiser",
   local: "Local community",
   team: "WTF team",
+  misc: "Other",
   other: "Not relevant",
 };
 const isKept = (t: string | null): t is Kept => KEPT.includes(t as Kept);
@@ -170,6 +171,7 @@ export function OrganiserChats({
     organiser: list.filter((c) => c.tag === "organiser").length,
     local: list.filter((c) => c.tag === "local").length,
     team: list.filter((c) => c.tag === "team").length,
+    misc: list.filter((c) => c.tag === "misc").length,
     sort: list.filter((c) => !c.tag).length,
     other: list.filter((c) => c.tag === "other").length,
   };
@@ -230,6 +232,7 @@ export function OrganiserChats({
                 ["organiser", "Regional organisers", counts.organiser],
                 ["local", "Local community", counts.local],
                 ["team", "WTF team", counts.team],
+                ["misc", "Other", counts.misc],
                 ["sort", "To sort", counts.sort],
                 ["other", "Not relevant", counts.other],
               ] as [Tab, string, number][]
@@ -664,6 +667,13 @@ function ChatRow({
             </button>
             <button
               type="button"
+              onClick={() => onTag("misc", null)}
+              className="rounded-lg bg-yellow/30 px-3 py-1 text-xs font-semibold text-navy"
+            >
+              Other
+            </button>
+            <button
+              type="button"
               onClick={() => onTag("other", null)}
               className="rounded-lg bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600"
             >
@@ -857,11 +867,13 @@ function Thread({
             aria-label="Category"
             className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
           >
-            {(["organiser", "local", "team", "other"] as const).map((t) => (
-              <option key={t} value={t}>
-                {CATEGORY[t]}
-              </option>
-            ))}
+            {(["organiser", "local", "team", "misc", "other"] as const).map(
+              (t) => (
+                <option key={t} value={t}>
+                  {CATEGORY[t]}
+                </option>
+              ),
+            )}
           </select>
           {chat.tag === "organiser" && (
             <TeamPicker

@@ -45,7 +45,7 @@ export async function loadDesk(supabase: SupabaseClient, now: number) {
       // Unread, plus kept chats you've replied to in the last day (Kai,
       // 7 Dec 2026: a chat vanished from the desk once he answered it).
       .or(
-        `unread.gt.0,and(tag.in.(organiser,local,team),last_mine_at.gt.${new Date(now - 864e5).toISOString()}),and(tag.in.(organiser,local,team),last_theirs_at.gt.${new Date(now - 36 * 3600e3).toISOString()})`,
+        `unread.gt.0,and(tag.in.(organiser,local,team,misc),last_mine_at.gt.${new Date(now - 864e5).toISOString()}),and(tag.in.(organiser,local,team,misc),last_theirs_at.gt.${new Date(now - 36 * 3600e3).toISOString()})`,
       )
       .order("last_activity", { ascending: false, nullsFirst: false })
       .limit(200),
