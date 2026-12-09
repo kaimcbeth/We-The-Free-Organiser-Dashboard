@@ -121,9 +121,13 @@ export function SetupWizard({
               : "Open a new Google script page. Use the Gmail account you want on the desk."
             : needs.projectUrl.includes("/projects/")
               ? "Open your desk script in Google."
-              : "Open Google's script page and click your desk project."}
+              : "Open Google's script page, then click Untitled project. That's your desk script."}
         </>
       ),
+      pic:
+        !needs.fresh && !needs.projectUrl.includes("/projects/") ? (
+          <ListPic />
+        ) : undefined,
       action: (
         <a
           href={openHref}
@@ -280,6 +284,28 @@ function Big({
 
 // A simplified drawing of Google's script page with the place to click ringed.
 const RING = "rounded ring-2 ring-pink ring-offset-1 animate-pulse";
+
+// Google's My Projects list, with the desk script ringed.
+function ListPic() {
+  return (
+    <div className="mx-auto w-full max-w-md overflow-hidden rounded-xl bg-white text-left text-sm ring-1 ring-stone-300">
+      <div className="border-b border-stone-200 px-4 py-2 font-medium text-navy">
+        Apps Script <span className="ml-2 text-stone-400">My Projects</span>
+      </div>
+      <div className="flex px-4 py-1.5 text-xs text-stone-400">
+        <span className="flex-1">Project</span>
+        <span className="w-20">Owner</span>
+      </div>
+      <div className="px-3 pb-3">
+        <div className={`flex items-center px-1 py-1.5 ${RING}`}>
+          <span className="mr-2 inline-block h-4 w-4 rounded-sm bg-blue-500" />
+          <span className="flex-1 font-medium text-navy">Untitled project</span>
+          <span className="w-20 text-stone-500">Me</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function EditorPic({ spot }: { spot: "paste" | "gmail" | "run" }) {
   return (
