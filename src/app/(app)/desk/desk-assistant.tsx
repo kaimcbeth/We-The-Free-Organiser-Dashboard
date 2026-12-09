@@ -352,17 +352,35 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
       setEvSend({ status: "idle" });
       setTurns((ts) => [...ts, { q, a: null }]);
     }
-    // Never hang: give up after 90 s with a Try again.
-    const timedOut = { data: null, error: new Error("timeout") };
-    const { data, error } = await Promise.race([
-      supabase.functions.invoke("desk-assistant", {
-        body: { text: q, tz, lookup, history: earlier },
-      }),
-      new Promise<typeof timedOut>((r) =>
-        setTimeout(() => r(timedOut), 90_000),
-      ),
-    ]);
+    // Never hang: give up after 90 s with a Try again. A request that
+    // doesn't get through is tried once more by itself (Kai, 9 Dec 2026).
+    const call = () =>
+      Promise.race([
+        supabase.functions.invoke("desk-assistant", {
+          body: { text: q, tz, lookup, history: earlier },
+        }),
+        new Promise<{ data: null; error: Error }>((r) =>
+          setTimeout(
+            () => r({ data: null, error: new Error("timeout") }),
+            90_000,
+          ),
+        ),
+      ]);
+    let res = await call();
+    if (res.error && res.error.name === "FunctionsFetchError")
+      res = await call();
+    const { data, error } = res;
     setBusy(false);
+    // A non-2xx answer comes back as an error: read her own words from it.
+    let said = "";
+    const ctx = (error as { context?: Response } | null)?.context;
+    if (ctx && typeof ctx.json === "function") {
+      try {
+        said = String((await ctx.json())?.error ?? "");
+      } catch {
+        // not JSON
+      }
+    }
     const empty =
       data &&
       !data.error &&
@@ -370,13 +388,17 @@ export function DeskAssistant({ tz: homeTz }: { tz: string }) {
       !data.chat &&
       !data.event;
     if (error || !data || data.error || empty) {
+      if (error) console.error("Lana:", error);
       const msg =
         error?.message === "timeout"
           ? "Lana took too long to answer."
-          : data?.error ||
+          : said ||
+            data?.error ||
             (empty
               ? "Lana lost her train of thought."
-              : "Lana couldn't answer just now.");
+              : error?.name === "FunctionsFetchError"
+                ? "Lana couldn't be reached. Check your internet, then"
+                : `Lana couldn't answer just now (${error?.name ?? "no answer"}).`);
       setTurns((ts) =>
         ts.map((t, i) => (i === ts.length - 1 ? { ...t, error: msg } : t)),
       );
