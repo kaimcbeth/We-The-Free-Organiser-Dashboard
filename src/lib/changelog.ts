@@ -55,7 +55,7 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
-        text: "Photo Hub big view (double-click a photo): arrows on each side (or the arrow keys, or a swipe on a phone) go to the next or previous photo. Tap Select (or press S) to pick photos as you go, then close it to make a carousel or change them all together.",
+        text: "Photo Hub big view (double-click a photo): arrows on each side (or the arrow keys, or a swipe on a phone) go to the next or previous photo. Tap Select (or press Space or S) to pick photos as you go, then close it to make a carousel or change them all together.",
       },
     ],
   },

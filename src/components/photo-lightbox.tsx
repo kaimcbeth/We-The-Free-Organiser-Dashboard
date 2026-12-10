@@ -48,7 +48,10 @@ export function PhotoLightbox<P extends Shown>({
       if (e.key === "Escape") l.onClose();
       else if (e.key === "ArrowLeft" && l.prev) l.onMove(l.prev.id);
       else if (e.key === "ArrowRight" && l.next) l.onMove(l.next.id);
-      else if ((e.key === "s" || e.key === "S") && l.onToggleSelect) {
+      else if (
+        (e.key === "s" || e.key === "S" || e.key === " ") &&
+        l.onToggleSelect
+      ) {
         if (e.metaKey || e.ctrlKey) return;
         l.onToggleSelect();
       } else return;
@@ -104,7 +107,7 @@ export function PhotoLightbox<P extends Shown>({
             <button
               type="button"
               onClick={onToggleSelect}
-              title="Or press S"
+              title="Or press Space or S"
               aria-pressed={!!selected}
               className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold ${selected ? "bg-pink text-navy" : "bg-white/15 text-white hover:bg-white/25"}`}
             >
