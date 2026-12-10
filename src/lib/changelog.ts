@@ -46,6 +46,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-10",
+    title: "Bigger photos in the Photo Hub",
+    changes: [
+      {
+        level: "organiser",
+        text: "Photo Hub: while you scroll through photos, a small − / + bar at the bottom of the screen makes them smaller or bigger (up to one photo across on a phone). On a phone you can also pinch the photos to zoom. Your size is remembered on that device.",
+      },
+      {
+        level: "organiser",
+        text: "Photo Hub big view (double-click a photo): arrows on each side (or the arrow keys, or a swipe on a phone) go to the next or previous photo. Tap Select (or press S) to pick photos as you go, then close it to make a carousel or change them all together.",
+      },
+    ],
+  },
+  {
     date: "2026-12-09",
     title: "Lana sends messages and invites",
     changes: [

@@ -93,6 +93,8 @@ export function selectRange(
 // (and remove, where that's allowed).
 export function PhotoTile({
   p,
+  full,
+  onBig,
   teamId,
   open,
   onToggle,
@@ -120,6 +122,10 @@ export function PhotoTile({
   kinds?: string[]; // event kinds to choose from (Photo Hub)
   graphic?: boolean; // "Make graphic" in the menu (Photo Hub)
   p: EventPhoto;
+  /** Show the full photo instead of the small thumbnail (big grid sizes). */
+  full?: boolean;
+  /** Open the shared big view (with arrows) instead of this tile's own. */
+  onBig?: () => void;
   teamId: string;
   open: boolean;
   onToggle: () => void;
@@ -219,7 +225,8 @@ export function PhotoTile({
         }}
         onDoubleClick={() => {
           if (open) onToggle();
-          setBig(true);
+          if (onBig) onBig();
+          else setBig(true);
         }}
         aria-pressed={onSelect ? !!selected : undefined}
         className={`block aspect-square w-full select-none overflow-hidden rounded-xl bg-stone-200 [-webkit-touch-callout:none] ${open || selected ? "ring-2 ring-pink ring-offset-2" : ""}`}
@@ -227,7 +234,7 @@ export function PhotoTile({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
         <img
-          src={p.thumb ?? p.url}
+          src={full ? p.url : (p.thumb ?? p.url)}
           alt={p.caption ?? ""}
           draggable={false}
           loading="lazy"

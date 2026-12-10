@@ -21,6 +21,14 @@ import {
 import { PhotoUploader } from "@/components/photo-uploader";
 import { PhotoDropButton } from "@/components/photo-drop-button";
 import { PhoneSyncButton } from "@/components/phone-photos";
+import { PhotoLightbox } from "@/components/photo-lightbox";
+import {
+  PHOTO_SIZES,
+  PhotoSizeDock,
+  usePhotoSize,
+  usePinchSize,
+  wantsFullPhoto,
+} from "@/components/photo-size";
 import { duplicateSets, hashUrl, loadHashes } from "@/lib/photo-hash";
 import { Sheet } from "@/components/sheet";
 import { loadEventKinds } from "@/lib/event-kinds";
@@ -114,6 +122,10 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
     } catch {}
   };
   const [open, setOpen] = useState<string | null>(null);
+  const [size, setSize] = usePhotoSize();
+  const [viewing, setViewing] = useState<string | null>(null); // big view
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+  usePinchSize(gridEl, size, setSize);
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
   const [caption, setCaption] = useState("");
@@ -600,92 +612,117 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
               </button>
             </div>
           )}
-          {groups.map((g) => (
-            <div key={g.label} className="mt-4">
-              <h3 className="mb-1.5 text-sm font-semibold text-navy">
-                <button
-                  type="button"
-                  aria-expanded={!isFolded(g.label)}
-                  onClick={() => {
-                    const n = new Set(folded);
-                    if (n.has(g.label)) n.delete(g.label);
-                    else n.add(g.label);
-                    saveFolded(n);
-                  }}
-                  className="flex items-center gap-1.5 hover:text-pink-strong"
-                >
-                  <span
-                    aria-hidden
-                    className={`inline-block text-xs text-stone-400 transition-transform ${isFolded(g.label) ? "-rotate-90" : ""}`}
+          <div ref={setGridEl}>
+            <PhotoSizeDock target={gridEl} size={size} setSize={setSize} />
+            {groups.map((g) => (
+              <div key={g.label} className="mt-4">
+                <h3 className="mb-1.5 text-sm font-semibold text-navy">
+                  <button
+                    type="button"
+                    aria-expanded={!isFolded(g.label)}
+                    onClick={() => {
+                      const n = new Set(folded);
+                      if (n.has(g.label)) n.delete(g.label);
+                      else n.add(g.label);
+                      saveFolded(n);
+                    }}
+                    className="flex items-center gap-1.5 hover:text-pink-strong"
                   >
-                    ▼
-                  </span>
-                  {g.label}
-                  <span className="font-normal text-stone-400">
-                    {g.list.length}
-                  </span>
-                </button>
-              </h3>
-              {!isFolded(g.label) && (
-                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {g.list.map((p) => (
-                    <PhotoTile
-                      key={p.id}
-                      p={p}
-                      teamId={teamId}
-                      open={open === p.id}
-                      onToggle={() => setOpen(open === p.id ? null : p.id)}
-                      onChange={(c) => change(p, c)}
-                      canRemove
-                      kinds={kinds}
-                      events={events}
-                      onCreateEvent={addEvent}
-                      years={years}
-                      graphic
-                      selected={sel?.has(p.id)}
-                      onModSelect={() => {
-                        anchor.current = p.id;
-                        setOpen(null);
-                        setSel((s) => {
-                          const n = new Set(s ?? []);
-                          if (n.has(p.id)) n.delete(p.id);
-                          else n.add(p.id);
-                          return n;
-                        });
-                      }}
-                      onSelect={
-                        sel
-                          ? () => {
-                              anchor.current = p.id;
-                              setSel((s) => {
-                                const n = new Set(s);
-                                if (n.has(p.id)) n.delete(p.id);
-                                else n.add(p.id);
-                                return n;
-                              });
-                            }
-                          : undefined
-                      }
-                      onShiftSelect={() => {
-                        const from = anchor.current;
-                        anchor.current = p.id;
-                        setOpen(null);
-                        setSel((s) =>
-                          selectRange(
-                            s,
-                            shown.map((x) => x.id),
-                            from,
-                            p.id,
-                          ),
-                        );
-                      }}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
+                    <span
+                      aria-hidden
+                      className={`inline-block text-xs text-stone-400 transition-transform ${isFolded(g.label) ? "-rotate-90" : ""}`}
+                    >
+                      ▼
+                    </span>
+                    {g.label}
+                    <span className="font-normal text-stone-400">
+                      {g.list.length}
+                    </span>
+                  </button>
+                </h3>
+                {!isFolded(g.label) && (
+                  <ul className={`grid gap-2 ${PHOTO_SIZES[size].grid}`}>
+                    {g.list.map((p) => (
+                      <PhotoTile
+                        key={p.id}
+                        p={p}
+                        full={wantsFullPhoto(size)}
+                        onBig={() => setViewing(p.id)}
+                        teamId={teamId}
+                        open={open === p.id}
+                        onToggle={() => setOpen(open === p.id ? null : p.id)}
+                        onChange={(c) => change(p, c)}
+                        canRemove
+                        kinds={kinds}
+                        events={events}
+                        onCreateEvent={addEvent}
+                        years={years}
+                        graphic
+                        selected={sel?.has(p.id)}
+                        onModSelect={() => {
+                          anchor.current = p.id;
+                          setOpen(null);
+                          setSel((s) => {
+                            const n = new Set(s ?? []);
+                            if (n.has(p.id)) n.delete(p.id);
+                            else n.add(p.id);
+                            return n;
+                          });
+                        }}
+                        onSelect={
+                          sel
+                            ? () => {
+                                anchor.current = p.id;
+                                setSel((s) => {
+                                  const n = new Set(s);
+                                  if (n.has(p.id)) n.delete(p.id);
+                                  else n.add(p.id);
+                                  return n;
+                                });
+                              }
+                            : undefined
+                        }
+                        onShiftSelect={() => {
+                          const from = anchor.current;
+                          anchor.current = p.id;
+                          setOpen(null);
+                          setSel((s) =>
+                            selectRange(
+                              s,
+                              shown.map((x) => x.id),
+                              from,
+                              p.id,
+                            ),
+                          );
+                        }}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
         </>
+      )}
+      {viewing && (
+        <PhotoLightbox
+          photos={shown}
+          id={viewing}
+          onMove={setViewing}
+          onClose={() => setViewing(null)}
+          selected={!!sel?.has(viewing)}
+          selectedCount={sel?.size ?? 0}
+          onToggleSelect={() => {
+            anchor.current = viewing;
+            setOpen(null);
+            setSel((s) => {
+              const n = new Set(s ?? []);
+              if (n.has(viewing)) n.delete(viewing);
+              else n.add(viewing);
+              return n;
+            });
+          }}
+        />
       )}
       {sel && photos && (
         <>

@@ -2,6 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { PhotoLightbox } from "@/components/photo-lightbox";
+import {
+  PHOTO_SIZES,
+  PhotoSizeDock,
+  usePhotoSize,
+  usePinchSize,
+  wantsFullPhoto,
+} from "@/components/photo-size";
 import { loadCommunityPhotos, type EventPhoto } from "@/lib/event-photos";
 import {
   TagFilter,
@@ -35,6 +43,9 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [filter, setFilter] = useState<PhotoFilter>(null);
   const [big, setBig] = useState<EventPhoto | null>(null);
+  const [size, setSize] = usePhotoSize();
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+  usePinchSize(gridEl, size, setSize);
   const [sharing, setSharing] = useState(false);
 
   // Share the photo itself (the link only works for an hour), through the
@@ -73,13 +84,6 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
     };
   }, [teamId]);
 
-  useEffect(() => {
-    if (!big) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setBig(null);
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [big]);
-
   if (photos === null)
     return <p className="text-sm text-stone-500">Loading…</p>;
   if (photos.length === 0)
@@ -105,81 +109,81 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
         onChange={setFilter}
         showFavourites={false}
       />
-      {groups.map((g) => (
-        <div key={g.label} className="mt-4">
-          <h2 className="mb-1.5 text-sm font-semibold text-navy">
-            {g.label}{" "}
-            <span className="font-normal text-stone-400">{g.list.length}</span>
-          </h2>
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {g.list.map((p) => (
-              <li key={p.id} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setBig(p)}
-                  className="block aspect-square w-full overflow-hidden rounded-xl bg-stone-200"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
-                  <img
-                    src={p.thumb ?? p.url}
-                    alt={p.caption ?? ""}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {big && (
-        <div
-          role="dialog"
-          aria-label="Photo"
-          onClick={() => setBig(null)}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
-          <img
-            src={big.url}
-            alt={big.caption ?? ""}
-            className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
-          />
-          {big.caption && (
-            <p className="text-center text-sm text-white/80">{big.caption}</p>
-          )}
-          <div className="flex gap-2">
-            {!big.noPromo && (
-              <button
-                type="button"
-                disabled={sharing}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  share(big);
-                }}
-                className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong disabled:opacity-60"
-              >
-                {sharing ? "Getting it ready…" : "Share"}
-              </button>
-            )}
-            <a
-              href={big.url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-navy"
-            >
-              Download
-            </a>
+      <div ref={setGridEl}>
+        <PhotoSizeDock target={gridEl} size={size} setSize={setSize} />
+        {groups.map((g) => (
+          <div key={g.label} className="mt-4">
+            <h2 className="mb-1.5 text-sm font-semibold text-navy">
+              {g.label}{" "}
+              <span className="font-normal text-stone-400">
+                {g.list.length}
+              </span>
+            </h2>
+            <ul className={`grid gap-2 ${PHOTO_SIZES[size].grid}`}>
+              {g.list.map((p) => (
+                <li key={p.id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setBig(p)}
+                    className="block aspect-square w-full overflow-hidden rounded-xl bg-stone-200"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
+                    <img
+                      src={wantsFullPhoto(size) ? p.url : (p.thumb ?? p.url)}
+                      alt={p.caption ?? ""}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
-          {big.noPromo && (
-            <p className="text-center text-xs text-white/60">
-              This one isn&apos;t for sharing on social media.
-            </p>
+        ))}
+      </div>
+      {big && (
+        <PhotoLightbox
+          photos={groups.flatMap((g) => g.list)}
+          id={big.id}
+          onMove={(id) => setBig(photos.find((x) => x.id === id) ?? null)}
+          onClose={() => setBig(null)}
+        >
+          {(q) => (
+            <>
+              <div className="flex gap-2">
+                {!q.noPromo && (
+                  <button
+                    type="button"
+                    disabled={sharing}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      share(q);
+                    }}
+                    className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong disabled:opacity-60"
+                  >
+                    {sharing ? "Getting it ready…" : "Share"}
+                  </button>
+                )}
+                <a
+                  href={q.url}
+                  download
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-navy"
+                >
+                  Download
+                </a>
+              </div>
+              {q.noPromo && (
+                <p className="text-center text-xs text-white/60">
+                  This one isn&apos;t for sharing on social media.
+                </p>
+              )}
+            </>
           )}
-        </div>
+        </PhotoLightbox>
       )}
     </div>
   );
