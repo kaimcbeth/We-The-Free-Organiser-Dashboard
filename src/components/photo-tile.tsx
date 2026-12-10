@@ -106,6 +106,7 @@ export function PhotoTile({
   onShiftSelect,
   kinds,
   graphic = false,
+  compact = false,
   events,
   onCreateEvent,
   years,
@@ -124,6 +125,8 @@ export function PhotoTile({
   p: EventPhoto;
   /** Show the full photo instead of the small thumbnail (big grid sizes). */
   full?: boolean;
+  /** Smallest grid size: tags shrink to a count (Kai, 10 Dec 2026). */
+  compact?: boolean;
   /** Open the shared big view (with arrows) instead of this tile's own. */
   onBig?: () => void;
   teamId: string;
@@ -256,26 +259,35 @@ export function PhotoTile({
       >
         ⭐
       </button>
-      {(p.tags.length > 0 || p.eventKind) && (
-        <span
-          aria-label={`Tags: ${[p.eventKind, ...p.tags].filter(Boolean).join(", ")}`}
-          className="pointer-events-none absolute bottom-1 left-1 flex max-w-[75%] flex-wrap gap-0.5"
-        >
-          {p.eventKind && (
-            <span className="rounded bg-navy/60 px-1 text-[9px] font-medium leading-[14px] text-white/90">
-              {p.eventKind}
-            </span>
-          )}
-          {PHOTO_TAGS.filter((t) => p.tags.includes(t.id)).map((t) => (
-            <span
-              key={t.id}
-              className="rounded bg-black/35 px-1 text-[9px] font-medium leading-[14px] text-white/85"
-            >
-              {t.short}
-            </span>
-          ))}
-        </span>
-      )}
+      {(p.tags.length > 0 || p.eventKind) &&
+        (compact ? (
+          <span
+            aria-label={`Tags: ${[p.eventKind, ...p.tags].filter(Boolean).join(", ")}`}
+            title={[p.eventKind, ...p.tags].filter(Boolean).join(", ")}
+            className="pointer-events-none absolute bottom-1 left-1 rounded bg-navy/60 px-1 text-[9px] font-medium leading-[14px] text-white/90"
+          >
+            {(p.eventKind ? 1 : 0) + p.tags.length}
+          </span>
+        ) : (
+          <span
+            aria-label={`Tags: ${[p.eventKind, ...p.tags].filter(Boolean).join(", ")}`}
+            className="pointer-events-none absolute bottom-1 left-1 right-8 flex max-h-[30px] flex-wrap gap-0.5 overflow-hidden"
+          >
+            {p.eventKind && (
+              <span className="max-w-full truncate whitespace-nowrap rounded bg-navy/60 px-1 text-[9px] font-medium leading-[14px] text-white/90">
+                {p.eventKind}
+              </span>
+            )}
+            {PHOTO_TAGS.filter((t) => p.tags.includes(t.id)).map((t) => (
+              <span
+                key={t.id}
+                className="max-w-full truncate whitespace-nowrap rounded bg-black/35 px-1 text-[9px] font-medium leading-[14px] text-white/85"
+              >
+                {t.short}
+              </span>
+            ))}
+          </span>
+        ))}
       {onSelect && (
         <span
           aria-hidden

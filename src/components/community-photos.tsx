@@ -647,6 +647,7 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
                         key={p.id}
                         p={p}
                         full={wantsFullPhoto(size)}
+                        compact={size === 0}
                         onBig={() => setViewing(p.id)}
                         teamId={teamId}
                         open={open === p.id}

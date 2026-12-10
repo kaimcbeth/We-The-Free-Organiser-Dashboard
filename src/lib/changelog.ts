@@ -51,6 +51,10 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
+        text: "Photo Hub: tags on photos stay tidy. At the smallest size each photo just shows how many tags it has, and at other sizes the tags stay on one or two lines inside the photo.",
+      },
+      {
+        level: "organiser",
         text: "Photo Hub: a size slider at the top right of the photo list makes them smaller or bigger (up to one photo across on a phone). On a phone you can also pinch the photos to zoom. Your size is remembered on that device.",
       },
       {
