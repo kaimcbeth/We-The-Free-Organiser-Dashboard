@@ -67,7 +67,7 @@ export const ZONES: Place[] = [
 const byLabel = (l: string) => ZONES.find((z) => z.label === l)!;
 // Kai's list for the Global Support Team meeting (26 Nov 2026; Calgary 28 Nov;
 // Tennessee = Eastern, Arabella is on New York time).
-const USUAL = [
+export const USUAL = [
   "UK",
   "Europe (Berlin, Paris)",
   "Nepal",

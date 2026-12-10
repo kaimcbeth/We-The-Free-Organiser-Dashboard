@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-10",
+    title: "GST meeting agendas and graphics",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "GST meetings can now have their agenda in the Hub: tap Agenda on the meeting in Upcoming to read it.",
+      },
+      {
+        level: "god",
+        text: "Drop the agenda (Word, PDF or pasted text) onto a GST meeting and the Hub turns it into an agenda you can edit, then makes promo graphics from it: the agenda, highlights, or the time round the world. Dropping it into Add a GST meeting fills in the name, day and time too.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Bigger photos in the Photo Hub",
     changes: [
       {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GstMeetingButton } from "@/components/gst-meetings";
 import type { GstMeeting } from "@/lib/gst-meetings";
 import { formatEventDate, formatTimeRange } from "@/lib/time";
@@ -45,6 +46,18 @@ export function GstRow({
         </a>
       ) : (
         <div className={row}>{body}</div>
+      )}
+      {(m.has_agenda || canEdit) && (
+        <Link
+          href={`/gst/${m.id}`}
+          className={`shrink-0 pr-3 text-xs sm:pr-4 ${
+            m.has_agenda
+              ? "font-semibold text-violet-700 hover:underline"
+              : "font-medium text-stone-400 hover:text-navy hover:underline"
+          }`}
+        >
+          {m.has_agenda ? "Agenda" : "Add agenda"}
+        </Link>
       )}
       {canEdit && (
         <GstMeetingButton

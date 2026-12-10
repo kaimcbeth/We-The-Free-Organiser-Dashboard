@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sheet } from "@/components/sheet";
 import { createClient } from "@/lib/supabase/client";
-import type { GstMeeting } from "@/lib/gst-meetings";
+import type { Agenda, GstMeeting } from "@/lib/gst-meetings";
+import { AgendaDrop, saveAgenda, totalMinutes } from "@/components/gst-agenda";
+import { zonedToUtc } from "@/components/meeting-planner";
 
 // GST (Global Support Team) meetings on the Events tab for RSLs, Community
 // Managers and God (Kai, 8 Dec 2026). God / CM add and change them here.
@@ -62,6 +64,35 @@ function GstSheet({
   const [count, setCount] = useState(6);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [agenda, setAgenda] = useState<{ a: Agenda; file: string } | null>(
+    null,
+  );
+
+  // Fill the form from a dropped agenda (Kai, 10 Dec 2026): name, day and
+  // times (converted from the document's time zone to this browser's).
+  function fromAgenda(a: Agenda, file: string) {
+    setAgenda({ a, file });
+    setRepeat(0);
+    if (a.title) setTitle(a.title.slice(0, 120));
+    if (a.link) setLink(a.link);
+    if (a.date && a.start) {
+      let zone = a.timezone || "Etc/UTC";
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: zone });
+      } catch {
+        zone = "Etc/UTC";
+      }
+      const at = new Date(zonedToUtc(a.date, a.start, zone));
+      setDate(localDate(at));
+      setFrom(localTime(at));
+      const mins = a.end
+        ? (zonedToUtc(a.date, a.end, zone) - +at) / 60000
+        : totalMinutes(a);
+      if (mins > 0) setTo(localTime(new Date(+at + mins * 60000)));
+      else if (mins < 0)
+        setTo(localTime(new Date(+at + (mins + 1440) * 60000)));
+    }
+  }
 
   async function save() {
     if (!date || !from) return setError("Pick the day and start time.");
@@ -71,7 +102,7 @@ function GstSheet({
     if (endsAt && endsAt <= startsAt) endsAt = new Date(+endsAt + 864e5);
     setBusy(true);
     setError("");
-    const { error } = await createClient().rpc("save_gst_meeting", {
+    const { data: id, error } = await createClient().rpc("save_gst_meeting", {
       p_id: meeting?.id ?? null,
       p_title: title.trim() || "GST Meeting",
       p_starts_at: startsAt.toISOString(),
@@ -81,8 +112,18 @@ function GstSheet({
       p_repeat_weeks: meeting ? 0 : repeat,
       p_count: meeting || !repeat ? 1 : count,
     });
+    if (error) {
+      setBusy(false);
+      return setError("Couldn't save it. Try again in a moment.");
+    }
+    if (agenda && id) {
+      const e = await saveAgenda(id as string, agenda.a, agenda.file);
+      setBusy(false);
+      if (e) return setError(e);
+      router.push(`/gst/${id}`);
+      return;
+    }
     setBusy(false);
-    if (error) return setError("Couldn't save it. Try again in a moment.");
     router.refresh();
     onClose();
   }
@@ -111,6 +152,25 @@ function GstSheet({
           Shows on the Events tab for Regional Support Leads and Community
           Managers. Times are in your time zone; everyone sees their own.
         </p>
+        {!meeting &&
+          (agenda ? (
+            <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+              Filled in from {agenda.file}. The agenda ({agenda.a.items.length}{" "}
+              items) is saved with the meeting.{" "}
+              <button
+                type="button"
+                onClick={() => setAgenda(null)}
+                className="text-xs text-stone-500 hover:underline"
+              >
+                Don&apos;t use it
+              </button>
+            </p>
+          ) : (
+            <AgendaDrop
+              label="Got the agenda? Drop it here to fill this in"
+              onAgenda={fromAgenda}
+            />
+          ))}
         <label className="block text-sm font-medium text-navy">
           Name
           <input
@@ -169,7 +229,7 @@ function GstSheet({
             className={input}
           />
         </label>
-        {!meeting && (
+        {!meeting && !agenda && (
           <div>
             <p className="mb-1.5 text-sm font-medium text-navy">Repeat</p>
             <div className="flex flex-wrap items-center gap-1.5">
