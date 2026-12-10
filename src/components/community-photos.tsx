@@ -24,7 +24,7 @@ import { PhoneSyncButton } from "@/components/phone-photos";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import {
   PHOTO_SIZES,
-  PhotoSizeDock,
+  PhotoSizeSlider,
   usePhotoSize,
   usePinchSize,
   wantsFullPhoto,
@@ -597,8 +597,8 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
               )}
             </div>
           </div>
-          {groups.length > 1 && (
-            <div className="mt-3 text-right">
+          <div className="mt-3 flex items-center justify-end gap-4">
+            {groups.length > 1 && (
               <button
                 type="button"
                 onClick={() =>
@@ -610,10 +610,10 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
               >
                 {allFolded ? "Open all" : "Fold all"}
               </button>
-            </div>
-          )}
+            )}
+            <PhotoSizeSlider size={size} setSize={setSize} />
+          </div>
           <div ref={setGridEl}>
-            <PhotoSizeDock target={gridEl} size={size} setSize={setSize} />
             {groups.map((g) => (
               <div key={g.label} className="mt-4">
                 <h3 className="mb-1.5 text-sm font-semibold text-navy">

@@ -1,8 +1,8 @@
 "use client";
 
 // Photo Hub thumbnail size (Kai, 10 Dec 2026: "a way to make the thumbnails
-// bigger in the photo hub as I scroll"): a small − / + pill that floats at the
-// bottom of the screen while the grid is in view, plus pinch on phones.
+// bigger in the photo hub as I scroll"): a slider at the top right of the
+// photo list, plus pinch on phones.
 // Remembered per device.
 
 import { useEffect, useRef, useState } from "react";
@@ -84,56 +84,55 @@ export function usePinchSize(
   }, [el]);
 }
 
-/** Floating − / + pill, shown only while `target` is on screen. */
-export function PhotoSizeDock({
-  target,
+/** Size slider (Kai, 10 Dec 2026: "top right of photo list", "make it a
+ * slider"): small square, range, big square. */
+export function PhotoSizeSlider({
   size,
   setSize,
+  className = "",
 }: {
-  target: HTMLElement | null;
   size: number;
   setSize: (n: number) => void;
+  className?: string;
 }) {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const el = target;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setShown(e.isIntersecting), {
-      rootMargin: "-80px 0px -120px 0px",
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [target]);
-  if (!shown) return null;
-  const btn =
-    "grid h-9 w-9 place-items-center rounded-full text-lg leading-none hover:bg-white/15 disabled:opacity-30";
-  return (
-    <div
-      role="group"
-      aria-label="Photo size"
-      className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full bg-navy/90 px-1.5 py-1 text-white shadow-lg backdrop-blur"
+  const sq = (n: number) => (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className="shrink-0 text-stone-400"
+      width={n}
+      height={n}
     >
-      <button
-        type="button"
-        aria-label="Smaller photos"
-        disabled={size === 0}
-        onClick={() => setSize(size - 1)}
-        className={btn}
-      >
-        −
-      </button>
-      <span className="w-16 text-center text-xs font-medium">
-        {PHOTO_SIZES[size].label}
-      </span>
-      <button
-        type="button"
-        aria-label="Bigger photos"
-        disabled={size === PHOTO_SIZES.length - 1}
-        onClick={() => setSize(size + 1)}
-        className={btn}
-      >
-        +
-      </button>
-    </div>
+      <rect
+        x="1.5"
+        y="1.5"
+        width="13"
+        height="13"
+        rx="2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+  return (
+    <label
+      title={`Photo size: ${PHOTO_SIZES[size].label}`}
+      className={`flex items-center gap-1.5 ${className}`}
+    >
+      {sq(11)}
+      <input
+        type="range"
+        min={0}
+        max={PHOTO_SIZES.length - 1}
+        step={1}
+        value={size}
+        onChange={(e) => setSize(Number(e.target.value))}
+        aria-label="Photo size"
+        aria-valuetext={PHOTO_SIZES[size].label}
+        className="w-24 accent-navy"
+      />
+      {sq(16)}
+    </label>
   );
 }

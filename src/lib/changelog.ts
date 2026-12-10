@@ -51,7 +51,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
-        text: "Photo Hub: while you scroll through photos, a small − / + bar at the bottom of the screen makes them smaller or bigger (up to one photo across on a phone). On a phone you can also pinch the photos to zoom. Your size is remembered on that device.",
+        text: "Photo Hub: a size slider at the top right of the photo list makes them smaller or bigger (up to one photo across on a phone). On a phone you can also pinch the photos to zoom. Your size is remembered on that device.",
       },
       {
         level: "organiser",

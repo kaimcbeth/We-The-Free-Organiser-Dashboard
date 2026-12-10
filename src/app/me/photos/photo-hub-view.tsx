@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import {
   PHOTO_SIZES,
-  PhotoSizeDock,
+  PhotoSizeSlider,
   usePhotoSize,
   usePinchSize,
   wantsFullPhoto,
@@ -109,8 +109,12 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
         onChange={setFilter}
         showFavourites={false}
       />
+      <PhotoSizeSlider
+        size={size}
+        setSize={setSize}
+        className="mt-3 justify-end"
+      />
       <div ref={setGridEl}>
-        <PhotoSizeDock target={gridEl} size={size} setSize={setSize} />
         {groups.map((g) => (
           <div key={g.label} className="mt-4">
             <h2 className="mb-1.5 text-sm font-semibold text-navy">
