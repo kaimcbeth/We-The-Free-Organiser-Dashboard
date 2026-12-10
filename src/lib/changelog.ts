@@ -50,6 +50,10 @@ export const CHANGELOG: Release[] = [
     title: "Lana sends messages and invites",
     changes: [
       {
+        level: "organiser",
+        text: 'Your public events link now has a green "Join our WhatsApp community" button that opens the WhatsApp joining page (guidelines and details first), when your community has a chat link set.',
+      },
+      {
         level: "regional_lead",
         text: "Chats have a new Other category, for chats worth keeping that aren't organisers, your local community or the WTF team. All five choices now fit on one line when you sort a chat.",
       },
