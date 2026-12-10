@@ -127,6 +127,14 @@ export function PhotoLightbox<P extends Shown>({
                 )}
               </span>
               {selected ? "Selected" : "Select"}
+              {selectedCount > 0 && (
+                <span
+                  aria-label={`${selectedCount} selected in all`}
+                  className={`ml-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold ${selected ? "bg-navy text-white" : "bg-pink text-navy"}`}
+                >
+                  {selectedCount}
+                </span>
+              )}
             </button>
           )}
           <button
