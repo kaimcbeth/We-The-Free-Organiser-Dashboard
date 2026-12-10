@@ -57,6 +57,14 @@ export const CHANGELOG: Release[] = [
         level: "organiser",
         text: "Photo Hub big view (double-click a photo): arrows on each side (or the arrow keys, or a swipe on a phone) go to the next or previous photo. Tap Select (or press Space or S) to pick photos as you go, then close it to make a carousel or change them all together.",
       },
+      {
+        level: "organiser",
+        text: 'Carousels: "Arrange slides" opens every chosen photo full screen, small enough to see them all at once. Drag one and the others move out of the way; drag near the top or bottom and it scrolls. Small / Medium / Large sets the size.',
+      },
+      {
+        level: "organiser",
+        text: "Carousels: new \"Mixed\" shape keeps each photo's own shape instead of cropping them all the same. Facebook and WhatsApp show them that way; Instagram still crops every slide to the first one's shape.",
+      },
     ],
   },
   {

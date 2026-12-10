@@ -1,5 +1,6 @@
 "use client";
 
+import { SlideArranger } from "@/components/slide-arranger";
 import { LanaWorking } from "@/components/lana";
 import { useEffect, useRef, useState } from "react";
 import { saveFiles } from "@/lib/save-files";
@@ -26,16 +27,20 @@ const H = 1350; // portrait 4:5; other shapes work out their own height
 
 // Every slide in an Instagram carousel has the first slide's shape: portrait
 // 4:5, square, or the first photo's own shape (kept within 4:5 to 1.91:1).
-type Shape = "portrait" | "square" | "original";
+// "Mixed" (Kai, 10 Dec 2026: "allow for mixed aspect ratios") keeps each
+// photo's own shape; Facebook and WhatsApp show them as they are, Instagram
+// crops them all to the first one's shape.
+type Shape = "portrait" | "square" | "original" | "mixed";
 const SHAPES: { id: Shape; label: string }[] = [
   { id: "portrait", label: "Portrait 4:5" },
   { id: "square", label: "Square" },
   { id: "original", label: "Original" },
+  { id: "mixed", label: "Mixed" },
 ];
 const heightFor = (shape: Shape, firstRatio: number | null) =>
   shape === "square"
     ? W
-    : shape === "original" && firstRatio
+    : (shape === "original" || shape === "mixed") && firstRatio
       ? Math.round(W / Math.min(1.91, Math.max(0.8, firstRatio)))
       : H;
 const URL_TEXT = "www.activism.wtf";
@@ -207,6 +212,10 @@ export function CarouselMaker({
     chosen[0] ? (ratios[chosen[0].id] ?? null) : null,
   );
 
+  // Each slide's height: the first slide's shape, or its own when mixed.
+  const heightOf = (id: string) =>
+    shape === "mixed" ? heightFor("mixed", ratios[id] ?? null) : slideH;
+
   const coverUrl = chosen[0]?.url ?? null;
   const slideCount = chosen.length + (next && withNext ? 1 : 0);
   // The next-event slide on a canvas, `width` wide (W for the real one).
@@ -302,7 +311,9 @@ export function CarouselMaker({
         img,
         mark,
         pos[chosen[i].id] ?? CENTRE,
-        slideH,
+        shape === "mixed"
+          ? heightFor("mixed", img.naturalWidth / img.naturalHeight)
+          : slideH,
         i === 0 ? cover : null,
       );
       files.push(
@@ -378,6 +389,7 @@ export function CarouselMaker({
         photos={photos}
         order={order}
         max={MAX}
+        aspect={W / slideH}
         onToggle={toggle}
         onMove={(from, to) => {
           setMade(null);
@@ -419,6 +431,13 @@ export function CarouselMaker({
               No WTF logo
             </label>
           </div>
+          {shape === "mixed" && (
+            <p className="mt-1 text-xs text-stone-500">
+              Each photo keeps its own shape (from 4:5 to wide). Facebook and
+              WhatsApp show them like that; Instagram crops them all to the
+              first photo&apos;s shape.
+            </p>
+          )}
           {coverBase && (
             <div className="mt-3 rounded-xl bg-white p-2.5 ring-1 ring-black/5">
               <label className="flex items-center gap-2 text-sm font-medium text-navy">
@@ -470,14 +489,14 @@ export function CarouselMaker({
                 onClose={() => setEditing(null)}
                 branded={branded}
                 overlay={i === 0 && cover ? titleLayer : null}
-                aspect={W / slideH}
+                aspect={W / heightOf(ep.id)}
               />
             );
           })()}
           <p className="mt-4 text-xs font-medium text-stone-500">
             Preview · drag a photo to move it, double-click to zoom and crop
           </p>
-          <div className="mt-1.5 flex snap-x gap-2 overflow-x-auto rounded-2xl bg-stone-100 p-2">
+          <div className="mt-1.5 flex snap-x items-start gap-2 overflow-x-auto rounded-2xl bg-stone-100 p-2">
             {chosen.map((p, i) => (
               <div key={p.id} className="w-44 shrink-0 snap-start">
                 <SlideFrame
@@ -489,7 +508,7 @@ export function CarouselMaker({
                   small
                   branded={branded}
                   overlay={i === 0 && cover ? titleLayer : null}
-                  aspect={W / slideH}
+                  aspect={W / heightOf(p.id)}
                   onRatio={(r) =>
                     setRatios((all) =>
                       all[p.id] === r ? all : { ...all, [p.id]: r },
@@ -847,13 +866,16 @@ export function PhotoPicker({
   max,
   onToggle,
   onMove,
+  aspect = 4 / 5,
 }: {
   photos: EventPhoto[];
   order: string[];
   max: number;
   onToggle: (id: string) => void;
   onMove: (from: number, to: number) => void;
+  aspect?: number;
 }) {
+  const [arranging, setArranging] = useState(false);
   // Live reorder (Kai, 19 Nov 2026: "Need a better way of reordering photos"):
   // while dragging, the other photos shuffle out of the way so you see the
   // order you'll get; the dragged one stays as a faded gap where it'll land.
@@ -893,10 +915,29 @@ export function PhotoPicker({
 
   return (
     <div>
-      <p className="text-xs font-medium text-stone-500">
-        Tap to add or take out, hold and drag to reorder (up to {max}).{" "}
-        {chosen.length} chosen.
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="text-xs font-medium text-stone-500">
+          Tap to add or take out, hold and drag to reorder (up to {max}).{" "}
+          {chosen.length} chosen.
+        </p>
+        {chosen.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setArranging(true)}
+            className="ml-auto rounded-full bg-navy px-3 py-1 text-xs font-semibold text-white"
+          >
+            Arrange slides
+          </button>
+        )}
+      </div>
+      {arranging && (
+        <SlideArranger
+          items={chosen.map((p) => ({ id: p.id, src: p.thumb ?? p.url }))}
+          onMove={onMove}
+          onClose={() => setArranging(false)}
+          aspect={aspect}
+        />
+      )}
       <div className="mt-1.5 grid grid-cols-5 gap-1.5 sm:grid-cols-6">
         {shown.map((p, i) => (
           <div
