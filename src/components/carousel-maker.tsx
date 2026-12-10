@@ -2,7 +2,7 @@
 
 import { SlideArranger } from "@/components/slide-arranger";
 import { LanaWorking } from "@/components/lana";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { saveFiles } from "@/lib/save-files";
 import { PHOTO_TAGS, type EventPhoto } from "@/lib/event-photos";
 import { createClient } from "@/lib/supabase/client";
@@ -288,17 +288,6 @@ export function CarouselMaker({
     );
   }
 
-  function move(i: number, by: number) {
-    setMade(null);
-    setOrder((o) => {
-      const n = [...o];
-      const j = i + by;
-      if (j < 0 || j >= n.length) return o;
-      [n[i], n[j]] = [n[j], n[i]];
-      return n;
-    });
-  }
-
   async function build(): Promise<File[]> {
     const mark = branded ? await loadImage("/brand/wtf-mark.png") : null;
     if (cover) await loadNextEventFonts();
@@ -390,6 +379,33 @@ export function CarouselMaker({
         order={order}
         max={MAX}
         aspect={W / slideH}
+        aspectOf={(id) => W / heightOf(id)}
+        onOpen={setEditing}
+        onRatio={(id, r) =>
+          setRatios((all) => (all[id] === r ? all : { ...all, [id]: r }))
+        }
+        after={
+          next && withNext ? (
+            <div>
+              <div
+                className="overflow-hidden rounded-xl bg-navy shadow"
+                style={{ aspectRatio: `${W} / ${slideH}` }}
+              >
+                {nextPreview && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={nextPreview}
+                    alt="Next event slide"
+                    className="h-full w-full object-cover"
+                  />
+                )}
+              </div>
+              <p className="mt-1 text-center text-xs text-stone-500">
+                {chosen.length + 1} · Next event
+              </p>
+            </div>
+          ) : null
+        }
         onToggle={toggle}
         onMove={(from, to) => {
           setMade(null);
@@ -493,72 +509,6 @@ export function CarouselMaker({
               />
             );
           })()}
-          <p className="mt-4 text-xs font-medium text-stone-500">
-            Preview · drag a photo to move it, double-click to zoom and crop
-          </p>
-          <div className="mt-1.5 flex snap-x items-start gap-2 overflow-x-auto rounded-2xl bg-stone-100 p-2">
-            {chosen.map((p, i) => (
-              <div key={p.id} className="w-44 shrink-0 snap-start">
-                <SlideFrame
-                  photo={p}
-                  pos={pos[p.id] ?? CENTRE}
-                  onPos={(np) => setOne(p.id, np)}
-                  onDoubleClick={() => setEditing(p.id)}
-                  className="rounded-lg shadow"
-                  small
-                  branded={branded}
-                  overlay={i === 0 && cover ? titleLayer : null}
-                  aspect={W / heightOf(p.id)}
-                  onRatio={(r) =>
-                    setRatios((all) =>
-                      all[p.id] === r ? all : { ...all, [p.id]: r },
-                    )
-                  }
-                />
-                <div className="mt-1 flex items-center justify-between text-xs text-stone-500">
-                  <button
-                    type="button"
-                    onClick={() => move(i, -1)}
-                    disabled={i === 0}
-                    className="px-1.5 disabled:opacity-30"
-                    aria-label="Move earlier"
-                  >
-                    ←
-                  </button>
-                  <span>{i + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => move(i, 1)}
-                    disabled={i === chosen.length - 1}
-                    className="px-1.5 disabled:opacity-30"
-                    aria-label="Move later"
-                  >
-                    →
-                  </button>
-                </div>
-              </div>
-            ))}
-            {next && withNext && (
-              <div className="w-44 shrink-0 snap-start">
-                <div
-                  className="overflow-hidden rounded-lg bg-navy shadow"
-                  style={{ aspectRatio: `${W} / ${slideH}` }}
-                >
-                  {nextPreview && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={nextPreview}
-                      alt="Next event slide"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                </div>
-                <p className="mt-1 text-center text-xs text-stone-500">
-                  {chosen.length + 1} · Next event
-                </p>
-              </div>
-            )}
-          </div>
           {next && (
             <label className="mt-2 flex items-start gap-2 text-sm text-stone-600">
               <input
@@ -867,6 +817,10 @@ export function PhotoPicker({
   onToggle,
   onMove,
   aspect = 4 / 5,
+  aspectOf,
+  onOpen,
+  onRatio,
+  after,
 }: {
   photos: EventPhoto[];
   order: string[];
@@ -874,7 +828,15 @@ export function PhotoPicker({
   onToggle: (id: string) => void;
   onMove: (from: number, to: number) => void;
   aspect?: number;
+  // Carousel maker (Kai, 10 Dec 2026: "Ditch the bottom preview make the top
+  // one much bigger"): chosen slides drawn big in their slide shape; a tap
+  // opens zoom and crop (onOpen) and the small × takes the photo out.
+  aspectOf?: (id: string) => number;
+  onOpen?: (id: string) => void;
+  onRatio?: (id: string, r: number) => void;
+  after?: ReactNode;
 }) {
+  const big = !!onOpen;
   const [arranging, setArranging] = useState(false);
   // Live reorder (Kai, 19 Nov 2026: "Need a better way of reordering photos"):
   // while dragging, the other photos shuffle out of the way so you see the
@@ -917,7 +879,9 @@ export function PhotoPicker({
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-xs font-medium text-stone-500">
-          Tap to add or take out, hold and drag to reorder (up to {max}).{" "}
+          {big
+            ? `Drag to reorder, tap a slide to zoom and crop, × to take it out (up to ${max}).`
+            : `Tap to add or take out, hold and drag to reorder (up to ${max}).`}{" "}
           {chosen.length} chosen.
         </p>
         {chosen.length > 1 && (
@@ -938,7 +902,13 @@ export function PhotoPicker({
           aspect={aspect}
         />
       )}
-      <div className="mt-1.5 grid grid-cols-5 gap-1.5 sm:grid-cols-6">
+      <div
+        className={`mt-1.5 grid ${
+          big
+            ? "grid-cols-2 items-start gap-3 sm:grid-cols-3"
+            : "grid-cols-5 gap-1.5 sm:grid-cols-6"
+        }`}
+      >
         {shown.map((p, i) => (
           <div
             key={p.id}
@@ -973,14 +943,19 @@ export function PhotoPicker({
             }}
             onPointerUp={() => {
               const st = start.current;
-              if (st && !st.moved) onToggle(p.id);
+              if (st && !st.moved) (onOpen ?? onToggle)(p.id);
               else if (from !== null && over !== null && over !== from)
                 onMove(from, over);
               end();
             }}
             onPointerCancel={end}
-            style={{ touchAction: "none" }}
-            className={`relative aspect-square cursor-grab select-none overflow-hidden rounded-lg ring-2 transition-all duration-150 active:cursor-grabbing ${
+            style={{
+              touchAction: "none",
+              aspectRatio: big ? (aspectOf?.(p.id) ?? aspect) : 1,
+            }}
+            className={`relative cursor-grab select-none overflow-hidden ring-2 transition-all duration-150 active:cursor-grabbing ${
+              big ? "rounded-xl bg-stone-100 shadow" : "rounded-lg"
+            } ${
               dragging && p.id === dragId
                 ? "scale-95 opacity-50 ring-navy ring-offset-2"
                 : "ring-pink"
@@ -991,13 +966,40 @@ export function PhotoPicker({
               src={p.thumb ?? p.url}
               alt=""
               draggable={false}
+              onLoad={(e) => {
+                const im = e.currentTarget;
+                if (onRatio && im.naturalHeight)
+                  onRatio(p.id, im.naturalWidth / im.naturalHeight);
+              }}
               className="pointer-events-none h-full w-full object-cover"
             />
-            <span className="pointer-events-none absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink px-1 text-[11px] font-bold text-navy">
+            <span
+              className={`pointer-events-none absolute right-1 top-1 flex items-center justify-center rounded-full bg-pink px-1 font-bold text-navy ${
+                big ? "h-7 min-w-7 text-sm" : "h-5 min-w-5 text-[11px]"
+              }`}
+            >
               {i + 1}
             </span>
+            {big && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => onToggle(p.id)}
+                aria-label="Take this photo out"
+                title="Take out"
+                className="absolute left-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-navy/70 text-sm text-white hover:bg-navy"
+              >
+                ×
+              </button>
+            )}
           </div>
         ))}
+        {after}
+      </div>
+      {big && rest.length > 0 && (
+        <p className="mt-4 text-xs font-medium text-stone-500">Add more</p>
+      )}
+      <div className={"mt-1.5 grid grid-cols-5 gap-1.5 sm:grid-cols-6"}>
         {rest.map((p) => (
           <button
             key={p.id}

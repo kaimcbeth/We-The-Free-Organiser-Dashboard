@@ -59,6 +59,10 @@ export const CHANGELOG: Release[] = [
       },
       {
         level: "organiser",
+        text: "Carousels: the small preview strip at the bottom is gone. The chosen slides now show big at the top, in their real shape: drag to reorder, tap one to zoom and crop, × to take it out.",
+      },
+      {
+        level: "organiser",
         text: 'Carousels: "Arrange slides" opens every chosen photo full screen, small enough to see them all at once. Drag one and the others move out of the way; drag near the top or bottom and it scrolls. Small / Medium / Large sets the size.',
       },
       {
