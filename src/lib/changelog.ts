@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-11",
+    title: "Hub features list (God Mode)",
+    changes: [
+      {
+        level: "god",
+        text: "New Features link in the God bar: every Hub feature (about 90) with an icon, what it does and who uses it, ranked by real use (pages opened + things made + actions ticked off). My order lets you drag them into the order you want to port them to the main system; it saves itself. Copy as a list pastes it anywhere. The usage stats page now also counts My Desk, Chats, V-Card, PDRs and the Resources pages separately.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
     title: "Now called We The Free Labs",
     changes: [
       {
