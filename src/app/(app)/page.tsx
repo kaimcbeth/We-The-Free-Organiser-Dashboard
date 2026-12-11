@@ -31,8 +31,9 @@ import {
   todayInTz,
 } from "@/lib/time";
 import { isGlobal } from "@/lib/roles";
-import { loadGstMeetings, type GstMeeting } from "@/lib/gst-meetings";
-import { GstMeetingButton } from "@/components/gst-meetings";
+import { loadGstMeetings, seesGst, type GstMeeting } from "@/lib/gst-meetings";
+import { GstStrip } from "@/components/gst-strip";
+import { EventsSearch } from "./events-search";
 import { GstRow } from "@/components/gst-row";
 
 type EventRow = {
@@ -281,15 +282,15 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
   const suggestions = (suggestData ?? []) as Suggestion[];
 
   // GST meetings (RSLs, CMs, God) over the same stretch as Upcoming.
-  const gst = organiser.exampleMode
-    ? []
-    : await loadGstMeetings(
-        supabase,
-        organiser.role,
-        new Date(Date.parse(nowIso()) - 2 * 36e5).toISOString(),
-        lastShown ??
-          new Date(Date.parse(todayStart) + 183 * 864e5).toISOString(),
-      );
+  // The next one also shows in the GST strip at the top, even when it's
+  // further out than the Upcoming list goes.
+  const gstAll = await loadGstMeetings(
+    supabase,
+    organiser.role,
+    new Date(Date.parse(nowIso()) - 2 * 36e5).toISOString(),
+    new Date(Date.parse(todayStart) + 183 * 864e5).toISOString(),
+  );
+  const gst = gstAll.filter((g) => !lastShown || g.starts_at <= lastShown);
   const editGst = isGlobal(organiser.role);
 
   // Nearby communities' events over the same stretch as Upcoming.
@@ -417,6 +418,13 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
           <NearbyToggle km={nearbyKm} teamId={organiser.team_id} />
         </div>
       )}
+      <EventsSearch
+        teamIds={[organiser.team_id]}
+        tz={organiser.team.timezone}
+      />
+      {seesGst(organiser.role) && (
+        <GstStrip next={gstAll[0] ?? null} canEdit={editGst} />
+      )}
 
       {setup &&
         !setup.dismissed &&
@@ -539,14 +547,6 @@ export default async function EventsPage({ searchParams }: PageProps<"/">) {
         hangouts={hangouts}
         gst={gst}
         editGst={editGst}
-        extra={
-          editGst && !organiser.exampleMode ? (
-            <GstMeetingButton
-              label="+ Add a GST meeting"
-              className="text-xs font-medium text-stone-400 hover:text-navy hover:underline"
-            />
-          ) : undefined
-        }
         planHangouts={
           isGlobal(organiser.role) || organiser.role === "regional_lead"
         }

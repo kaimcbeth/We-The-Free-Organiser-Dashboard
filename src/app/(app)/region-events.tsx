@@ -4,7 +4,9 @@ import { LoadError } from "@/components/load-error";
 import type { Team } from "@/lib/organiser";
 import type { ViewRole } from "@/lib/roles";
 import { isGlobal } from "@/lib/roles";
-import { loadGstMeetings, type GstMeeting } from "@/lib/gst-meetings";
+import { loadGstMeetings, seesGst, type GstMeeting } from "@/lib/gst-meetings";
+import { GstStrip } from "@/components/gst-strip";
+import { EventsSearch } from "./events-search";
 import { GstMeetingButton } from "@/components/gst-meetings";
 import { GstRow } from "@/components/gst-row";
 import {
@@ -96,6 +98,12 @@ export async function RegionEvents({
           just theirs.
         </p>
       </div>
+      <EventsSearch
+        teamIds={ids}
+        teamNames={Object.fromEntries(teams.map((t) => [t.id, short(t.name)]))}
+        tz={teams[0]?.timezone ?? "Australia/Sydney"}
+      />
+      {seesGst(role) && <GstStrip next={gst[0] ?? null} canEdit={editGst} />}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">

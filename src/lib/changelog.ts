@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-11",
+    title: "Search events, and the GST meeting up top",
+    changes: [
+      {
+        level: "organiser",
+        text: "Search box on the Events tab: type a name, a place or a date (like \"potluck\", \"october 2025\" or \"18/10\") to find any event, coming up or past.",
+      },
+      {
+        level: "regional_lead",
+        text: "The next GST meeting now sits in a purple strip near the top of Events, with Join and the agenda. God and Community Managers get Agenda and graphics there, or Add a GST meeting when none is coming up.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
     title: "Hub features list (God Mode)",
     changes: [
       {
