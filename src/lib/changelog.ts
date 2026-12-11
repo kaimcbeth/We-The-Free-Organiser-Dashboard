@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-11",
+    title: "Planner: download as a zip",
+    changes: [
+      {
+        level: "organiser",
+        text: "Planner posts now have Download zip beside Download: one file with every slide in order and the caption, handy for big carousels. Download (one photo at a time) is also more reliable with lots of slides: it spaces them out so none get skipped.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
     title: "Sign-up list: just who's going",
     changes: [
       {

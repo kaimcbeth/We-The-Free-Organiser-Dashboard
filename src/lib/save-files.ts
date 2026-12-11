@@ -10,7 +10,10 @@ export async function saveFiles(files: File[]) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 20_000);
-    if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    // 400 ms dropped some of a 20-slide carousel (Kai, 11 Dec 2026): browsers
+    // quietly skip downloads that come too fast, so space them out more.
+    if (i < files.length - 1)
+      await new Promise((r) => setTimeout(r, files.length > 5 ? 1000 : 600));
   }
 }

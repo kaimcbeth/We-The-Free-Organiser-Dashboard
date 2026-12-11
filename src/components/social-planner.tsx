@@ -752,6 +752,7 @@ function PostEditor({
     null,
   );
   const [done, setDone] = useState("");
+  const [zipping, setZipping] = useState(false);
   const caps = item ? slideCaptions(item) : [];
   const placeholder = item ? isPlaceholder(item) : true;
 
@@ -891,6 +892,47 @@ function PostEditor({
     }
   }
 
+  // Download as zip (Kai, 11 Dec 2026: "option to download as compressed
+  // file"; one-at-a-time missed some of a 20-slide carousel): one .zip with
+  // every slide in order plus the caption(s). Images are stored, not
+  // re-squeezed (PNG/JPEG are already compressed), so it's quick on phones.
+  async function downloadZip() {
+    setZipping(true);
+    try {
+      const { files, base } = ready ?? (await getFiles());
+      const { zipSync, strToU8 } = await import("fflate");
+      const pad = String(files.length).length;
+      const entries: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> =
+        {};
+      for (const [n, f] of files.entries()) {
+        const ext = f.name.split(".").pop() || "png";
+        entries[
+          `${base}-${String(n + 1).padStart(Math.max(2, pad), "0")}.${ext}`
+        ] = [new Uint8Array(await f.arrayBuffer()), { level: 0 }];
+      }
+      if (caption) entries["caption.txt"] = strToU8(caption);
+      if (caps.length > 1)
+        caps.forEach((c, n) => {
+          entries[`caption-${String(n + 1).padStart(2, "0")}.txt`] = strToU8(c);
+        });
+      const zip = zipSync(entries);
+      await saveFiles([
+        new File([zip as BlobPart], `${base}.zip`, {
+          type: "application/zip",
+        }),
+      ]);
+      setDone(
+        `Zip saved · ${files.length} ${files.length === 1 ? "image" : "images"}`,
+      );
+      setTimeout(() => setDone(""), 3000);
+    } catch {
+      setDone("Couldn't make the zip. Try again?");
+      setTimeout(() => setDone(""), 4000);
+    } finally {
+      setZipping(false);
+    }
+  }
+
   if (!editing && item)
     return (
       <li
@@ -970,6 +1012,16 @@ function PostEditor({
               className="text-stone-500 hover:text-navy disabled:opacity-50"
             >
               {busy ? "Downloading…" : "Download"}
+            </button>
+          )}
+          {imgs.length > 0 && (
+            <button
+              type="button"
+              onClick={downloadZip}
+              disabled={zipping}
+              className="text-stone-500 hover:text-navy disabled:opacity-50"
+            >
+              {zipping ? "Zipping…" : "Download zip"}
             </button>
           )}
           {done && <span className="font-medium text-navy">{done}</span>}
