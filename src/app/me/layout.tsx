@@ -7,7 +7,6 @@ import { EasterEggLogo } from "@/components/easter-egg-logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { Avatar } from "@/components/avatar";
 import { signPhotos } from "@/lib/photos";
-import { STAGE, STAGE_TAG, VERSION, BUILD } from "@/lib/changelog";
 import { MemberNav } from "./member-nav";
 import { WhatsAppIcon } from "@/components/whatsapp";
 
@@ -72,13 +71,6 @@ export default async function MemberLayout({
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 whitespace-nowrap">
                 <EasterEggLogo className="block whitespace-nowrap text-xs font-bold uppercase tracking-wider text-pink" />
-                <span
-                  title={`${STAGE} ${VERSION}, build ${BUILD}`}
-                  className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase leading-[14px] tracking-wide ${STAGE_TAG}`}
-                >
-                  {STAGE}
-                  <span className="hidden sm:inline"> {VERSION}</span>
-                </span>
               </span>
               <span className="block truncate text-sm font-medium text-white">
                 {me?.team?.name ?? "Your community"}

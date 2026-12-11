@@ -16,7 +16,7 @@ export type StockPhoto = {
 const PEXELS = "https://api.pexels.com/v1";
 const OPENVERSE = "https://api.openverse.org/v1/images";
 const PIXABAY = "https://pixabay.com/api/";
-const UA = "WTF Movement Hub (https://wtf-movement-hub.vercel.app)";
+const UA = "We The Free Labs (https://we-the-free-labs.vercel.app)";
 
 export const stockSource = () =>
   process.env.PEXELS_API_KEY

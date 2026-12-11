@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 const PIECES = ["🎉", "✨", "👃", "🎊", "💖", "⭐"];
 
-// "Movement Hub" label with a secret: tap it 7 times quickly.
+// "We The Free Labs" label with a secret: tap it 7 times quickly.
 export function EasterEggLogo({ className }: { className?: string }) {
   const taps = useRef<number[]>([]);
   const [show, setShow] = useState(false);
@@ -31,7 +31,7 @@ export function EasterEggLogo({ className }: { className?: string }) {
           }
         }}
       >
-        Movement Hub
+        We The Free Labs
       </span>
       {show && (
         <div

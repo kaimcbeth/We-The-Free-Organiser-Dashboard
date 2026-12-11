@@ -1,9 +1,8 @@
 // Simple branded frame for attendee-facing pages (join, invite, my profile).
 import { EasterEggLogo } from "@/components/easter-egg-logo";
-import { STAGE, STAGE_TAG, VERSION, BUILD } from "@/lib/changelog";
 
-// With `community`, the header matches the organiser Hub's (mark, Movement Hub
-// and version, community name).
+// With `community`, the header matches the organiser Hub's (mark, We The Free Labs,
+// community name).
 export function AttendeeShell({
   children,
   right,
@@ -28,13 +27,6 @@ export function AttendeeShell({
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 whitespace-nowrap">
                   <EasterEggLogo className="block whitespace-nowrap text-xs font-bold uppercase tracking-wider text-pink" />
-                  <span
-                    title={`${STAGE} ${VERSION}, build ${BUILD}`}
-                    className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase leading-[14px] tracking-wide ${STAGE_TAG}`}
-                  >
-                    {STAGE}
-                    <span className="hidden sm:inline"> {VERSION}</span>
-                  </span>
                 </span>
                 <span className="block truncate text-sm font-medium text-white">
                   {community ?? "Your community"}

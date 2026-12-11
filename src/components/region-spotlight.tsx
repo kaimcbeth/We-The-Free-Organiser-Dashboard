@@ -181,7 +181,7 @@ function SpotlightSheet({
               <p className="text-xs text-stone-500">
                 Ask their organiser for a favourite photo from a recent event
                 and tag their page. Check-ins only count communities that check
-                people in on the Movement Hub.
+                people in on We The Free Labs.
               </p>
             </>
           )}

@@ -24,7 +24,7 @@ android {
             "SUPABASE_KEY",
             "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imptc2x4Ynlndm1qdHd3eHV6a3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODE5NzYsImV4cCI6MjEwNzc1Nzk3Nn0.appcWjIu8Jrl5-nWDW0SjPnRB3qzBnpaaremmf64q5c\"",
         )
-        buildConfigField("String", "HUB_URL", "\"https://wtf-movement-hub.vercel.app\"")
+        buildConfigField("String", "HUB_URL", "\"https://we-the-free-labs.vercel.app\"")
     }
 
     buildFeatures { buildConfig = true }

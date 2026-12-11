@@ -379,7 +379,7 @@ export async function pdrPdf(pdr: Pdr): Promise<Uint8Array> {
       color: NAVY,
     });
     page.drawText(
-      at ? `Agreed (ticked in the Movement Hub) ${when(at)}` : "Not signed",
+      at ? `Agreed (ticked in We The Free Labs) ${when(at)}` : "Not signed",
       { x, y: y - 38, size: 9, font, color: NAVY },
     );
   });

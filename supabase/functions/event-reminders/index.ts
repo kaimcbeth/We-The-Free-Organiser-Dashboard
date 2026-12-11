@@ -10,7 +10,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const APP_URL =
-  Deno.env.get("APP_URL") ?? "https://wtf-movement-hub.vercel.app";
+  Deno.env.get("APP_URL") ?? "https://we-the-free-labs.vercel.app";
 
 type Due = {
   kind: "going" | "upcoming";
@@ -148,9 +148,9 @@ Deno.serve(async (req) => {
       await m.sendMail({
         from: from(),
         to: smtpUser,
-        subject: "Tomorrow: Test event (Movement Hub test)",
-        text: `Hi Kai,\n\nThis is a test of the Movement Hub's day-before reminder email. If you can read this, it works.\n\n${APP_URL}/me\n\nWe The Free`,
-        html: `<p>Hi Kai,</p><p>This is a test of the Movement Hub's day-before reminder email. If you can read this, it works.</p><p><a href="${APP_URL}/me">Open the app</a></p><p>We The Free</p>`,
+        subject: "Tomorrow: Test event (We The Free Labs test)",
+        text: `Hi Kai,\n\nThis is a test of We The Free Labs' day-before reminder email. If you can read this, it works.\n\n${APP_URL}/me\n\nWe The Free`,
+        html: `<p>Hi Kai,</p><p>This is a test of We The Free Labs' day-before reminder email. If you can read this, it works.</p><p><a href="${APP_URL}/me">Open the app</a></p><p>We The Free</p>`,
       });
       return Response.json({ test: "sent", to: smtpUser });
     } catch (err) {
@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
       sent.push(
         await sendSms(
           intl(r.phone, r.timezone),
-          `Hi ${r.first_name}, this is a test text from the Movement Hub. Event reminders by text are working. - We The Free`,
+          `Hi ${r.first_name}, this is a test text from We The Free Labs. Event reminders by text are working. - We The Free`,
         ),
       );
     }

@@ -89,7 +89,7 @@ function build(d: Due) {
     : `Kit locked in: ${d.community}`;
   const lead = d.demo_id
     ? `${d.locked_by_name ?? "Someone"} locked in a starting kit on the public Build Your Kit demo.`
-    : `${d.community} has locked in their starting kit on the Movement Hub.`;
+    : `${d.community} has locked in their starting kit on We The Free Labs.`;
   const text = [
     lead,
     "",

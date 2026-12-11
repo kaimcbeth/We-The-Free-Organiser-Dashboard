@@ -43,7 +43,7 @@ export function icsFor(events: CalEvent[], name: string) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//We The Free//Movement Hub//EN",
+    "PRODID:-//We The Free//Labs//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${esc(name)}`,

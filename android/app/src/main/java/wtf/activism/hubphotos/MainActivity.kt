@@ -139,7 +139,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         body.addView(text("Hub Photos", 26f, NAVY, bold = true))
         body.addView(
             text(
-                "Photos you take during your Movement Hub events go straight into that event's photos. " +
+                "Photos you take during your We The Free Labs events go straight into that event's photos. " +
                     "Other photos stay on your phone.",
                 15f, GREY,
             ).padTop(6),
@@ -230,7 +230,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         body.addView(section("Connect to the Hub"))
         body.addView(
             text(
-                "1. On this phone, open the Movement Hub and go to Resources → Photo Hub → Photos from my phone.\n" +
+                "1. On this phone, open We The Free Labs and go to Resources → Photo Hub → Photos from my phone.\n" +
                     "2. Tap Connect this phone. This app opens and connects by itself.",
                 15f, NAVY,
             ),

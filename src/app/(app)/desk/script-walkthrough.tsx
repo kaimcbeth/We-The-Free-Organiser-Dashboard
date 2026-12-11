@@ -143,7 +143,7 @@ function Projects() {
           <span className="grid h-5 w-5 place-items-center rounded bg-[#4285f4] text-[9px] font-bold text-white">
             {"</>"}
           </span>
-          <b>{PERSONAL ? "My Desk" : "Movement Hub Desk"}</b>
+          <b>{PERSONAL ? "My Desk" : "We The Free Labs Desk"}</b>
           <span className="ml-auto text-[10px] text-stone-400">Open this</span>
         </div>
         <div className="mt-1.5 flex items-center gap-2 px-2 py-1.5 text-xs text-stone-400">
@@ -163,7 +163,7 @@ function Projects() {
 
 function CopyScene() {
   return (
-    <Browser url="wtf-movement-hub.vercel.app/desk">
+    <Browser url="we-the-free-labs.vercel.app/desk">
       <div className="p-3">
         <p className="mb-2 text-xs font-bold">
           Connect your email and calendar
@@ -289,7 +289,7 @@ function Editor({
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-stone-100 px-2 py-1 text-[10px] text-stone-600">
         <b className="text-stone-800">
-          {PERSONAL ? "My Desk" : "Movement Hub Desk"}
+          {PERSONAL ? "My Desk" : "We The Free Labs Desk"}
         </b>
         <span className="text-stone-400">Code.gs</span>
         {toolbar && (

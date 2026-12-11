@@ -7,7 +7,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const APP_URL =
-  Deno.env.get("APP_URL") ?? "https://wtf-movement-hub.vercel.app";
+  Deno.env.get("APP_URL") ?? "https://we-the-free-labs.vercel.app";
 
 type Due = {
   id: string;
@@ -50,7 +50,7 @@ function build(d: Due) {
     d.type === "invite"
       ? [
           `Hi ${first},`,
-          `${reviewer} has started your ${review} (PDR) for ${d.year} on the Movement Hub.`,
+          `${reviewer} has started your ${review} (PDR) for ${d.year} on We The Free Labs.`,
           `A PDR is a supportive conversation about how things have gone, how you're feeling in the role, and your goals and growth for the coming months. It isn't disciplinary.`,
           `Please fill in your draft before the meeting. It saves as you go, so you can do it in bits.`,
           ...(meeting ? [`Meeting: ${meeting}`] : []),
@@ -67,11 +67,11 @@ function build(d: Due) {
       : `Reminder: your PDR meeting is coming up`;
   const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#0b1233">
 <div style="max-width:520px;margin:0 auto;padding:24px 16px">
-<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">We The Free · Movement Hub</div>
+<div style="background:#0b1233;color:#fff;border-radius:16px 16px 0 0;padding:18px 22px;font-weight:bold;font-size:18px">We The Free Labs</div>
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:22px">
 ${lines.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${esc(l)}</p>`).join("")}
 <p style="margin:20px 0 8px"><a href="${link}" style="display:inline-block;background:#f6a5c8;color:#0b1233;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">${button}</a></p>
-<p style="margin:16px 0 0;font-size:12px;color:#78716c">If you don't have a Movement Hub account yet, the link lets you make one with this email address.</p>
+<p style="margin:16px 0 0;font-size:12px;color:#78716c">If you don't have a We The Free Labs account yet, the link lets you make one with this email address.</p>
 </div></div></body></html>`;
   const text = `${lines.join("\n\n")}\n\n${button}: ${link}`;
   return { subject, html, text };

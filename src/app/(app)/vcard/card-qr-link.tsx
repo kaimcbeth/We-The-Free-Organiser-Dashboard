@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export const CARD_QR_URL = "https://wtf-movement-hub.vercel.app/v";
+export const CARD_QR_URL = "https://we-the-free-labs.vercel.app/v";
 
 type Link = { url: string; updated_at: string; updated_by_name: string | null };
 
@@ -57,7 +57,7 @@ export function CardQrLink() {
       <p className="mt-1 text-sm text-muted-foreground">
         The big QR code on the back of every V-Card opens{" "}
         <span className="font-medium text-foreground">
-          wtf-movement-hub.vercel.app/v
+          we-the-free-labs.vercel.app/v
         </span>
         , which sends people to this link. Change it here any time, no
         reprinting needed.

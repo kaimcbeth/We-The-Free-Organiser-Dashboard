@@ -16,7 +16,7 @@ export const DESK_SCRIPT_VERSION = "2026-12-09e";
 // The personal desk (NEXT_PUBLIC_DESK_MODE=personal) serves the same script
 // from its own address (NEXT_PUBLIC_SITE_URL).
 export const DESK_SITE =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://wtf-movement-hub.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://we-the-free-labs.vercel.app";
 
 export function deskScript({
   url,
@@ -31,7 +31,7 @@ export function deskScript({
   // shows on the desk.
   context?: boolean;
 }) {
-  return `// ${process.env.NEXT_PUBLIC_DESK_MODE === "personal" ? "My Desk" : "Movement Hub: My Desk"}${context ? " (extra inbox for Lana)" : ""}
+  return `// ${process.env.NEXT_PUBLIC_DESK_MODE === "personal" ? "My Desk" : "We The Free Labs: My Desk"}${context ? " (extra inbox for Lana)" : ""}
 // Paste this once. It keeps itself up to date, so you never paste it again.
 ${
   context

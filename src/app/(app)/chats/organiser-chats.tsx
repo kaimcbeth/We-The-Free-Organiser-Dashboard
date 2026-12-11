@@ -81,7 +81,7 @@ const CATEGORY: Record<Kept | "other", string> = {
 const isKept = (t: string | null): t is Kept => KEPT.includes(t as Kept);
 
 type Os = "mac" | "windows";
-const HUB_URL = "https://wtf-movement-hub.vercel.app";
+const HUB_URL = "https://we-the-free-labs.vercel.app";
 const HELPER_LINE = (code: string, os: Os) =>
   os === "windows"
     ? `$env:WTF_LINK='${code}'; irm ${HUB_URL}/beeper/install.ps1 | iex`

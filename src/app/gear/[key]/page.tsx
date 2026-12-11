@@ -50,7 +50,7 @@ export async function generateMetadata({
   const title = `${item.name} · We The Free equipment guide`;
   return {
     // Built-in photos are site paths; previews need the full address.
-    metadataBase: new URL("https://wtf-movement-hub.vercel.app"),
+    metadataBase: new URL("https://we-the-free-labs.vercel.app"),
     title,
     description,
     openGraph: {

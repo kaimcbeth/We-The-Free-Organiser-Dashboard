@@ -60,8 +60,8 @@ export function OrganiserInviteLink({
             {url ? (
               <ShareLink
                 url={url}
-                title="Your Movement Hub invite"
-                text={`Here's your link to join the Movement Hub as an organiser for We The Free ${community}:`}
+                title="Your We The Free Labs invite"
+                text={`Here's your link to join We The Free Labs as an organiser for We The Free ${community}:`}
                 qrLabel="Scan to join as an organiser"
               />
             ) : (

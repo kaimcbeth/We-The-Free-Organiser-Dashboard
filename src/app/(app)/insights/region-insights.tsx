@@ -24,7 +24,7 @@ type Row = {
 const short = (name: string) =>
   name.replace(/, (Australia|New Zealand|Canada)$/, "");
 
-// Whether a community has started using the Movement Hub.
+// Whether a community has started using We The Free Labs.
 function hubStatus(r: Row) {
   if (r.checkins_30 > 0)
     return {
@@ -60,7 +60,7 @@ function daysAgo(iso: string | null, now: number) {
 }
 
 // Insights with "All communities": every community side by side, and who has
-// started using the Movement Hub.
+// started using We The Free Labs.
 export async function RegionInsights({
   supabase,
   teams,

@@ -1,4 +1,4 @@
-﻿# Movement Hub <-> Beeper helper (Chats), for Windows. Runs where Beeper
+﻿# We The Free Labs <-> Beeper helper (Chats), for Windows. Runs where Beeper
 # Desktop is open, every minute from a Scheduled Task ("WTF Hub Beeper"),
 # with Windows' own PowerShell: nothing to install.
 #
@@ -8,7 +8,7 @@
 # Manager; the Hub only gets chat titles (and messages for kept chats).
 #
 # Installed by /beeper/install.ps1. Remove with (in PowerShell):
-#   $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
+#   $env:WTF_LINK='uninstall'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
 
 $VERSION = "2026-12-09a-win"
 $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"

@@ -6,7 +6,7 @@
 
 type Link = { title: string; url: string; about?: string | null; keywords?: string | null };
 
-const HUB = "https://wtf-movement-hub.vercel.app";
+const HUB = "https://we-the-free-labs.vercel.app";
 const BUILT_IN: Link[] = [
   { title: "IBC: Inspiring Behaviour Change (our outreach method)", url: "https://activism.wtf/ibc", about: "Awareness, Accountability, Action. The conversation method we use at outreach.", keywords: "ibc outreach method methodology conversation street talk script" },
   { title: "IBC Masterclass", url: "https://activism.wtf/ibc/masterclass", about: "Free online masterclass on the IBC method.", keywords: "ibc masterclass course learn outreach training video" },

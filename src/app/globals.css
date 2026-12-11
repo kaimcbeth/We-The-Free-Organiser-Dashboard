@@ -42,7 +42,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Easter egg (tap the Movement Hub label 7 times). */
+/* Easter egg (tap We The Free Labs label 7 times). */
 @keyframes egg-drop {
   from {
     transform: translateY(-100%);

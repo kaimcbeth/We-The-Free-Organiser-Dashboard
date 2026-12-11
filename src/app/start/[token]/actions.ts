@@ -13,7 +13,7 @@ const ERRORS: Record<string, string> = {
   expired: "This link has expired. Ask whoever sent it for a new one.",
   name: "Please add your name.",
   has_role:
-    "Your account already has a role on the Movement Hub. Ask whoever sent the link to sort it out.",
+    "Your account already has a role on We The Free Labs. Ask whoever sent the link to sort it out.",
 };
 
 export async function claimRoleInvite(

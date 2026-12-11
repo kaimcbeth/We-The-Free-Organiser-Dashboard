@@ -32,7 +32,7 @@ export default function LoginPage() {
           className="h-16 w-auto"
         />
         <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-pink-ink">
-          Movement Hub
+          We The Free Labs
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">Log in</h1>
         <div className="mt-8">

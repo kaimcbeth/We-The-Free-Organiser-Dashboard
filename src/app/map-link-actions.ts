@@ -25,7 +25,7 @@ export async function resolveMapsLink(link: string): Promise<LinkSpot | null> {
     try {
       const res = await fetch(url, {
         redirect: "manual",
-        headers: { "User-Agent": "Mozilla/5.0 (Movement Hub map link)" },
+        headers: { "User-Agent": "Mozilla/5.0 (We The Free Labs map link)" },
         signal: AbortSignal.timeout(6000),
       });
       next = res.headers.get("location");

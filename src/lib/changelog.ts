@@ -1,4 +1,4 @@
-// What's new in the Movement Hub. Each change says who it's for:
+// What's new in We The Free Labs (called the Movement Hub until 11 Dec 2026). Each change says who it's for:
 //   organiser      – shown to Organisers and up (plain language)
 //   regional_lead  – Regional Support Leads and God Mode
 //   god            – God Mode only (the technical detail)
@@ -45,6 +45,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 ];
 
 export const CHANGELOG: Release[] = [
+  {
+    date: "2026-12-11",
+    title: "Now called We The Free Labs",
+    changes: [
+      {
+        level: "organiser",
+        text: "The Movement Hub is now We The Free Labs, at a new address: we-the-free-labs.vercel.app. Old links, QR codes and bookmarks still work and bring you here. You may need to log in once more on the new address. The Alpha tag is gone too.",
+      },
+      {
+        level: "god",
+        text: "New Vercel domain we-the-free-labs.vercel.app on project wtf-organiser; the proxy 308s page visits from wtf-movement-hub and wtf-organiser to it (not /resources/movie-player.html, /calendar, /beeper, /desk-script). Hard-coded links, Edge Function APP_URL defaults, the Beeper helper and the Android app's HUB_URL now use the new address. STAGE / STAGE_TAG removed; What's new shows Version and build. Calendar UIDs (@movement-hub) and the movementhub:// app link left as they were so nothing duplicates or breaks.",
+      },
+    ],
+  },
   {
     date: "2026-12-11",
     title: "Planner: download as a zip",
@@ -2871,23 +2885,7 @@ export const CHANGELOG: Release[] = [
 
 // The version, worked out from this file so it moves on by itself: the minor
 // number is how many releases there have been, the build is how many changes
-// in total. Still alpha (see the stage below); bump STAGE when that changes.
-export const STAGE = "Alpha";
-
-// Colour of the version tag, kept washed out: yellow while in alpha, blue
-// once in beta. STAGE_TAG sits on the navy header; STAGE_TAG_LIGHT on white.
-export const STAGE_TAG: string =
-  STAGE === "Alpha"
-    ? "bg-yellow/15 text-yellow/70"
-    : STAGE === "Beta"
-      ? "bg-cyan/15 text-cyan/70"
-      : "bg-white/10 text-white/60";
-export const STAGE_TAG_LIGHT: string =
-  STAGE === "Alpha"
-    ? "bg-yellow/30 text-navy/60"
-    : STAGE === "Beta"
-      ? "bg-cyan/25 text-navy/60"
-      : "bg-stone-100 text-stone-500";
+// in total.
 export const VERSION = `0.${CHANGELOG.length}`;
 export const BUILD = CHANGELOG.reduce((n, r) => n + r.changes.length, 0);
 

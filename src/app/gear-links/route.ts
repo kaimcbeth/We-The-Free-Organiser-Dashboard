@@ -5,7 +5,7 @@ import { EQUIPMENT_GUIDE } from "@/lib/resources";
 // the desk-reply and desk-assistant Edge Functions, so it always matches the
 // equipment guide. Public: nothing here that /gear doesn't already show.
 
-const HUB = "https://wtf-movement-hub.vercel.app";
+const HUB = "https://we-the-free-labs.vercel.app";
 
 // Words people use that aren't in the item's own name.
 const EXTRA: Record<string, string> = {

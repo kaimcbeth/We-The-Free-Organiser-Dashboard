@@ -2361,7 +2361,7 @@ function ChatsHelp({ seen }: { seen: boolean }) {
                   <li>
                     Open the{" "}
                     <a
-                      href="https://wtf-movement-hub.vercel.app/chats?setup=1"
+                      href="https://we-the-free-labs.vercel.app/chats?setup=1"
                       target="_blank"
                       rel="noreferrer"
                       className="font-medium text-pink-ink underline"

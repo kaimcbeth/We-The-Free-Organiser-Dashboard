@@ -3,8 +3,6 @@ import {
   BUILD,
   changelogFor,
   COMING_SOON,
-  STAGE,
-  STAGE_TAG_LIGHT,
   VERSION,
   type ChangeLevel,
 } from "@/lib/changelog";
@@ -58,16 +56,11 @@ export default async function WhatsNewPage() {
         <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
           What&apos;s new
           <span className="flex items-center gap-1.5 text-sm font-medium text-stone-400">
-            <span
-              className={`rounded px-1.5 text-xs font-medium ${STAGE_TAG_LIGHT}`}
-            >
-              {STAGE} {VERSION}
-            </span>
-            build {BUILD}
+            Version {VERSION} · build {BUILD}
           </span>
         </h1>
         <p className="mt-1 text-sm text-stone-500">
-          Recent changes to the Movement Hub
+          Recent changes to We The Free Labs
           {level === "god"
             ? ", with the technical detail."
             : level === "regional_lead"

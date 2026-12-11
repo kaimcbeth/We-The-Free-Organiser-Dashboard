@@ -296,7 +296,7 @@ function icsFile(s: Saved, at: number) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//We The Free//Movement Hub//EN",
+    "PRODID:-//We The Free//Labs//EN",
     "BEGIN:VEVENT",
     `UID:${at}-${s.title.replace(/\W+/g, "-")}@activism.wtf`,
     `DTSTAMP:${icsDate(at)}`,

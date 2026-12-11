@@ -38,11 +38,20 @@ const PUBLIC_PATHS = [
 // the old address while it is Supabase's Site URL. So page visits to the old
 // address move to the new one; the #fragment a login link carries survives
 // the redirect and AuthFromLink signs them in there.
-const OLD_HOST = "wtf-organiser.vercel.app";
-const HOME_HOST = "wtf-movement-hub.vercel.app";
-// Fetched by apps and downloaded players, which can't follow a cross-site
-// redirect (no CORS on it) or don't need a login: leave them where they are.
-const STAY_ON_OLD_HOST = ["/resources/movie-player.html", "/calendar"];
+// Renamed to We The Free Labs on 11 Dec 2026 (Kai): the Movement Hub
+// address is now an old one too.
+const OLD_HOSTS = ["wtf-organiser.vercel.app", "wtf-movement-hub.vercel.app"];
+const HOME_HOST = "we-the-free-labs.vercel.app";
+// Fetched by apps, scripts and downloaded players, which can't follow a
+// cross-site redirect (no CORS on it), don't follow redirects at all (the
+// Beeper helper's curl self-update) or don't need a login: leave them where
+// they are.
+const STAY_ON_OLD_HOST = [
+  "/resources/movie-player.html",
+  "/calendar",
+  "/beeper",
+  "/desk-script",
+];
 
 // The personal desk (NEXT_PUBLIC_DESK_MODE=personal, Vercel project
 // kai-desk): only the desk, its login and what the desk script and the
@@ -63,8 +72,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (
-    (request.headers.get("host") ?? request.nextUrl.hostname).split(":")[0] ===
-      OLD_HOST &&
+    OLD_HOSTS.includes(
+      (request.headers.get("host") ?? request.nextUrl.hostname).split(":")[0],
+    ) &&
     (request.method === "GET" || request.method === "HEAD") &&
     !STAY_ON_OLD_HOST.some((p) => path === p || path.startsWith(p + "/"))
   ) {

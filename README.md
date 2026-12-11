@@ -1,4 +1,6 @@
-# Movement Hub
+# We The Free Labs
+
+(Called the Movement Hub until December 2026.)
 
 The organiser app for [We The Free](https://activism.wtf), a grassroots animal
 rights movement. Local organisers use it to run their community: events,

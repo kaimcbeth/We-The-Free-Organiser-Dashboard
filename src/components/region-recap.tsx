@@ -344,7 +344,7 @@ function RecapSheet({
               {text}
             </pre>
             <p className="text-xs text-stone-500">
-              People are those checked in on the Movement Hub, so communities
+              People are those checked in on We The Free Labs, so communities
               that don&apos;t check people in yet show events only.
             </p>
           </>

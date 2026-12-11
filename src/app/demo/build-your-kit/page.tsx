@@ -3,8 +3,8 @@ import { Equipment } from "@/components/equipment-guide";
 import { DemoHeader } from "../demo-header";
 
 export const metadata: Metadata = {
-  title: "Build Your Kit (demo) · We The Free Movement Hub",
-  description: "Try the Movement Hub's Build Your Kit tool for new organisers.",
+  title: "Build Your Kit (demo) · We The Free Labs",
+  description: "Try We The Free Labs' Build Your Kit tool for new organisers.",
 };
 
 // Public demo of Build Your Kit (Kai, 11 Nov 2026: a link for his operations

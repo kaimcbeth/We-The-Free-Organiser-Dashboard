@@ -3,13 +3,7 @@ import { HubSearch } from "@/components/hub-search";
 import Link from "next/link";
 import { EasterEggLogo } from "@/components/easter-egg-logo";
 import { cookies } from "next/headers";
-import {
-  LATEST_CHANGE,
-  STAGE,
-  STAGE_TAG,
-  VERSION,
-  BUILD,
-} from "@/lib/changelog";
+import { LATEST_CHANGE } from "@/lib/changelog";
 import { requireOrganiser, ROLE_LABEL } from "@/lib/organiser";
 import { StaffBar } from "@/components/staff-bar";
 import { AutoHideTop } from "@/components/auto-hide-top";
@@ -134,13 +128,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 whitespace-nowrap">
                       <EasterEggLogo className="block whitespace-nowrap text-xs font-bold uppercase tracking-wider text-pink" />
-                      <span
-                        title={`${STAGE} ${VERSION}, build ${BUILD}`}
-                        className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase leading-[14px] tracking-wide ${STAGE_TAG}`}
-                      >
-                        {STAGE}
-                        <span className="hidden sm:inline"> {VERSION}</span>
-                      </span>
                     </span>
                     <span className="block truncate text-sm font-medium text-white">
                       {organiser.allCommunities

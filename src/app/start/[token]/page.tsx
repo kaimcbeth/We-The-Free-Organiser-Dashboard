@@ -40,7 +40,7 @@ export default async function StartPage({
           href="/"
           className="mt-6 inline-block font-medium text-pink-ink hover:underline"
         >
-          Go to the Movement Hub
+          Go to We The Free Labs
         </Link>
       </AttendeeShell>
     );
@@ -49,7 +49,7 @@ export default async function StartPage({
   return (
     <AttendeeShell>
       <h1 className="text-3xl font-semibold tracking-tight">
-        Welcome to the Movement Hub
+        Welcome to We The Free Labs
       </h1>
       <p className="mt-2 text-stone-600">
         You&apos;ve been invited to be {role} for We The Free {community}.

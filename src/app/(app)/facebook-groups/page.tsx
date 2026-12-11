@@ -7,7 +7,7 @@ export default async function FacebookGroupsPage({
   searchParams,
 }: PageProps<"/facebook-groups">) {
   const sp = await searchParams;
-  // Arrived from the "Add to Movement Hub" bookmark on a Facebook group.
+  // Arrived from the "Add to We The Free Labs" bookmark on a Facebook group.
   const add =
     typeof sp.add === "string" && /facebook\.com\/groups\//i.test(sp.add)
       ? {

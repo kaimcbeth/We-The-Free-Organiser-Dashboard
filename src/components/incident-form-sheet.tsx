@@ -249,7 +249,7 @@ export function OrganiserQuestionsSheet({ className }: { className?: string }) {
 // RSL versions for the organiser group chat (Kai, 6 Nov 2026: "same incident
 // report, mental health and feedback reminder as organisers have … at 3
 // month intervals", plus a monthly shout-out).
-const HUB_RESOURCES = "https://wtf-movement-hub.vercel.app/resources";
+const HUB_RESOURCES = "https://we-the-free-labs.vercel.app/resources";
 const ORGANISER_CHAT: Record<
   "incident" | "mental_health" | "feedback" | "shout_out",
   { title: string; presets: string[] }
@@ -273,8 +273,8 @@ const ORGANISER_CHAT: Record<
   feedback: {
     title: "Ask for feedback",
     presets: [
-      `Hey organisers 👋 How are things going? We'd love to hear what's working, what's hard, and what would make organising easier. You can tell Global Support straight from the Movement Hub (Resources → Feedback for We The Free Global Support), and you can leave your name off:\n${HUB_RESOURCES}`,
-      `Every few months we ask: what could we do better for you? Big or small, it all helps. Share it in the Movement Hub under Resources (you can stay anonymous):\n${HUB_RESOURCES}\n\nOr just message me.`,
+      `Hey organisers 👋 How are things going? We'd love to hear what's working, what's hard, and what would make organising easier. You can tell Global Support straight from We The Free Labs (Resources → Feedback for We The Free Global Support), and you can leave your name off:\n${HUB_RESOURCES}`,
+      `Every few months we ask: what could we do better for you? Big or small, it all helps. Share it in We The Free Labs under Resources (you can stay anonymous):\n${HUB_RESOURCES}\n\nOr just message me.`,
       `Your feedback shapes what we build next 🙌 If there's anything you'd like more help with (training, gear, funding, the Hub itself), let us know here:\n${HUB_RESOURCES}`,
     ],
   },

@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
       icons: [{ src: "/desk-icon.png", sizes: "512x512", type: "image/png" }],
     };
   return {
-    name: "We The Free Movement Hub",
-    short_name: "Movement Hub",
+    name: "We The Free Labs",
+    short_name: "Free Labs",
     start_url: "/me",
     display: "standalone",
     background_color: "#071130",

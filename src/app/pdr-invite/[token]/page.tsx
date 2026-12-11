@@ -44,7 +44,7 @@ export default async function PdrInvitePage({
           href="/"
           className="mt-6 inline-block font-medium text-pink-ink hover:underline"
         >
-          Go to the Movement Hub
+          Go to We The Free Labs
         </Link>
       </AttendeeShell>
     );
@@ -61,7 +61,7 @@ export default async function PdrInvitePage({
         {info.reviewer ?? "Your community manager"} has started your{" "}
         {KIND_LABEL[info.kind].toLowerCase()} {info.year}
         {info.region ? ` as RSL for ${info.region}` : ""}. Fill in your draft on
-        the Movement Hub before the meeting, then you&apos;ll go through it
+        We The Free Labs before the meeting, then you&apos;ll go through it
         together.
       </p>
       {info.meeting_at && (

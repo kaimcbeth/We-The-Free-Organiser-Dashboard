@@ -6,7 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const APP_URL =
-  Deno.env.get("APP_URL") ?? "https://wtf-movement-hub.vercel.app";
+  Deno.env.get("APP_URL") ?? "https://we-the-free-labs.vercel.app";
 
 type Summary = {
   last: { events: number; checkins: number; films: number };

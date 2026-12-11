@@ -12,7 +12,7 @@ import { importPKCS8, SignJWT } from "npm:jose@5";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const APP_URL = (
-  Deno.env.get("APP_URL") ?? "https://wtf-movement-hub.vercel.app"
+  Deno.env.get("APP_URL") ?? "https://we-the-free-labs.vercel.app"
 ).replace(/\/$/, "");
 const ISSUER = Deno.env.get("GOOGLE_WALLET_ISSUER_ID")?.trim();
 const KEY = Deno.env.get("GOOGLE_WALLET_KEY");

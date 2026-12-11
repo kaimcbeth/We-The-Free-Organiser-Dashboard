@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Movie Player · We The Free</title>
 <!--
-  We The Free movie player, from the Movement Hub (Resources & Training).
+  We The Free movie player, from We The Free Labs (Resources & Training).
   Works with no internet. Keep this file in the same folder as the films,
   open it in a browser, and choose the films once with "Add films".
 -->
@@ -577,7 +577,7 @@
 <div id="name-screen" role="dialog" aria-label="Name this laptop">
   <div class="ask">
     <h2>Which laptop is this?</h2>
-    <p class="name-sub">Give each laptop at the event its own name. Your phone shows it on the live screen in the Movement Hub.</p>
+    <p class="name-sub">Give each laptop at the event its own name. Your phone shows it on the live screen in We The Free Labs.</p>
     <div class="counts names" id="name-quick"></div>
     <button class="link" id="name-other" style="margin-top:22px">Another name</button>
     <div class="name-row" id="name-custom" hidden>
@@ -713,21 +713,21 @@
   "use strict";
   var KEY = "wtf-movie-player-v2";
   var ANSWERS = "wtf-movie-player-answers-v1";
-  // Filled in when the player is downloaded from the Movement Hub: where to
+  // Filled in when the player is downloaded from We The Free Labs: where to
   // send the survey answers, and which community they're for.
   var CONFIG = /*WTF_CONFIG*/null;
   // Bump this whenever the player changes: laptops with an older copy see
   // "A newer version of the player is ready" when they're online.
-  var PLAYER_VERSION = "2026-12-03a";
+  var PLAYER_VERSION = "2026-12-11a";
   // Version for people (Kai, 18 Nov 2026: "x.x versions"): goes in the
   // downloaded file's name and the setup bar. Add 0.01 (the number after the
   // dot goes up by one: 3.23 → 3.24) every time PLAYER_VERSION changes; the
   // first number only goes up for a big new chapter. 1.x = the first player
   // (30–31 Oct), 2.x = languages, setup mode and the survey overhaul (2 Nov),
   // 3.x = the TV camera (17 Nov).
-  var PLAYER_NUMBER = "3.27";
+  var PLAYER_NUMBER = "3.28";
   document.getElementById("player-n").textContent = "Version " + PLAYER_NUMBER;
-  var HUB = (CONFIG && CONFIG.hub) || "https://wtf-movement-hub.vercel.app";
+  var HUB = (CONFIG && CONFIG.hub) || "https://we-the-free-labs.vercel.app";
   var DEFAULT_TITLE = "3-Minute Movie Challenge";
 
   // Languages. A video is in a language when its file name ends with
@@ -1576,7 +1576,7 @@
   $("check-close").onclick = function () { $("check").className = ""; render(); };
 
   // ---------- Newer version (Kai, 2 Nov 2026) ----------
-  // When online, compare with the player on the Movement Hub.
+  // When online, compare with the player on We The Free Labs.
   function checkVersion() {
     if (!navigator.onLine || typeof fetch !== "function") return;
     fetch(HUB + "/resources/movie-player.html", { cache: "no-store" })
@@ -1587,7 +1587,7 @@
         var u = $("update");
         u.innerHTML = "";
         var n = html.match(/PLAYER_NUMBER = "?([\d.]+)"?/);
-        u.appendChild(document.createTextNode((n ? "Version " + n[1] + " of this player is ready (this is version " + PLAYER_NUMBER + ")." : "A newer version of this player is ready.") + " Download it again from the Movement Hub ("));
+        u.appendChild(document.createTextNode((n ? "Version " + n[1] + " of this player is ready (this is version " + PLAYER_NUMBER + ")." : "A newer version of this player is ready.") + " Download it again from We The Free Labs ("));
         var a = document.createElement("a");
         a.href = HUB + "/resources/movie-player"; a.target = "_blank"; a.rel = "noopener";
         a.textContent = "Resources → Movie player";
@@ -2972,11 +2972,11 @@
     var left = unsent().length;
     if (CONFIG) {
       $("res-sync").textContent = left
-        ? left + " not sent to the Movement Hub yet. They'll go up by themselves next time this laptop is online with the player open, or press Send results."
-        : answers.length ? "All sent to the Movement Hub" + (CONFIG.community ? " (" + CONFIG.community + ")" : "") + "." : "";
+        ? left + " not sent to We The Free Labs yet. They'll go up by themselves next time this laptop is online with the player open, or press Send results."
+        : answers.length ? "All sent to We The Free Labs" + (CONFIG.community ? " (" + CONFIG.community + ")" : "") + "." : "";
       $("send").hidden = !left;
     } else {
-      $("res-sync").textContent = "To send results to the Movement Hub, download the player from Resources in the Hub. For now, save the results file and send it to your organiser.";
+      $("res-sync").textContent = "To send results to We The Free Labs, download the player from Resources in the Hub. For now, save the results file and send it to your organiser.";
       $("send").hidden = true;
     }
     $("export").hidden = !answers.length;
@@ -3043,7 +3043,7 @@
       if (unsent().length) return sync(quiet);
       if ($("results").classList.contains("on")) {
         showResults();
-        $("send-status").textContent = "Sent to the Movement Hub.";
+        $("send-status").textContent = "Sent to We The Free Labs.";
       }
     }).catch(function (err) {
       syncing = false;

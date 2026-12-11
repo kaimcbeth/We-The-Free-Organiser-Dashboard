@@ -1,7 +1,7 @@
-# Movement Hub <-> Beeper helper installer (Chats), for Windows.
+# We The Free Labs <-> Beeper helper installer (Chats), for Windows.
 # In PowerShell (Start menu, type PowerShell):
-#   Install: $env:WTF_LINK='<link code>'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
-#   Remove:  $env:WTF_LINK='uninstall'; irm https://wtf-movement-hub.vercel.app/beeper/install.ps1 | iex
+#   Install: $env:WTF_LINK='<link code>'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
+#   Remove:  $env:WTF_LINK='uninstall'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
 # The link code comes from the Hub (Chats -> Set up).
 
 # Windows Credential Manager (Generic credential "WTF Hub Beeper").
@@ -57,7 +57,7 @@ function Install-WtfHubHelper {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   } catch {}
 
-  $HUB = "https://wtf-movement-hub.vercel.app"
+  $HUB = "https://we-the-free-labs.vercel.app"
   $SUPABASE_URL = "https://jmslxbygvmjtwwxuzkrt.supabase.co"
   $SUPABASE_KEY = "sb_publishable_YJ9cKsYHmEsisU0Grzxmkg_o-ESwfVS" # public key, safe to share
   $DIR = Join-Path $env:LOCALAPPDATA "WTF Hub"
@@ -116,10 +116,10 @@ function Install-WtfHubHelper {
   $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
   try { Unregister-ScheduledTask -TaskName $TASK -Confirm:$false -ErrorAction SilentlyContinue } catch {}
   try {
-    Register-ScheduledTask -TaskName $TASK -Action $action -Trigger $triggers -Settings $settings -Description "Passes your Beeper chats to the Movement Hub." | Out-Null
+    Register-ScheduledTask -TaskName $TASK -Action $action -Trigger $triggers -Settings $settings -Description "Passes your Beeper chats to We The Free Labs." | Out-Null
   } catch {
     # Some computers only let you add a sign-in trigger as an administrator.
-    Register-ScheduledTask -TaskName $TASK -Action $action -Trigger $every -Settings $settings -Description "Passes your Beeper chats to the Movement Hub." | Out-Null
+    Register-ScheduledTask -TaskName $TASK -Action $action -Trigger $every -Settings $settings -Description "Passes your Beeper chats to We The Free Labs." | Out-Null
   }
   $last = Join-Path $DIR "last-run.txt"
   Remove-Item $last -ErrorAction SilentlyContinue

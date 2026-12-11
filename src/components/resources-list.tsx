@@ -524,7 +524,7 @@ export function ResourcesList({
           </section>
         )}
         <p className="mt-10 text-xs text-stone-400">
-          The Movement Hub is open source.{" "}
+          We The Free Labs is open source.{" "}
           <a
             href="https://github.com/kaimcbeth/We-The-Free-Organiser-Dashboard"
             target="_blank"

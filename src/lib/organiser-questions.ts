@@ -15,7 +15,7 @@ export const ORGANISER_QUESTIONS: string[] = [
   "How do you share the load with your Core Team? What do you hand off first?",
   "What's one small habit that's made your events run smoother?",
   "What would you want a brand-new organiser to know in their first month?",
-  "Which part of the Movement Hub saves you the most time, and what's still missing?",
+  "Which part of We The Free Labs saves you the most time, and what's still missing?",
   "What's a moment from outreach that reminded you why you do this?",
   "What's coming up in your community that the rest of us can cheer on or share?",
 ];

@@ -28,9 +28,9 @@ export const metadata: Metadata = PERSONAL
       },
     }
   : {
-      title: "Movement Hub",
+      title: "We The Free Labs",
       description:
-        "We The Free Movement Hub: events, attendance and actions for our communities",
+        "We The Free Labs: events, attendance and actions for our communities",
       icons: {
         icon: [
           { url: "/favicon.ico", sizes: "any" },
@@ -40,7 +40,7 @@ export const metadata: Metadata = PERSONAL
       },
       appleWebApp: {
         capable: true,
-        title: "Movement Hub",
+        title: "We The Free Labs",
         statusBarStyle: "default",
       },
     };

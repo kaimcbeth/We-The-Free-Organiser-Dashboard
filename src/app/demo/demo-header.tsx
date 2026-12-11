@@ -11,7 +11,7 @@ export function DemoHeader({ label = "Demo" }: { label?: string }) {
         />
         <span className="leading-tight">
           <span className="block text-xs font-bold uppercase tracking-wider text-pink">
-            Movement Hub
+            We The Free Labs
           </span>
           <span className="block text-sm font-medium">{label}</span>
         </span>

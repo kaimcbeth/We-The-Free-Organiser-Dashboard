@@ -3,7 +3,7 @@ import { SignSplitter } from "@/components/sign-splitter";
 import { DemoHeader } from "../demo-header";
 
 export const metadata: Metadata = {
-  title: "DIY signs (demo) · We The Free Movement Hub",
+  title: "DIY signs (demo) · We The Free Labs",
   description:
     "Make your own Movie Challenge signs and table banner: print on A3, tape together and back with foam board.",
 };

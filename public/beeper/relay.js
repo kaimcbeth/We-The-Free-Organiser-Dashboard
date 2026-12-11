@@ -1,4 +1,4 @@
-// Movement Hub ↔ Beeper helper (Organiser chats). Runs on the Mac where
+// We The Free Labs ↔ Beeper helper (Organiser chats). Runs on the Mac where
 // Beeper Desktop is open, every 15 seconds via a LaunchAgent, with macOS's
 // own JavaScript (osascript -l JavaScript) and curl: nothing to install.
 //
@@ -8,7 +8,7 @@
 // gets chat titles (and messages for organiser chats).
 //
 // Installed by /beeper/install.sh. Remove with:
-//   curl -fsSL https://wtf-movement-hub.vercel.app/beeper/install.sh | bash -s uninstall
+//   curl -fsSL https://we-the-free-labs.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
 var VERSION = "2026-12-09b";
@@ -22,7 +22,7 @@ app.includeStandardAdditions = true;
 var HOME = $.NSHomeDirectory().js;
 var DIR = HOME + "/Library/Application Support/WTF Hub";
 var BEEPER = "http://127.0.0.1:23373";
-var HUB = "https://wtf-movement-hub.vercel.app";
+var HUB = "https://we-the-free-labs.vercel.app";
 
 function sh(cmd) {
   return app.doShellScript(cmd, { alteringLineEndings: false });

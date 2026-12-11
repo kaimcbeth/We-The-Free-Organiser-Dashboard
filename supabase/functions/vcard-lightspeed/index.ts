@@ -60,7 +60,7 @@ import {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SELF = `${SUPABASE_URL}/functions/v1/vcard-lightspeed`;
 const APP_URL = (
-  Deno.env.get("APP_URL") ?? "https://wtf-movement-hub.vercel.app"
+  Deno.env.get("APP_URL") ?? "https://we-the-free-labs.vercel.app"
 ).replace(/\/$/, "");
 const CLIENT_ID = Deno.env.get("LIGHTSPEED_CLIENT_ID");
 const CLIENT_SECRET = Deno.env.get("LIGHTSPEED_CLIENT_SECRET");
