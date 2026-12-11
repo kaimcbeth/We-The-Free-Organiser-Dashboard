@@ -324,6 +324,22 @@ function PartnerCard({
             {busy === "calc" ? "Adding up…" : "Work out last month now"}
           </button>
         )}
+        {p.connected_at && (
+          <button
+            type="button"
+            disabled={!!busy}
+            onClick={() =>
+              run("now", {
+                action: "recalculate",
+                partnerId: p.id,
+                month: new Date().toISOString().slice(0, 7),
+              })
+            }
+            className="text-navy underline disabled:opacity-50"
+          >
+            {busy === "now" ? "Adding up…" : "This month so far"}
+          </button>
+        )}
         {p.connected_at && !p.customer_found && (
           <button
             type="button"
