@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-11",
+    title: "Sign-up list: just who's going",
+    changes: [
+      {
+        level: "organiser",
+        text: 'Sign-up list: a new "Just who\'s going" choice leaves the empty spots off, so the image and Copy as text show only the people who are coming ("12 people going"). Switch back to "With open spots" any time; it remembers your choice for each event.',
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
     title: "My RSLs on My Desk",
     changes: [
       {

@@ -197,6 +197,7 @@ export function drawSignups(
   mark: HTMLImageElement | null,
   roles: Role[] = [],
   theme: ThemeKey = "navy",
+  hideOpen = false,
 ) {
   const th: Theme = THEMES[theme] ?? THEMES.navy;
   const ink = (a: number) => `rgba(${th.ink},${a})`;
@@ -263,30 +264,36 @@ export function drawSignups(
     ctx.fillText(t.details, m, y);
   }
 
-  // How many so far.
+  // How many so far. With the open spots hidden (Kai, 11 Dec 2026: "just
+  // be able to focus on the people who ARE attending") it's just who's in:
+  // no blanks, no target, no bar.
   const filled = names.length;
-  const spots = Math.max(target, filled);
+  const spots = hideOpen ? filled : Math.max(target, filled);
   y += 58;
   ctx.fillStyle = th.text;
   ctx.font = `700 30px ${body}`;
-  const count = `${filled} of ${target} spots filled`;
+  const count = hideOpen
+    ? `${filled} ${filled === 1 ? "person" : "people"} going`
+    : `${filled} of ${target} spots filled`;
   ctx.fillText(count, m, y);
-  const barX = m + ctx.measureText(count).width + 24;
-  const barW = w - m - barX;
-  ctx.fillStyle = ink(0.14);
-  ctx.beginPath();
-  ctx.roundRect(barX, y - 20, barW, 14, 7);
-  ctx.fill();
-  ctx.fillStyle = th.fill;
-  ctx.beginPath();
-  ctx.roundRect(
-    barX,
-    y - 20,
-    Math.max(14, barW * Math.min(1, filled / target)),
-    14,
-    7,
-  );
-  ctx.fill();
+  if (!hideOpen) {
+    const barX = m + ctx.measureText(count).width + 24;
+    const barW = w - m - barX;
+    ctx.fillStyle = ink(0.14);
+    ctx.beginPath();
+    ctx.roundRect(barX, y - 20, barW, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = th.fill;
+    ctx.beginPath();
+    ctx.roundRect(
+      barX,
+      y - 20,
+      Math.max(14, barW * Math.min(1, filled / target)),
+      14,
+      7,
+    );
+    ctx.fill();
+  }
 
   // Roles (Kai, 12 Nov 2026: "just have the roles at the top"): a line,
   // then the roles as white-outlined pills.
@@ -357,10 +364,11 @@ export function drawSignups(
   const top = y + 44;
   const bottom = h - footH;
   const cols = spots <= 10 ? 1 : spots <= 30 ? 2 : 3;
-  const rows = Math.ceil(spots / cols);
+  const rows = Math.max(1, Math.ceil(spots / cols));
   const rowH = Math.min(story ? 112 : 76, (bottom - top) / rows);
-  // Stories have room to spare: centre the spots in it.
-  const top0 = top + (story ? (bottom - top - rowH * rows) / 2 : 0);
+  // Stories (and a short list of just who's going) have room to spare:
+  // centre the spots in it.
+  const top0 = top + (story || hideOpen ? (bottom - top - rowH * rows) / 2 : 0);
   const colW = (w - m * 2) / cols;
   const r = rowH * 0.34;
   const nameSize = Math.round(rowH * 0.46);
@@ -460,8 +468,9 @@ export function listText(
   target: number,
   roles: Role[] = [],
   t?: Pick<Texts, "intro" | "rolesNote" | "rolesTitle">,
+  hideOpen = false,
 ) {
-  const n = Math.max(target, names.length);
+  const n = hideOpen ? names.length : Math.max(target, names.length);
   const list = Array.from(
     { length: n },
     (_, i) => `${i + 1}. ${names[i] ?? "________"}`,
@@ -526,6 +535,15 @@ function Maker({
     }
   });
   const [texts, setTexts] = useState<Texts>(() => defaults(event, tz));
+  // Open spots on or off, kept per event on this device.
+  const hideKey = `wtf-signup-hide-open-${event.eventId}`;
+  const [hideOpen, setHideOpen] = useState(() => {
+    try {
+      return localStorage.getItem(hideKey) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [list, setList] = useState("");
   const [target, setTarget] = useState(20);
   const [loaded, setLoaded] = useState(false);
@@ -635,8 +653,9 @@ function Maker({
       mark,
       JSON.parse(rolesKey),
       theme,
+      hideOpen,
     );
-  }, [w, h, texts, namesKey, target, mark, fonts, rolesKey, theme]);
+  }, [w, h, texts, namesKey, target, mark, fonts, rolesKey, theme, hideOpen]);
 
   const missing = going.filter(
     (g) => !names.some((n) => n.toLowerCase() === g.toLowerCase()),
@@ -676,7 +695,7 @@ function Maker({
   async function copyText() {
     try {
       await navigator.clipboard.writeText(
-        listText(names, target, roles, texts),
+        listText(names, target, roles, texts, hideOpen),
       );
       setMsg("Copied the list as text.");
     } catch {
@@ -731,6 +750,27 @@ function Maker({
               style={{ background: THEMES[k].swatch }}
             />
             {THEMES[k].label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {[
+          { on: false, label: "With open spots" },
+          { on: true, label: "Just who's going" },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            onClick={() => {
+              setHideOpen(o.on);
+              try {
+                if (o.on) localStorage.setItem(hideKey, "1");
+                else localStorage.removeItem(hideKey);
+              } catch {}
+            }}
+            className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ${hideOpen === o.on ? "bg-navy text-white ring-navy" : "bg-white text-stone-600 ring-stone-300"}`}
+          >
+            {o.label}
           </button>
         ))}
       </div>
@@ -951,20 +991,24 @@ function Maker({
             The emoji only go in Copy as text.
           </p>
         </div>
-        <label className="block text-xs font-medium text-stone-600">
-          Spots in the numbered list
-          <input
-            type="number"
-            min={1}
-            max={60}
-            value={target}
-            onChange={(e) => {
-              setSaved("");
-              setTarget(Math.min(60, Math.max(1, Number(e.target.value) || 1)));
-            }}
-            className={`${input} w-24`}
-          />
-        </label>
+        {!hideOpen && (
+          <label className="block text-xs font-medium text-stone-600">
+            Spots in the numbered list
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={target}
+              onChange={(e) => {
+                setSaved("");
+                setTarget(
+                  Math.min(60, Math.max(1, Number(e.target.value) || 1)),
+                );
+              }}
+              className={`${input} w-24`}
+            />
+          </label>
+        )}
         {field("kicker", "Small line")}
         {field("heading", "Heading")}
         {field("details", "Date, time and place")}
