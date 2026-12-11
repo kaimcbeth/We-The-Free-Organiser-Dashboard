@@ -568,6 +568,7 @@ export async function monthTotals(
     const ids = (locs.locations ?? [])
       .filter((l: any) => l.status !== "INACTIVE")
       .map((l: any) => l.id as string);
+    const vcardOrders = new Map<string, boolean>();
     for (let i = 0; i < ids.length; i += 10) {
       let cursor: string | undefined;
       do {
@@ -598,23 +599,42 @@ export async function monthTotals(
         );
         for (const o of body.orders ?? []) {
           const m = (x: any) => num(x?.amount) / 100;
-          if (
-            (o.line_items ?? []).some((l: any) =>
+          const hit = (lines: any[] | undefined) =>
+            (lines ?? []).some((l: any) =>
               lineHit(l, p, [l.catalog_object_id]),
-            )
-          ) {
+            );
+          if (hit(o.line_items)) {
+            if (o.id) vcardOrders.set(o.id, true);
             const tax = m(o.total_tax_money);
             add(a, m(o.total_money) - tax - m(o.total_tip_money), tax);
-          } else if (
-            (o.returns ?? []).some((r: any) =>
-              (r.return_line_items ?? []).some((l: any) =>
-                lineHit(l, p, [l.catalog_object_id]),
-              ),
-            )
-          ) {
-            const ra = o.return_amounts ?? {};
-            const tax = m(ra.tax_money);
-            add(a, -(m(ra.total_money) - tax - m(ra.tip_money)), -tax);
+          }
+          if (o.returns?.length) {
+            // Staff refund the coffee, not the $0 V-Card line, so a return
+            // counts when the V-Card is on it OR on the sale it came from.
+            let isV = o.returns.some((r: any) => hit(r.return_line_items));
+            if (!isV)
+              for (const r of o.returns) {
+                const src = r.source_order_id;
+                if (!src) continue;
+                if (!vcardOrders.has(src)) {
+                  const { body: got } = await call(
+                    sqApi("/orders/batch-retrieve"),
+                    {
+                      method: "POST",
+                      headers: sqHeaders(t.access_token),
+                      body: JSON.stringify({ order_ids: [src] }),
+                    },
+                    "Square",
+                  );
+                  vcardOrders.set(src, hit(got.orders?.[0]?.line_items));
+                }
+                if (vcardOrders.get(src)) isV = true;
+              }
+            if (isV) {
+              const ra = o.return_amounts ?? {};
+              const tax = m(ra.tax_money);
+              add(a, -(m(ra.total_money) - tax - m(ra.tip_money)), -tax);
+            }
           }
         }
         cursor = body.cursor;
@@ -624,14 +644,15 @@ export async function monthTotals(
   }
 
   if (p.pos === "shopify") {
-    const q = `(sku:'${p.customer_code}' OR barcode:'${p.customer_code}') processed_at:>='${from.toISOString()}' processed_at:<'${to.toISOString()}'`;
+    // Orders search has no barcode filter; the item's SKU is the code.
+    const q = `sku:'${p.customer_code}' processed_at:>='${from.toISOString()}' processed_at:<'${to.toISOString()}'`;
     let after: string | null = null;
     for (let n = 0; n < 200; n++) {
       const d = await shopifyQuery(
         p.pos_account!,
         t.access_token,
         `query($q: String!, $after: String) {
-          orders(first: 100, after: $after, query: $q) {
+          orders(first: 20, after: $after, query: $q) {
             pageInfo { hasNextPage endCursor }
             nodes {
               cancelledAt test
@@ -639,7 +660,7 @@ export async function monthTotals(
               currentTotalTaxSet { shopMoney { amount } }
               totalTipReceivedSet { shopMoney { amount } }
               totalRefundedSet { shopMoney { amount } }
-              lineItems(first: 50) { nodes { sku name variant { id barcode } } }
+              lineItems(first: 30) { nodes { sku name variant { id barcode } } }
             }
           }
         }`,
@@ -718,6 +739,7 @@ export async function monthTotals(
   }
 
   if (p.pos === "loyverse") {
+    const vcardReceipts = new Map<string, boolean>();
     let cursor: string | null = null;
     for (let n = 0; n < 400; n++) {
       const q = new URLSearchParams({
@@ -733,13 +755,29 @@ export async function monthTotals(
       );
       for (const r of body.receipts ?? []) {
         if (r.cancelled_at) continue;
-        if (
-          !(r.line_items ?? []).some((l: any) =>
+        const hit = (x: any) =>
+          (x?.line_items ?? []).some((l: any) =>
             lineHit(l, p, [l.item_id, l.variant_id]),
-          )
-        )
-          continue;
-        const sign = String(r.receipt_type).toUpperCase() === "REFUND" ? -1 : 1;
+          );
+        const refund = String(r.receipt_type).toUpperCase() === "REFUND";
+        let isV = hit(r);
+        if (!isV && refund && r.refund_for) {
+          // a refund of the coffee only still counts if the sale had the V-Card
+          const src = String(r.refund_for);
+          if (!vcardReceipts.has(src)) {
+            const { body: got } = await call(
+              `${LOYVERSE}/receipts/${encodeURIComponent(src)}`,
+              { headers: { Authorization: `Bearer ${t.access_token}` } },
+              "Loyverse",
+            ).catch(() => ({ body: null }));
+            vcardReceipts.set(src, hit(got));
+          }
+          isV = !!vcardReceipts.get(src);
+        }
+        if (!isV) continue;
+        if (!refund && r.receipt_number)
+          vcardReceipts.set(String(r.receipt_number), true);
+        const sign = refund ? -1 : 1;
         const tax = Math.abs(num(r.total_tax));
         const ex = Math.abs(num(r.total_money)) - tax - Math.abs(num(r.tip));
         add(a, sign * ex, sign * tax);
