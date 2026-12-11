@@ -13,6 +13,7 @@ import { deskScript, DESK_SCRIPT_VERSION } from "@/lib/desk-script";
 import { ChatReader, ChatTagPicker, EmailReader } from "./desk-reader";
 import { DeskSearch } from "./desk-search";
 import { DeskAssistant } from "./desk-assistant";
+import { RslPanel } from "./rsl-panel";
 import { VoiceMenu } from "./desk-voice";
 import { AllowStep, GmailStep, PasteStep, TurnOnStep } from "./script-steps";
 import { SetupWizard } from "./setup-wizard";
@@ -152,7 +153,10 @@ export function Desk({
   sentEmails = [],
   marks: marksIn = {},
   addRegionId = null,
+  rslPanel = false,
 }: {
+  // The RSLs you line-manage (0313): Community Managers and God.
+  rslPanel?: boolean;
   // Where "+ Add an action" puts one-offs: their RSL region (0209).
   addRegionId?: string | null;
   // Starred and snoozed emails and chats, keyed "email:<thread>" /
@@ -1212,6 +1216,17 @@ export function Desk({
             </Scroll>
           </Card>
         </div>
+        {rslPanel && !PERSONAL && (
+          <RslPanel
+            now={now}
+            tz={tz}
+            events={events}
+            onOpenChat={(c) => {
+              setFoundChat(c);
+              setReading({ kind: "chat", id: c.id });
+            }}
+          />
+        )}
       </div>
 
       {toast && (

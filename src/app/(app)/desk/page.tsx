@@ -97,6 +97,8 @@ export default async function DeskPage() {
       {...desk}
       now={now}
       addRegionId={organiser.leadRegionIds[0] ?? null}
+      // RSL panel (0313): the people a Community Manager line-manages.
+      rslPanel={["god", "community_manager"].includes(organiser.access)}
       chatTeams={(rslTeams.length ? rslTeams : organiser.teams).map((t) => ({
         id: t.id,
         name: t.name,

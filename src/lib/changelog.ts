@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-11",
+    title: "My RSLs on My Desk",
+    changes: [
+      {
+        level: "god",
+        text: "My Desk: a My RSLs panel with a card for each RSL you line-manage, with their photo, current focus, capacity and nudges (missed standup, gone quiet, low capacity, big events, your next 1:1). Open a card for their weekly standups from Discord and your own notes in one timeline, notes you can type or talk, open loops Lana pulls out, wins to celebrate and 1:1 prep. Only you see it.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
     title: "Time change graphics",
     changes: [
       {
