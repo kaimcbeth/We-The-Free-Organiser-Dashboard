@@ -257,30 +257,58 @@ await check("Loyverse", base("loyverse"), {
   gst: 1,
 });
 
-// ---- Epos Now (item found by id 77)
+// ---- Epos Now (item found by id 77): V-Card sale $22, normal sale, refund of
+// only the coffee from the V-Card sale (positive tax figure), refund of an older
+// V-Card sale (fetched), refund of a normal sale
 routes = [
   [
     /GetByDate/,
     () => [
       {
+        Id: 100,
         TotalAmount: 22,
         TransactionItems: [
           { ProductId: 5, TaxAmount: 1 },
           { ProductId: 77, TaxAmount: 0 },
         ],
       },
-      { TotalAmount: 44, TransactionItems: [{ ProductId: 5 }] },
+      { Id: 200, TotalAmount: 44, TransactionItems: [{ ProductId: 5 }] },
+      {
+        Id: 300,
+        TotalAmount: -11,
+        TotalTax: 1,
+        OriginalTransactionId: 100,
+        TransactionItems: [{ ProductId: 5 }],
+      },
+      {
+        Id: 301,
+        TotalAmount: -5.5,
+        OriginalTransactionId: "OLD",
+        TransactionItems: [{ ProductId: 5 }],
+      },
+      {
+        Id: 302,
+        TotalAmount: -44,
+        OriginalTransactionId: 200,
+        TransactionItems: [{ ProductId: 5 }],
+      },
     ],
   ],
+  [
+    /Transaction\/OLD/,
+    () => ({ TransactionItems: [{ ProductId: 5 }, { ProductId: 77 }] }),
+  ],
+  [/Transaction\/200/, () => ({ TransactionItems: [{ ProductId: 5 }] })],
 ];
 await check("Epos Now", base("eposnow", { pos_item_id: "77" }), {
   sales: 1,
-  refunds: 0,
-  spendExGst: 21,
-  gst: 1,
+  refunds: 2,
+  spendExGst: 6,
+  gst: -0.5,
 });
 
-// ---- Lightspeed Restaurant
+// ---- Lightspeed Restaurant: V-Card sale, normal sale, coffee-only refund of
+// the V-Card order, refund of an older V-Card order (fetched), cancelled
 routes = [
   [
     /orders\.json/,
@@ -301,14 +329,44 @@ routes = [
         total_tax: 2.73,
         lines: [{ product: { id: 3, name: "Pie" } }],
       },
+      {
+        id: 3,
+        created_at: "2026-11-11T03:00:00Z",
+        status: "COMPLETE",
+        total: -11,
+        total_tax: -1,
+        original_order_id: 1,
+        lines: [{ product: { id: 4, name: "Coffee" } }],
+      },
+      {
+        id: 4,
+        created_at: "2026-11-12T03:00:00Z",
+        status: "COMPLETE",
+        total: -5.5,
+        total_tax: -0.5,
+        original_order_id: 99,
+        lines: [{ product: { id: 4, name: "Coffee" } }],
+      },
+      {
+        id: 5,
+        created_at: "2026-11-12T04:00:00Z",
+        status: "CANCELLED",
+        total: 50,
+        total_tax: 5,
+        lines: [{ product: { id: 9, name: "We The Free V-Card" } }],
+      },
     ],
+  ],
+  [
+    /orders\/99\.json/,
+    () => ({ lines: [{ product: { id: 9, name: "We The Free V-Card" } }] }),
   ],
 ];
 await check("Lightspeed Restaurant", base("lightspeed_restaurant"), {
   sales: 1,
-  refunds: 0,
-  spendExGst: 20,
-  gst: 2,
+  refunds: 2,
+  spendExGst: 5,
+  gst: 0.5,
 });
 
 // ---- Lightspeed Retail (customer search): sale $20+2, refund -10/-1, voided, parked

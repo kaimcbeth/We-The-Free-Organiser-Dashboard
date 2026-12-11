@@ -545,6 +545,34 @@ const done = (a: Acc): MonthTotals => ({
   gst: cents(a.tax),
 });
 
+// Refunds may come back with positive or negative figures: take the sizes
+// and make the whole thing negative for a refund.
+const addSigned = (
+  a: Acc,
+  refund: boolean,
+  total: number,
+  tax: number,
+  tip: number,
+) => {
+  const sign = refund ? -1 : 1;
+  const t = Math.abs(tax);
+  add(a, sign * (Math.abs(total) - t - Math.abs(tip)), sign * t);
+};
+
+// The sale a refund points back to, if the till says.
+const refundSource = (o: any): string | null => {
+  const v =
+    o?.OriginalTransactionId ??
+    o?.originalTransactionId ??
+    o?.RefundedTransactionId ??
+    o?.ParentTransactionId ??
+    o?.refund_for ??
+    o?.refunded_order_id ??
+    o?.original_order_id ??
+    o?.parent_id;
+  return v == null || v === "" || v === 0 ? null : String(v);
+};
+
 // A line counts when it's the V-Card item (by id, else by its own words).
 const lineHit = (line: any, p: PosPartner, ids: unknown[]) =>
   (p.pos_item_id != null && ids.some((i) => String(i) === p.pos_item_id)) ||
@@ -703,6 +731,12 @@ export async function monthTotals(
       const c = new Date(o.created_at ?? o.updated_at ?? 0).getTime();
       return c >= from.getTime() && c < to.getTime();
     };
+    // V-Card orders by id, so a refund of only the coffee still counts
+    const vcardOrders = new Map<string, boolean>();
+    const kHit = (o: any) =>
+      (o?.lines ?? []).some((l: any) =>
+        lineHit(l, p, [l.product?.id, l.product_id]),
+      );
     for (let n = 0; url && n < 100; n++) {
       const { body, headers } = await call(
         url,
@@ -723,15 +757,36 @@ export async function monthTotals(
           );
           o = full;
         }
-        if (
-          !(o.lines ?? []).some((l: any) =>
-            lineHit(l, p, [l.product?.id, l.product_id]),
-          )
-        )
-          continue;
-        const tax = num(o.total_tax ?? o.tax);
+        const total = num(o.total);
+        const src = refundSource(o);
+        const refund =
+          total < 0 ||
+          src != null ||
+          /refund/i.test(String(o.status ?? o.type ?? ""));
+        let isV = kHit(o);
+        if (!isV && refund && src) {
+          if (!vcardOrders.has(src)) {
+            const { body: got } = await call(
+              kounta(
+                `/companies/${p.pos_account}/orders/${encodeURIComponent(src)}.json`,
+              ),
+              { headers: kHeaders(t.access_token) },
+              "Lightspeed Restaurant",
+            ).catch(() => ({ body: null }));
+            vcardOrders.set(src, kHit(got));
+          }
+          isV = !!vcardOrders.get(src);
+        }
+        if (!isV) continue;
+        if (!refund && o.id != null) vcardOrders.set(String(o.id), true);
         // O-Series totals are tax-inclusive
-        add(a, num(o.total) - tax - num(o.tip ?? o.tips), tax);
+        addSigned(
+          a,
+          refund,
+          total,
+          num(o.total_tax ?? o.tax),
+          num(o.tip ?? o.tips),
+        );
       }
       url = list.length ? headers.get("X-Next-Page") : null;
     }
@@ -794,6 +849,11 @@ export async function monthTotals(
       new Intl.DateTimeFormat("en-CA", { timeZone: p.timezone }).format(d);
     const start = day(from);
     const end = day(new Date(to.getTime() - 1));
+    const vcardTx = new Map<string, boolean>();
+    const eItems = (tr: any) =>
+      tr?.TransactionItems ?? tr?.transactionItems ?? [];
+    const eHit = (tr: any) =>
+      eItems(tr).some((l: any) => lineHit(l, p, [l.ProductId, l.productId]));
     for (let page = 1; page <= 500; page++) {
       const q = new URLSearchParams({
         startDate: start,
@@ -807,10 +867,30 @@ export async function monthTotals(
       );
       const list = Array.isArray(body) ? body : (body.Data ?? body.data ?? []);
       for (const tr of list) {
-        const items = tr.TransactionItems ?? tr.transactionItems ?? [];
-        if (!items.some((l: any) => lineHit(l, p, [l.ProductId, l.productId])))
-          continue;
+        const items = eItems(tr);
         const total = num(tr.TotalAmount ?? tr.Amount ?? tr.totalAmount);
+        const src = refundSource(tr);
+        const refund =
+          total < 0 ||
+          src != null ||
+          tr.IsRefund === true ||
+          tr.isRefund === true ||
+          /refund/i.test(String(tr.TransactionType ?? tr.Type ?? ""));
+        let isV = eHit(tr);
+        if (!isV && refund && src) {
+          if (!vcardTx.has(src)) {
+            const { body: got } = await call(
+              `${EPOS}/Transaction/${encodeURIComponent(src)}`,
+              { headers: eposHeaders(t) },
+              "Epos Now",
+            ).catch(() => ({ body: null }));
+            vcardTx.set(src, eHit(got));
+          }
+          isV = !!vcardTx.get(src);
+        }
+        if (!isV) continue;
+        const own = tr.Id ?? tr.id ?? tr.TransactionId;
+        if (!refund && own != null) vcardTx.set(String(own), true);
         let tax = num(tr.TotalTax ?? tr.Tax ?? tr.TaxAmount ?? tr.Vat);
         if (!tax)
           tax = items.reduce(
@@ -818,8 +898,8 @@ export async function monthTotals(
             0,
           );
         // no tax figures at all: Australian prices include 1/11 GST
-        if (!tax && total) tax = total / 11;
-        add(a, total - tax - num(tr.Tip ?? tr.Gratuity), tax);
+        if (!tax && total) tax = Math.abs(total) / 11;
+        addSigned(a, refund, total, tax, num(tr.Tip ?? tr.Gratuity));
       }
       if (list.length < 200) break;
     }
