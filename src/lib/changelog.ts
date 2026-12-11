@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-11",
+    title: "Time change graphics",
+    changes: [
+      {
+        level: "organiser",
+        text: "Event moved to a new time or day? Tap Time change on the event page (or in Make a post) and pick the new time: you get a post or story graphic with the old time crossed out and the new one big, plus a message for the chats.",
+      },
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "GST meeting agendas and graphics",
     changes: [

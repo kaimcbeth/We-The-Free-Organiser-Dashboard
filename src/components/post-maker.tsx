@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { GraphicMaker, type GraphicEvent } from "@/components/graphic-maker";
 import { MeetingPointMaker } from "@/components/meeting-point";
+import { TimeChangeMaker } from "@/components/time-change";
 import { CopyMaker } from "@/components/copy-maker";
 import { createClient } from "@/lib/supabase/client";
 import { MeetMembersButton } from "@/components/meet-members-maker";
@@ -295,6 +296,15 @@ export function PostMaker({ teamId, tz }: { teamId: string; tz: string }) {
                 event={{ ...ev, teamId, eventId: ev.id }}
                 tz={tz}
                 label="Meeting point"
+                className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy ring-1 ring-black/10 hover:bg-stone-50"
+              />
+            )}
+            {ev && !ev.past && (
+              <TimeChangeMaker
+                key={`t-${picked}`}
+                event={{ ...ev, teamId, eventId: ev.id }}
+                tz={tz}
+                label="Time change"
                 className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy ring-1 ring-black/10 hover:bg-stone-50"
               />
             )}

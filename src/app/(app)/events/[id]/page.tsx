@@ -22,6 +22,7 @@ import { GraphicMaker } from "@/components/graphic-maker";
 import { MeetingPointMaker } from "@/components/meeting-point";
 import { SignupListMaker } from "@/components/signup-list";
 import { WeatherUpdateMaker } from "@/components/weather-update";
+import { TimeChangeMaker } from "@/components/time-change";
 import { CopyMaker } from "@/components/copy-maker";
 import { AddToCalendar } from "@/components/add-to-calendar";
 import { EventPhotos } from "@/components/event-photos";
@@ -270,6 +271,16 @@ export default async function EventCheckInPage({
         />
       </Tile>
     ),
+    time: !past && (
+      <Tile key="time" icon="clock" hint="New time or day, old one crossed out">
+        <TimeChangeMaker
+          tz={team.timezone}
+          event={graphicEvent}
+          label="Time change"
+          className={TILE_BUTTON}
+        />
+      </Tile>
+    ),
     facebook: !past && !event.facebook_url && (
       <Tile
         key="facebook"
@@ -303,7 +314,7 @@ export default async function EventCheckInPage({
     phase === "after"
       ? ["carousel", "graphic", "copy"]
       : phase === "day"
-        ? ["weather", "meet", "signup", "copy", "graphic", "police"]
+        ? ["weather", "time", "meet", "signup", "copy", "graphic", "police"]
         : [
             "graphic",
             "copy",
@@ -311,6 +322,7 @@ export default async function EventCheckInPage({
             "signup",
             "meet",
             "weather",
+            "time",
             "police",
           ];
   const toolTiles = toolOrder.map((k) => tools[k]).filter(Boolean);
@@ -647,6 +659,12 @@ const ICONS: Record<string, React.ReactNode> = {
     <>
       <path d="M7 17a4 4 0 1 1 .8-7.9A5.5 5.5 0 0 1 18.5 11 3 3 0 0 1 18 17z" />
       <path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
     </>
   ),
   facebook: <path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z" />,
