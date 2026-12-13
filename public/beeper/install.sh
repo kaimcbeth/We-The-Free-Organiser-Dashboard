@@ -45,6 +45,19 @@ if ! security find-generic-password -s "WTF Hub Beeper" -w >/dev/null 2>&1; then
   security add-generic-password -U -s "WTF Hub Beeper" -a beeper -w "$TOKEN"
 fi
 
+# Each run gets at most 150 seconds: if anything hangs (Beeper half-open
+# after the Mac wakes, a stuck download), launchd won't start another run
+# while one is still going, so a single hang used to stop the helper for good
+# (Kai, 13 Dec 2026: "Why do I need to keep reconnecting beeper?").
+if [ -x /usr/bin/perl ]; then
+  WATCHDOG="  <string>/usr/bin/perl</string>
+    <string>-e</string>
+    <string>alarm shift; exec @ARGV</string>
+    <string>150</string>"
+else
+  WATCHDOG=""
+fi
+
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -53,6 +66,7 @@ cat > "$PLIST" <<EOF
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key>
   <array>
+  $WATCHDOG
     <string>/usr/bin/osascript</string>
     <string>-l</string>
     <string>JavaScript</string>
