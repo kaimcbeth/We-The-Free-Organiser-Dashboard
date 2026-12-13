@@ -104,3 +104,26 @@ export function GraphicMakerShare({
     />
   );
 }
+
+// "Make a share link for those without an account" (Kai, 14 Dec 2026):
+// /athletes is public, so activists can send it to anyone.
+export function AthletesShare({
+  label = "Share this feed",
+  className = LINK,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <PublicShare
+      path="/athletes"
+      label={label}
+      className={className}
+      sheetTitle="Share the plant-based athletes"
+      blurb="Anyone can scroll this with no account: send the link or let them scan the QR code. The page also invites them to create an account."
+      title="Plant-based athletes"
+      text="Top athletes, fuelled by plants. Have a scroll:"
+      qrLabel="QR code for the plant-based athletes feed"
+    />
+  );
+}

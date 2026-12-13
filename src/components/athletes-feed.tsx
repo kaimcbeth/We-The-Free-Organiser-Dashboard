@@ -49,15 +49,15 @@ export function AthletesFeed({
   }
 
   return (
-    <div className="-mx-4 sm:mx-0">
+    <div className="-mx-4 bg-white text-[#000] sm:mx-auto sm:max-w-[470px] sm:rounded-xl sm:ring-1 sm:ring-[#dbdbdb]">
       {posts.length > 1 && <Stories posts={posts} url={url} />}
 
       {posts.length === 0 ? (
-        <p className="px-4 py-10 text-center text-stone-500 sm:px-0">
+        <p className="px-4 py-10 text-center text-[#737373]">
           The first athletes are on their way.
         </p>
       ) : (
-        <div className="space-y-5">
+        <div className="divide-y divide-[#dbdbdb] border-t border-[#dbdbdb]">
           {posts.map((a) => (
             <Post
               key={a.id}
@@ -68,7 +68,7 @@ export function AthletesFeed({
               onRemove={() => remove(a)}
             />
           ))}
-          <p className="pb-2 pt-1 text-center text-sm text-stone-400">
+          <p className="py-6 text-center text-sm text-[#737373]">
             You&apos;re all caught up
           </p>
         </div>
@@ -99,7 +99,7 @@ function Stories({
   url: (p: string) => string;
 }) {
   return (
-    <div className="mb-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:px-0 [scrollbar-width:none]">
+    <div className="flex gap-3 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
       {posts.map((a) => (
         <a
           key={a.id}
@@ -107,7 +107,7 @@ function Stories({
           className="flex w-[72px] shrink-0 flex-col items-center gap-1"
         >
           <Avatar src={url(a.photo_path)} size={64} />
-          <span className="w-full truncate text-center text-xs text-stone-700">
+          <span className="w-full truncate text-center text-xs text-[#262626]">
             {a.instagram ?? a.name.split(" ")[0]}
           </span>
         </a>
@@ -119,7 +119,7 @@ function Stories({
 function Avatar({ src, size }: { src: string; size: number }) {
   return (
     <span
-      className="block shrink-0 rounded-full bg-gradient-to-tr from-yellow via-pink to-cyan p-[2px]"
+      className="block shrink-0 rounded-full bg-[linear-gradient(45deg,#feda75,#fa7e1e_25%,#d62976_50%,#962fbf_75%,#4f5bd5)] p-[2px]"
       style={{ width: size, height: size }}
     >
       <span className="block h-full w-full rounded-full bg-white p-[2px]">
@@ -217,10 +217,7 @@ function Post({
   }
 
   return (
-    <article
-      id={a.id}
-      className="scroll-mt-4 bg-white text-navy shadow-sm ring-1 ring-black/5 sm:rounded-2xl"
-    >
+    <article id={a.id} className="scroll-mt-4 bg-white pb-2 text-[#000]">
       <header className="flex items-center gap-3 px-3 py-2.5">
         <Avatar src={src} size={38} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -238,7 +235,7 @@ function Post({
               {a.name}
             </span>
           )}
-          <span className="block truncate text-xs text-stone-500">
+          <span className="block truncate text-xs text-[#737373]">
             {handle ? `${a.name} · ${a.sport}` : a.sport}
           </span>
         </div>
@@ -247,7 +244,7 @@ function Post({
             href={instagramUrl(handle)}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg bg-stone-100 px-3 py-1 text-xs font-semibold hover:bg-stone-200"
+            className="rounded-lg bg-[#0095f6] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#1877f2]"
           >
             Follow
           </a>
@@ -257,7 +254,7 @@ function Post({
             <button
               onClick={() => setMenu((m) => !m)}
               aria-label="Post options"
-              className="rounded-lg px-2 py-1 text-lg leading-none text-stone-500 hover:bg-black/5"
+              className="rounded-lg px-2 py-1 text-lg leading-none text-[#000] hover:bg-black/5"
             >
               ⋯
             </button>
@@ -288,7 +285,7 @@ function Post({
       </header>
 
       <div
-        className="relative select-none overflow-hidden bg-stone-100"
+        className="relative select-none overflow-hidden bg-[#efefef]"
         style={{ aspectRatio: ratio }}
         onDoubleClick={heart}
       >
@@ -317,26 +314,26 @@ function Post({
             onClick={() => (liked ? setLiked(false) : heart())}
             aria-label={liked ? "Unlike" : "Like"}
             aria-pressed={liked}
-            className={`rounded-lg p-1.5 hover:bg-black/5 ${liked ? "text-pink" : "text-navy"}`}
+            className={`rounded-lg p-1.5 hover:bg-black/5 ${liked ? "text-[#ff3040]" : "text-[#000]"}`}
           >
             <HeartIcon filled={liked} />
           </button>
           <button
             onClick={share}
             aria-label="Share"
-            className="rounded-lg p-1.5 text-navy hover:bg-black/5"
+            className="rounded-lg p-1.5 text-[#000] hover:bg-black/5"
           >
             <ShareIcon />
           </button>
           {shared && (
-            <span className="text-xs text-stone-500">Link copied</span>
+            <span className="text-xs text-[#737373]">Link copied</span>
           )}
           {handle && (
             <a
               href={instagramUrl(handle)}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-auto text-xs font-medium text-stone-500 hover:text-navy hover:underline"
+              className="ml-auto text-xs font-semibold text-[#0095f6] hover:text-[#00376b]"
             >
               See more on Instagram ↗
             </a>
@@ -350,7 +347,7 @@ function Post({
                 {a.caption.slice(0, 120).replace(/\s+\S*$/, "")}…{" "}
                 <button
                   onClick={() => setMore(true)}
-                  className="text-stone-500 hover:underline"
+                  className="text-[#737373]"
                 >
                   more
                 </button>
@@ -361,7 +358,7 @@ function Post({
           </p>
         )}
         {a.photo_credit && (
-          <p className="mt-1.5 text-xs text-stone-400">
+          <p className="mt-1.5 text-xs text-[#737373]">
             Photo: {a.photo_credit}
           </p>
         )}

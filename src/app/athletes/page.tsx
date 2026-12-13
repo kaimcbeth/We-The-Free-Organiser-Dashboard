@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AttendeeShell } from "@/components/attendee-shell";
 import { AccountPrompt } from "@/components/account-prompt";
 import { AthletesFeed } from "@/components/athletes-feed";
+import { AthletesShare } from "@/components/resources-share";
 import {
   ATHLETE_COLUMNS,
   sortAthletes,
@@ -41,6 +42,9 @@ export default async function AthletesPage() {
       </h1>
       <p className="mt-1 text-stone-600">
         Strength, speed and stamina, fuelled by plants. Scroll on.
+      </p>
+      <p className="mt-3">
+        <AthletesShare className="rounded-full bg-pink px-4 py-1.5 text-sm font-semibold text-navy hover:bg-pink-strong" />
       </p>
       <div className="mt-5">
         <AthletesFeed
