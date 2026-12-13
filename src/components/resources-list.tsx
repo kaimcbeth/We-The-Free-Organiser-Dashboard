@@ -451,6 +451,23 @@ export function ResourcesList({
           )}
           {has(
             q,
+            "vegan savings save money cost cheaper grocery shopping bill calculator oxford study budget price",
+          ) && (
+            <a
+              href="/savings"
+              data-resource="savings"
+              className={RESOURCE_CARD}
+            >
+              <ResourceCardBody
+                emoji="🛒"
+                title="How much do you save eating vegan?"
+                newKey="savings"
+                about="The research on grocery bills, with a savings calculator."
+              />
+            </a>
+          )}
+          {has(
+            q,
             "recommended prizes treats movie challenge biscuits cookies oreo biscoff lollies chips vegan reimbursement",
           ) && (
             <Pinnable k="prizes">

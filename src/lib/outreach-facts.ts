@@ -25,6 +25,14 @@ export const OUTREACH_FACTS: OutreachFact[] = [
     tip: "Public: anyone can open these",
   },
   {
+    title: "How much do you save eating vegan?",
+    emoji: "🛒",
+    about:
+      "What the research says about grocery bills (Oxford, a US trial, Australian modelling), with a calculator: type in a shopping bill and see the yearly savings.",
+    file: "/savings",
+    tip: "Public: anyone can open and share it",
+  },
+  {
     title: "The Animal Advocate's Handbook: chapters 1 and 2",
     emoji: "📘",
     tag: "Pre-release",

@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "How much do you save eating vegan?",
+    changes: [
+      {
+        level: "organiser",
+        text: "New 🛒 card in Resources: what the research says about vegan grocery bills (the Oxford study, a US trial and new Australian modelling), with sources and caveats, plus a calculator. Type in a weekly, fortnightly or monthly shopping bill to see the yearly savings. It's a public page, so you can share it with anyone.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Labs feature ranking in Resources",
     changes: [
       {

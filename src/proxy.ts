@@ -19,6 +19,7 @@ const PUBLIC_PATHS = [
   "/tell", // members' open feedback for their organisers (same secret link)
   "/calendar", // calendar feeds (secret link per community; apps can't log in)
   "/facts", // fact cards for outreach, anyone can read and share (0284)
+  "/savings", // how much you save eating vegan + calculator (14 Dec 2026)
   "/upcoming", // a community's upcoming events, to share with anyone
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
   "/v", // the V-Card's QR code: redirects to the link set on /vcard (0311)

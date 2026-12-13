@@ -760,6 +760,16 @@ export const HUB_FEATURES: HubFeature[] = [
     metrics: ["facts"],
   },
   {
+    key: "savings",
+    icon: "🛒",
+    name: "Vegan savings and calculator",
+    area: "Resources",
+    who: "Everyone (public)",
+    about:
+      "What the research says about vegan grocery bills (Oxford, a US trial, Australian modelling) with a shopping bill calculator.",
+    paths: [/^\/savings/],
+  },
+  {
     key: "outreach_guide",
     icon: "🧭",
     name: "Outreach guide",
