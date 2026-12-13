@@ -29,6 +29,7 @@ export function ResourcesList({
   rsl = false,
   pdrs = false,
   manager = false,
+  god = false,
   whatsappUrl = null,
   community = null,
 }: {
@@ -40,6 +41,7 @@ export function ResourcesList({
   rsl?: boolean; // Regional Support Lead or God: the hangout builder
   pdrs?: boolean; // runs RSL PDRs (community manager's switch, 0256)
   manager?: boolean; // God or Community Manager: meeting planner
+  god?: boolean; // God only: the Labs feature list (/features)
 }) {
   const path = usePathname();
   const [query, setQuery] = useState("");
@@ -129,6 +131,25 @@ export function ResourcesList({
               </a>
             </Pinnable>
           )}
+          {god &&
+            !core &&
+            has(
+              q,
+              "labs features feature list ranking port main system priorities most used usage",
+            ) && (
+              <Link
+                href="/features"
+                data-resource="features"
+                className={RESOURCE_CARD}
+              >
+                <ResourceCardBody
+                  emoji="🧪"
+                  title="Labs feature ranking"
+                  newKey="features"
+                  about="Every Labs feature, most used first, in your porting order."
+                />
+              </Link>
+            )}
           {manager &&
             !core &&
             has(

@@ -35,6 +35,7 @@ export default async function ResourcesPage() {
         rsl={isGlobal(organiser.role) || organiser.role === "regional_lead"}
         pdrs={!!reviewers}
         manager={isGlobal(organiser.role)}
+        god={organiser.access === "god"}
         whatsappUrl={team?.whatsapp_url ?? null}
         community={team?.name.split(",")[0].trim() ?? null}
       />

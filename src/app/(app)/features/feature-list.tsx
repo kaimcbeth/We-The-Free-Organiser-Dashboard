@@ -121,7 +121,9 @@ export function FeatureList({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-bold text-navy">Hub features</h1>
+      <h1 className="text-2xl font-bold text-navy">
+        <span aria-hidden>🧪</span> Labs feature ranking
+      </h1>
       <p className="mt-1 text-sm text-stone-600">
         Every feature on the Hub, {HUB_FEATURES.length} in all. Most used ranks
         them by how much people use them; My order is yours to drag into the

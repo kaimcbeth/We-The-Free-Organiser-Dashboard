@@ -46,12 +46,22 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-14",
+    title: "Labs feature ranking in Resources",
+    changes: [
+      {
+        level: "god",
+        text: "The feature ranking list now has its own 🧪 card in Resources (it's still Features in the God bar too).",
+      },
+    ],
+  },
+  {
     date: "2026-12-11",
     title: "Search events, and the GST meeting up top",
     changes: [
       {
         level: "organiser",
-        text: "Search box on the Events tab: type a name, a place or a date (like \"potluck\", \"october 2025\" or \"18/10\") to find any event, coming up or past.",
+        text: 'Search box on the Events tab: type a name, a place or a date (like "potluck", "october 2025" or "18/10") to find any event, coming up or past.',
       },
       {
         level: "regional_lead",
