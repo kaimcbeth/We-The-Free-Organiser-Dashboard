@@ -33,6 +33,15 @@ export const OUTREACH_FACTS: OutreachFact[] = [
     tip: "Public: anyone can open and share it",
   },
   {
+    title: "Plant-based athletes",
+    emoji: "🏋️",
+    about:
+      "Scroll through top athletes fuelled by plants, Instagram style, with a bit about each one. Handy when someone asks about protein or strength.",
+    file: "/athletes",
+    tip: "Public: anyone can open this",
+  },
+
+  {
     title: "The Animal Advocate's Handbook: chapters 1 and 2",
     emoji: "📘",
     tag: "Pre-release",

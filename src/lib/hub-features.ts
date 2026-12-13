@@ -770,6 +770,16 @@ export const HUB_FEATURES: HubFeature[] = [
     paths: [/^\/savings/],
   },
   {
+    key: "athletes",
+    icon: "🏋️",
+    name: "Plant-based athletes feed",
+    area: "Resources",
+    who: "Everyone (public)",
+    about:
+      "An Instagram-style feed of plant-based athletes with a bit about each; God and Community Managers add posts with a photo upload.",
+    paths: [/^\/athletes/],
+  },
+  {
     key: "outreach_guide",
     icon: "🧭",
     name: "Outreach guide",

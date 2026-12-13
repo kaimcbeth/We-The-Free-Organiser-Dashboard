@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "Plant-based athletes",
+    changes: [
+      {
+        level: "organiser",
+        text: "New 🏋️ card in Resources: a feed of plant-based athletes that looks and scrolls like Instagram, each post with a bit about the athlete and a link to their account. It's a public page, so you can share it with anyone, like when someone asks where you get your protein.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Meal swaps on the savings page",
     changes: [
       {

@@ -468,6 +468,23 @@ export function ResourcesList({
           )}
           {has(
             q,
+            "plant-based vegan athletes sport sports bodybuilder bodybuilding tennis strength muscle protein instagram feed",
+          ) && (
+            <a
+              href="/athletes"
+              data-resource="athletes"
+              className={RESOURCE_CARD}
+            >
+              <ResourceCardBody
+                emoji="🏋️"
+                title="Plant-based athletes"
+                newKey="athletes"
+                about="Scroll through top athletes fuelled by plants."
+              />
+            </a>
+          )}
+          {has(
+            q,
             "recommended prizes treats movie challenge biscuits cookies oreo biscoff lollies chips vegan reimbursement",
           ) && (
             <Pinnable k="prizes">

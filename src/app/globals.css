@@ -405,3 +405,31 @@ body {
   font-weight: 400;
   letter-spacing: 0;
 }
+
+/* Plant-based athletes feed: the heart that pops on a double tap. */
+.athlete-heart {
+  animation: athlete-heart 0.9s ease-out forwards;
+}
+@keyframes athlete-heart {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  15% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+  30% {
+    transform: scale(0.95);
+  }
+  45% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}

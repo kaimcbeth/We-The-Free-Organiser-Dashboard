@@ -28,7 +28,9 @@ export function OutreachFacts() {
           <p className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
             <a
               href={f.file}
-              {...(f.file.startsWith("/facts") || f.file.startsWith("/savings")
+              {...(f.file.startsWith("/facts") ||
+              f.file.startsWith("/savings") ||
+              f.file.startsWith("/athletes")
                 ? {}
                 : { target: "_blank", rel: "noopener" })}
               className="rounded-full bg-navy px-4 py-1.5 text-white hover:bg-navy/90"
