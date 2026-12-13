@@ -76,6 +76,12 @@ export async function proxy(request: NextRequest) {
       (request.headers.get("host") ?? request.nextUrl.hostname).split(":")[0],
     ) &&
     (request.method === "GET" || request.method === "HEAD") &&
+    // A tab opened on the old address keeps fetching page data from it
+    // (router.refresh, links): a cross-site redirect breaks those fetches
+    // and the page silently stops updating (Kai, 13 Dec 2026: My Desk's
+    // emails froze). Serve them here; the next full load moves the tab.
+    !request.headers.get("rsc") &&
+    !request.headers.get("next-router-prefetch") &&
     !STAY_ON_OLD_HOST.some((p) => path === p || path.startsWith(p + "/"))
   ) {
     const url = request.nextUrl.clone();

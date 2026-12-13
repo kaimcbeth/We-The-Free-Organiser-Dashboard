@@ -687,9 +687,11 @@ export function Desk({
               detail={
                 !beeper?.lastSeenAt
                   ? "not set up"
-                  : beeper.ok === false
-                    ? "Beeper isn't open"
-                    : `checked ${ago(beeper.lastSeenAt, now)}${beeper.newestAt ? ` · newest message ${ago(beeper.newestAt, now)}` : ""}`
+                  : !chatsLive
+                    ? `your computer last checked in ${ago(beeper.lastSeenAt, now)}`
+                    : beeper.ok === false
+                      ? "Beeper isn't open"
+                      : `checked ${ago(beeper.lastSeenAt, now)}${beeper.newestAt ? ` · newest message ${ago(beeper.newestAt, now)}` : ""}`
               }
             />
             {!chatsLive &&
