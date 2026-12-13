@@ -16,7 +16,8 @@ export const metadata: Metadata = {
 };
 
 // Public: anyone can scroll it and share it (Kai, 14 Dec 2026). God and
-// Community Managers see "+ New post" and can edit or remove posts.
+// Community Managers can edit or remove posts (⋯). "+ New post" was taken
+// off at Kai's ask; new athletes are added by Claude from photos he sends.
 export default async function AthletesPage() {
   const supabase = await createClient();
   const [{ data }, { data: auth }] = await Promise.all([

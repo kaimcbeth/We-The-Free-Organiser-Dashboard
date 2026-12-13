@@ -52,17 +52,6 @@ export function AthletesFeed({
     <div className="-mx-4 sm:mx-0">
       {posts.length > 1 && <Stories posts={posts} url={url} />}
 
-      {canEdit && (
-        <div className="px-4 sm:px-0">
-          <button
-            onClick={() => setEditing("new")}
-            className="mb-4 w-full rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-2"
-          >
-            + New post
-          </button>
-        </div>
-      )}
-
       {posts.length === 0 ? (
         <p className="px-4 py-10 text-center text-stone-500 sm:px-0">
           The first athletes are on their way.
