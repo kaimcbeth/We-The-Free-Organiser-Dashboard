@@ -33,10 +33,10 @@ export function AutoHideTop({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setOpen((o) => !o)}
           onMouseEnter={() => setOpen(true)}
-          aria-label={open ? "Hide the Hub menu" : "Show the Hub menu"}
+          aria-label={open ? "Hide the Labs menu" : "Show the Labs menu"}
           className="absolute left-1/2 top-full -translate-x-1/2 rounded-b-lg bg-navy px-3 pb-1 pt-0.5 text-[11px] font-medium text-white/80 shadow hover:text-white"
         >
-          {open ? "▴ Hide" : "▾ Hub menu"}
+          {open ? "▴ Hide" : "▾ Labs menu"}
         </button>
       </div>
     </>

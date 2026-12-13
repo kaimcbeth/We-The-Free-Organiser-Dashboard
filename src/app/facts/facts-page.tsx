@@ -29,7 +29,7 @@ export function FactsPage({
       {signedIn ? (
         <p className="mt-8 text-center text-sm text-stone-500">
           <Link href="/" className="underline underline-offset-2">
-            Back to the Hub
+            Back to Labs
           </Link>
         </p>
       ) : (
