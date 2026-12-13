@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "Meal swaps on the savings page",
+    changes: [
+      {
+        level: "organiser",
+        text: "The 🛒 savings page now has a meal search: find a meal people already eat (spag bol, tacos, butter chicken, shepherd's pie and more), tap it, and see exactly what to swap and what it costs at Coles. Swaps that cost more, like mock meats and vegan cheese, are labelled so, not counted as savings.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "How much do you save eating vegan?",
     changes: [
       {

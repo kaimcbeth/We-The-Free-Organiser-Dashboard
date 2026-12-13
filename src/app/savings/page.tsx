@@ -5,6 +5,7 @@ import { AttendeeShell } from "@/components/attendee-shell";
 import { AccountPrompt } from "@/components/account-prompt";
 import { SavingsCalculator } from "@/components/savings-calculator";
 import { SavingsShare } from "@/components/savings-share";
+import { MealSwaps } from "@/components/meal-swaps";
 import { COUNTERPOINT, SAY_IT, STUDIES } from "@/lib/vegan-savings";
 
 export const metadata: Metadata = {
@@ -46,6 +47,17 @@ export default async function SavingsPage() {
 
       <div className="mt-5">
         <SavingsCalculator />
+      </div>
+
+      <h2 id="meals" className="mt-8 text-xl font-semibold tracking-tight">
+        Swap it in the meals you already eat
+      </h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Find a meal, tap it, and see exactly what to swap and what it costs at
+        the supermarket.
+      </p>
+      <div className="mt-3">
+        <MealSwaps />
       </div>
 
       <h2 className="mt-8 text-xl font-semibold tracking-tight">
