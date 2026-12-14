@@ -18,8 +18,8 @@ export const NAV_PINS: NavPin[] = [
   {
     key: "photos",
     label: "Photo Hub",
-    href: "/resources#photo-hub",
-    match: "/resources#photo-hub",
+    href: "/resources/photos",
+    match: "/resources/photos",
   },
   {
     key: "movie-player",

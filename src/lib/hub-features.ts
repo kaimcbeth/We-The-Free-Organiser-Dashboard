@@ -460,7 +460,7 @@ export const HUB_FEATURES: HubFeature[] = [
     who: "Organisers, Core Team, members",
     about:
       "Every community photo by month and event: tags, favourites, search, duplicates, zip uploads, drag and drop.",
-    paths: [/^\/me\/photos/],
+    paths: [/^\/me\/photos/, /^\/(attendance\/)?resources\/photos/],
     metrics: ["photos"],
   },
   {

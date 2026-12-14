@@ -9,6 +9,7 @@ const SECTIONS: [RegExp, string][] = [
   [/^\/insights/, "Insights"],
   [/^\/resources\/equipment/, "Equipment guide"],
   [/^\/resources\/social/, "Social Media Hub"],
+  [/^\/(attendance\/)?resources\/photos/, "Photo Hub"],
   [/^\/resources\/movie-player/, "Movie player"],
   [/^\/resources\/prizes/, "Prizes"],
   [/^\/resources\/signs/, "Sign splitter"],

@@ -152,7 +152,7 @@ export const SECTION_INTROS: SectionIntro[] = [
       {
         title: "Photo Hub",
         body: "All your community's photos together. Drag them in, or make a QR code so people can add photos from their phones at the event.",
-        target: "main #photo-hub",
+        target: 'main a[href$="/resources/photos"]',
       },
       {
         title: "For event days",

@@ -37,6 +37,7 @@ export type EventPhoto = {
   eventKind: string | null; // e.g. Potluck (see event-kinds)
   kindFromEvent?: boolean; // the kind comes from its event's listing
   eventTitle?: string | null; // when attached to an event
+  eventStartsAt?: string | null; // when attached to an event
   handDated?: boolean; // month/year set by hand (else from its event)
 };
 
@@ -92,6 +93,7 @@ async function sign(supabase: SupabaseClient, rows: Row[]) {
             ? new Date(r.event.starts_at).getMonth() + 1
             : null,
       eventTitle: r.event?.title ?? null,
+      eventStartsAt: r.event?.starts_at ?? null,
       handDated: r.taken_year != null,
       caption: r.caption,
       tags: r.tags ?? [],
@@ -144,7 +146,11 @@ const byDate = (list: EventPhoto[]) =>
   list.sort(
     (a, b) =>
       (b.takenYear ?? 0) - (a.takenYear ?? 0) ||
-      (b.takenMonth ?? 0) - (a.takenMonth ?? 0),
+      (b.takenMonth ?? 0) - (a.takenMonth ?? 0) ||
+      // Within a month, by event day (newest first), photos from no event
+      // last, so each event's photos sit together (Kai, 14 Dec 2026).
+      (b.eventStartsAt ?? "").localeCompare(a.eventStartsAt ?? "") ||
+      (a.eventId ?? "").localeCompare(b.eventId ?? ""),
   );
 
 // The Photo Hub: all a community's photos, including ones attached to an

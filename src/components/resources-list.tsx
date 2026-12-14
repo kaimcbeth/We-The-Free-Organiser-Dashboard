@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { RESOURCE_SECTIONS, RESOURCES_COMING_SOON } from "@/lib/resources";
-import { CommunityPhotos } from "@/components/community-photos";
 import Link from "next/link";
 import { Pinnable } from "@/components/nav-pins-context";
 import { GuideShare } from "@/components/guide-share";
@@ -131,6 +130,26 @@ export function ResourcesList({
               </a>
             </Pinnable>
           )}
+          {teamId &&
+            has(
+              q,
+              "photo hub photos pictures images upload albums event photos qr code favourites duplicates",
+            ) && (
+              <Pinnable k="photos">
+                <a
+                  href={`${path.replace(/\/$/, "")}/photos`}
+                  data-resource="photos"
+                  className={RESOURCE_CARD}
+                >
+                  <ResourceCardBody
+                    emoji="🖼️"
+                    title="Photo Hub"
+                    about="Every photo from your community, by month and event."
+                    pinned
+                  />
+                </a>
+              </Pinnable>
+            )}
           {god &&
             !core &&
             has(
@@ -555,11 +574,6 @@ export function ResourcesList({
               </Pinnable>
             )}
         </div>
-        {teamId && !q && (
-          <div id="photo-hub" className="mt-6 scroll-mt-24">
-            <CommunityPhotos teamId={teamId} />
-          </div>
-        )}
         {soon.length > 0 && (
           <section className="mt-6">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">

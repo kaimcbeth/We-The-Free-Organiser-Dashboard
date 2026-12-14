@@ -9,7 +9,8 @@ import {
 import { PinToggle } from "@/components/nav-pins-context";
 
 import { fillThumbs } from "@/lib/photo-thumbs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MonthScroller } from "@/components/month-scroller";
 import { createClient } from "@/lib/supabase/client";
 import {
   loadCommunityPhotos,
@@ -62,6 +63,47 @@ const MONTHS = [
   "December",
 ];
 
+// A month's photos split by day and event (Kai, 14 Dec 2026: "divided by
+// specific day along with months but subtle", "separated by specific
+// days/event"). Photos come sorted by event day, so each run is one event.
+// Photos from no event share an "Other photos" run (no label when the whole
+// month is like that). Dates are the event's day on this device.
+function splitByEvent(list: EventPhoto[], on: boolean) {
+  const runs: { key: string; label: string | null; list: EventPhoto[] }[] = [];
+  if (!on) return [{ key: "all", label: null, list }];
+  for (const p of list) {
+    const key = p.eventId ?? "none";
+    const last = runs[runs.length - 1];
+    if (last && last.key === key) last.list.push(p);
+    else
+      runs.push({
+        key,
+        label: p.eventId
+          ? [
+              p.eventStartsAt
+                ? new Date(p.eventStartsAt).toLocaleDateString("en-AU", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })
+                : null,
+              p.eventTitle,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "Other photos",
+        list: [p],
+      });
+  }
+  if (runs.length === 1 && runs[0].key === "none") runs[0].label = null;
+  return runs;
+}
+
+// Anchor for a month heading, used by the side scroller.
+function monthId(label: string) {
+  return `ph-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+}
+
 function when(p: EventPhoto) {
   if (!p.takenYear) return "Date unknown";
   return p.takenMonth
@@ -98,7 +140,13 @@ function matchesSearch(p: EventPhoto, q: string) {
   return words.every((w) => hay.includes(w));
 }
 
-export function CommunityPhotos({ teamId }: { teamId: string }) {
+export function CommunityPhotos({
+  teamId,
+  standalone = false,
+}: {
+  teamId: string;
+  standalone?: boolean;
+}) {
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [reload, setReload] = useState(0);
   // Months folded shut (Kai, 5 Nov 2026), remembered on this device.
@@ -343,13 +391,30 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
   const shown = groups.filter((g) => !isFolded(g.label)).flatMap((g) => g.list);
   const allFolded =
     groups.length > 0 && groups.every((g) => folded.has(g.label));
+  const monthsKey = dupSets
+    ? ""
+    : groups.map((g) => `${g.label}\t${g.list.length}`).join("\n");
+  const scrollMonths = useMemo(
+    () =>
+      monthsKey
+        ? monthsKey.split("\n").map((line) => {
+            const [label, count] = line.split("\t");
+            return { label, count: Number(count), id: monthId(label) };
+          })
+        : [],
+    [monthsKey],
+  );
 
   return (
-    <section id="photos" className="mt-6">
+    <section id="photos" className={standalone ? "mt-2 sm:pr-6" : "mt-6"}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-          Photo Hub
-        </h2>
+        {standalone ? (
+          <h1 className="text-2xl font-semibold tracking-tight">Photo Hub</h1>
+        ) : (
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+            Photo Hub
+          </h2>
+        )}
         <PinToggle k="photos" />
       </div>
       <div className="rounded-2xl bg-white p-3 ring-1 ring-black/5">
@@ -613,9 +678,12 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
             )}
             <PhotoSizeSlider size={size} setSize={setSize} />
           </div>
+          {standalone && (
+            <MonthScroller months={scrollMonths} container={gridEl} />
+          )}
           <div ref={setGridEl}>
             {groups.map((g) => (
-              <div key={g.label} className="mt-4">
+              <div key={g.label} id={monthId(g.label)} className="mt-4">
                 <h3 className="mb-1.5 text-sm font-semibold text-navy">
                   <button
                     type="button"
@@ -640,66 +708,77 @@ export function CommunityPhotos({ teamId }: { teamId: string }) {
                     </span>
                   </button>
                 </h3>
-                {!isFolded(g.label) && (
-                  <ul className={`grid gap-2 ${PHOTO_SIZES[size].grid}`}>
-                    {g.list.map((p) => (
-                      <PhotoTile
-                        key={p.id}
-                        p={p}
-                        full={wantsFullPhoto(size)}
-                        compact={size === 0}
-                        onBig={() => setViewing(p.id)}
-                        teamId={teamId}
-                        open={open === p.id}
-                        onToggle={() => setOpen(open === p.id ? null : p.id)}
-                        onChange={(c) => change(p, c)}
-                        canRemove
-                        kinds={kinds}
-                        events={events}
-                        onCreateEvent={addEvent}
-                        years={years}
-                        graphic
-                        selected={sel?.has(p.id)}
-                        onModSelect={() => {
-                          anchor.current = p.id;
-                          setOpen(null);
-                          setSel((s) => {
-                            const n = new Set(s ?? []);
-                            if (n.has(p.id)) n.delete(p.id);
-                            else n.add(p.id);
-                            return n;
-                          });
-                        }}
-                        onSelect={
-                          sel
-                            ? () => {
-                                anchor.current = p.id;
-                                setSel((s) => {
-                                  const n = new Set(s);
-                                  if (n.has(p.id)) n.delete(p.id);
-                                  else n.add(p.id);
-                                  return n;
-                                });
-                              }
-                            : undefined
-                        }
-                        onShiftSelect={() => {
-                          const from = anchor.current;
-                          anchor.current = p.id;
-                          setOpen(null);
-                          setSel((s) =>
-                            selectRange(
-                              s,
-                              shown.map((x) => x.id),
-                              from,
-                              p.id,
-                            ),
-                          );
-                        }}
-                      />
-                    ))}
-                  </ul>
-                )}
+                {!isFolded(g.label) &&
+                  splitByEvent(g.list, !dupSets).map((d) => (
+                    <div
+                      key={d.key}
+                      className={d.label ? "mt-3 first:mt-0" : ""}
+                    >
+                      {d.label && (
+                        <p className="mb-1 text-xs text-stone-400">{d.label}</p>
+                      )}
+                      <ul className={`grid gap-2 ${PHOTO_SIZES[size].grid}`}>
+                        {d.list.map((p) => (
+                          <PhotoTile
+                            key={p.id}
+                            p={p}
+                            full={wantsFullPhoto(size)}
+                            compact={size === 0}
+                            onBig={() => setViewing(p.id)}
+                            teamId={teamId}
+                            open={open === p.id}
+                            onToggle={() =>
+                              setOpen(open === p.id ? null : p.id)
+                            }
+                            onChange={(c) => change(p, c)}
+                            canRemove
+                            kinds={kinds}
+                            events={events}
+                            onCreateEvent={addEvent}
+                            years={years}
+                            graphic
+                            selected={sel?.has(p.id)}
+                            onModSelect={() => {
+                              anchor.current = p.id;
+                              setOpen(null);
+                              setSel((s) => {
+                                const n = new Set(s ?? []);
+                                if (n.has(p.id)) n.delete(p.id);
+                                else n.add(p.id);
+                                return n;
+                              });
+                            }}
+                            onSelect={
+                              sel
+                                ? () => {
+                                    anchor.current = p.id;
+                                    setSel((s) => {
+                                      const n = new Set(s);
+                                      if (n.has(p.id)) n.delete(p.id);
+                                      else n.add(p.id);
+                                      return n;
+                                    });
+                                  }
+                                : undefined
+                            }
+                            onShiftSelect={() => {
+                              const from = anchor.current;
+                              anchor.current = p.id;
+                              setOpen(null);
+                              setSel((s) =>
+                                selectRange(
+                                  s,
+                                  shown.map((x) => x.id),
+                                  from,
+                                  p.id,
+                                ),
+                              );
+                            }}
+                          />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
               </div>
             ))}
           </div>
