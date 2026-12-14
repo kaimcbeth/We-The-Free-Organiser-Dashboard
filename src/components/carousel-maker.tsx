@@ -16,6 +16,11 @@ import {
   loadNextEventFonts,
   type NextEvent,
 } from "@/components/next-event-slide";
+import {
+  drawDaySummary,
+  loadEventStats,
+  type EventStats,
+} from "@/components/movie-day-summary";
 
 // Carousel (Instagram or Facebook) from an event's photos: each photo full-bleed at 4:5,
 // with the logo bubble top-right and www.activism.wtf bottom-left (like our
@@ -153,6 +158,26 @@ export function CarouselMaker({
   }
   const fromEvent =
     eventId ?? [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // A past Movie Challenge: its numbers just before the next-event slide
+  // (Kai, 14 Dec 2026). Skipped when there are none.
+  const [statsFound, setStats] = useState<(EventStats & { id: string }) | null>(
+    null,
+  );
+  const [withStats, setWithStats] = useState(true);
+  const [statsPreview, setStatsPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fromEvent) return;
+    let live = true;
+    loadEventStats(createClient(), fromEvent)
+      .then((st) => {
+        if (live) setStats(st ? { ...st, id: fromEvent } : null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [fromEvent]);
+  const stats = statsFound && statsFound.id === fromEvent ? statsFound : null;
   useEffect(() => {
     if (!fromEvent) return;
     let live = true;
@@ -217,7 +242,32 @@ export function CarouselMaker({
     shape === "mixed" ? heightFor("mixed", ratios[id] ?? null) : slideH;
 
   const coverUrl = chosen[0]?.url ?? null;
-  const slideCount = chosen.length + (next && withNext ? 1 : 0);
+  const hasStats = !!stats && withStats;
+  const slideCount =
+    chosen.length + (hasStats ? 1 : 0) + (next && withNext ? 1 : 0);
+  // The Movie Challenge numbers slide on a canvas, `width` wide.
+  async function drawStats(width: number) {
+    await loadNextEventFonts();
+    const logo = branded
+      ? await loadImage("/brand/wtf-logo.png").catch(() => null)
+      : null;
+    const full = document.createElement("canvas");
+    drawDaySummary(
+      full,
+      stats!.day,
+      stats!.key,
+      stats!.community,
+      logo,
+      true,
+      slideH,
+    );
+    if (width >= W) return full;
+    const small = document.createElement("canvas");
+    small.width = width;
+    small.height = Math.round((width * slideH) / W);
+    small.getContext("2d")!.drawImage(full, 0, 0, small.width, small.height);
+    return small;
+  }
   // The next-event slide on a canvas, `width` wide (W for the real one).
   async function drawNext(width: number) {
     await loadNextEventFonts();
@@ -260,6 +310,20 @@ export function CarouselMaker({
       live = false;
     };
   }, [cover?.title, cover?.date, slideH, branded, !!cover]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!hasStats) return;
+    let live = true;
+    drawStats(320)
+      .then((c) => {
+        if (live) setStatsPreview(c.toDataURL("image/jpeg", 0.85));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats, hasStats, slideH, branded]);
 
   useEffect(() => {
     if (!next || !withNext) return;
@@ -311,9 +375,7 @@ export function CarouselMaker({
         }),
       );
     }
-    if (next && withNext) {
-      setBusy("Making the next event slide…");
-      const c = await drawNext(W);
+    const toFile = async (c: HTMLCanvasElement) => {
       const blob = await new Promise<Blob>((resolve, reject) =>
         c.toBlob(
           (b) => (b ? resolve(b) : reject(new Error("no image"))),
@@ -321,13 +383,19 @@ export function CarouselMaker({
           0.92,
         ),
       );
-      files.push(
-        new File(
-          [blob],
-          `${slug}-${String(files.length + 1).padStart(2, "0")}.jpg`,
-          { type: "image/jpeg" },
-        ),
+      return new File(
+        [blob],
+        `${slug}-${String(files.length + 1).padStart(2, "0")}.jpg`,
+        { type: "image/jpeg" },
       );
+    };
+    if (hasStats) {
+      setBusy("Making the numbers slide…");
+      files.push(await toFile(await drawStats(W)));
+    }
+    if (next && withNext) {
+      setBusy("Making the next event slide…");
+      files.push(await toFile(await drawNext(W)));
     }
     return files;
   }
@@ -385,26 +453,48 @@ export function CarouselMaker({
           setRatios((all) => (all[id] === r ? all : { ...all, [id]: r }))
         }
         after={
-          next && withNext ? (
-            <div>
-              <div
-                className="overflow-hidden rounded-xl bg-navy shadow"
-                style={{ aspectRatio: `${W} / ${slideH}` }}
-              >
-                {nextPreview && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={nextPreview}
-                    alt="Next event slide"
-                    className="h-full w-full object-cover"
-                  />
-                )}
+          <>
+            {hasStats && (
+              <div>
+                <div
+                  className="overflow-hidden rounded-xl bg-navy shadow"
+                  style={{ aspectRatio: `${W} / ${slideH}` }}
+                >
+                  {statsPreview && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={statsPreview}
+                      alt="The day in numbers"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </div>
+                <p className="mt-1 text-center text-xs text-stone-500">
+                  {chosen.length + 1} · The day in numbers
+                </p>
               </div>
-              <p className="mt-1 text-center text-xs text-stone-500">
-                {chosen.length + 1} · Next event
-              </p>
-            </div>
-          ) : null
+            )}
+            {next && withNext ? (
+              <div>
+                <div
+                  className="overflow-hidden rounded-xl bg-navy shadow"
+                  style={{ aspectRatio: `${W} / ${slideH}` }}
+                >
+                  {nextPreview && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={nextPreview}
+                      alt="Next event slide"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </div>
+                <p className="mt-1 text-center text-xs text-stone-500">
+                  {chosen.length + (hasStats ? 2 : 1)} · Next event
+                </p>
+              </div>
+            ) : null}
+          </>
         }
         onToggle={toggle}
         onMove={(from, to) => {
@@ -509,6 +599,28 @@ export function CarouselMaker({
               />
             );
           })()}
+          {stats && (
+            <label className="mt-2 flex items-start gap-2 text-sm text-stone-600">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={withStats}
+                onChange={(e) => {
+                  setWithStats(e.target.checked);
+                  setMade(null);
+                }}
+              />
+              <span>
+                Add the day in numbers:{" "}
+                <b className="font-semibold text-navy">
+                  {stats.day.watched} watched
+                  {stats.day.avg !== null
+                    ? ` · ${stats.day.avg.toFixed(1)} impact`
+                    : ""}
+                </b>
+              </span>
+            </label>
+          )}
           {next && (
             <label className="mt-2 flex items-start gap-2 text-sm text-stone-600">
               <input
