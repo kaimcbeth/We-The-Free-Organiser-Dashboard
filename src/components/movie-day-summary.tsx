@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { loadPosterFonts } from "@/components/graphic-poster";
+import { eventKind } from "@/lib/insight-charts";
 
 // A Movie Challenge day in numbers (Kai, 2 Nov 2026): how many watched, the
 // average impact, languages and films, tapouts. Copy it as text for the
@@ -81,7 +82,8 @@ const loadImage = (url: string) =>
     img.src = url;
   });
 
-// The post: 1080 × 1350, navy, logo, big numbers.
+// The post: 1080 × 1350, navy, logo, big numbers. `height` makes it another
+// shape (a square or wide carousel): the words shrink to fit, centred.
 export function drawDaySummary(
   canvas: HTMLCanvasElement,
   d: Day,
@@ -89,27 +91,32 @@ export function drawDaySummary(
   community: string | null,
   logo: HTMLImageElement | null,
   showImpact: boolean,
+  height = 1350,
 ) {
   const W = 1080;
   const H = 1350;
   canvas.width = W;
-  canvas.height = H;
+  canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   const body =
     getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
   const display = '"WTF Display", "Arial Black", sans-serif';
   ctx.fillStyle = NAVY;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, height);
   // Soft colour in the corners.
   const glow = (x: number, y: number, r: number, c: string) => {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, c);
     g.addColorStop(1, "rgba(7,17,48,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, height);
   };
   glow(W, 0, 620, "rgba(255,71,185,0.28)");
-  glow(0, H, 560, "rgba(47,217,223,0.22)");
+  glow(0, height, 560, "rgba(47,217,223,0.22)");
+  const k = Math.min(1, height / H);
+  ctx.save();
+  ctx.translate((W - W * k) / 2, (height - H * k) / 2);
+  ctx.scale(k, k);
 
   const pad = 110;
   let y = 90;
@@ -181,6 +188,74 @@ export function drawDaySummary(
   ctx.fillStyle = "rgba(255,255,255,0.7)";
   ctx.font = `600 32px ${body}`;
   ctx.fillText("activism.wtf", pad, H - 90);
+  ctx.restore();
+}
+
+// A past Movie Challenge's numbers for its carousel (Kai, 14 Dec 2026: "All
+// carousels for 3mmc events in the past should include … the event stats
+// summary"): the film answers and tapouts on the event's day, in the
+// community's time zone. Null when it isn't a Movie Challenge, hasn't
+// finished, or nobody's answers are there (or can't be read).
+export type EventStats = { day: Day; key: string; community: string | null };
+
+export async function loadEventStats(
+  supabase: ReturnType<typeof createClient>,
+  eventId: string,
+): Promise<EventStats | null> {
+  const { data: ev } = await supabase
+    .from("events")
+    .select(
+      "title, starts_at, ends_at, team_id, time_unknown, event_type:event_types(name), team:teams(name, timezone)",
+    )
+    .eq("id", eventId)
+    .maybeSingle<{
+      title: string;
+      starts_at: string;
+      ends_at: string | null;
+      team_id: string;
+      time_unknown: boolean | null;
+      event_type: { name: string } | null;
+      team: { name: string; timezone: string } | null;
+    }>();
+  if (!ev?.team) return null;
+  if (eventKind(ev.event_type?.name ?? null, ev.title) !== "movie_challenge")
+    return null;
+  const start = Date.parse(ev.starts_at);
+  const end = ev.ends_at ? Date.parse(ev.ends_at) : start + 3 * 3600_000;
+  if (end > Date.now()) return null; // still to come, or still on
+  const tz = ev.team.timezone;
+  const key = dayKey(ev.starts_at, tz);
+  // A day and a half either side covers the whole local day anywhere.
+  const from = new Date(start - 36 * 3600_000).toISOString();
+  const to = new Date(start + 36 * 3600_000).toISOString();
+  const [a, s] = await Promise.all([
+    supabase
+      .from("film_survey_responses")
+      .select("film, language, impact, answered_at, laptop")
+      .eq("team_id", ev.team_id)
+      .gte("answered_at", from)
+      .lt("answered_at", to)
+      .limit(5000),
+    supabase
+      .from("film_stops")
+      .select("stopped_on")
+      .eq("team_id", ev.team_id)
+      .gte("stopped_on", from)
+      .lt("stopped_on", to)
+      .limit(5000),
+  ]);
+  const answers = ((a.data ?? []) as Answer[]).filter(
+    (x) => dayKey(x.answered_at, tz) === key,
+  );
+  if (!answers.length) return null;
+  const stops = ((s.data ?? []) as { stopped_on: string }[]).filter(
+    (x) => dayKey(x.stopped_on, tz) === key,
+  ).length;
+  return {
+    day: summarise(answers, stops),
+    key,
+    community: ev.team.name.split(",")[0].trim() || null,
+  };
 }
 
 // Running total of films watched through the day (Kai, 12 Nov 2026: "a graph

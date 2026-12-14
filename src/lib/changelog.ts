@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "Movie Challenge carousels end with the numbers",
+    changes: [
+      {
+        level: "organiser",
+        text: "Photo carousels from a past Movie Challenge now add a slide with the day in numbers (how many watched, the average impact, languages), just before the slide for the next Movie Challenge at the very end. Each one is left out when there's nothing to show, and you can untick either.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Plant-based athletes",
     changes: [
       {
