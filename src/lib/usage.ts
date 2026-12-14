@@ -50,6 +50,8 @@ const SECTIONS: [RegExp, string][] = [
   [/^\/(join|invite|invites)/, "Join / invites"],
   [/^\/facts/, "Fact cards"],
   [/^\/savings/, "Vegan savings"],
+  [/^\/vote\//, "Photo vote (public)"],
+  [/^\/resources\/photo-vote/, "Photo vote"],
   [/^\/athletes/, "Plant-based athletes"],
   [/^\/share\//, "Share pages"],
   [/^\/drop\//, "Photo upload link"],
