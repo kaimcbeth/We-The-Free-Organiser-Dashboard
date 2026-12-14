@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 
-// GET /vote/<token>/photo/<photo id>[?full=1]: one photo from a live "best
-// photos of the year" vote (0316). The Photo Hub's files are private, so this
-// signs a link as a visitor without an account (the storage policy lets that
-// through only for photos in a live vote) and passes the image on with a long
+// GET /vote/<token>/photo/<photo id>[?full=1]: one shareable photo of the
+// community whose voting link this is (0317). The Photo Hub's files are
+// private, so this signs a link as a visitor without an account (the storage
+// policy lets that through only for shareable photos of a community with a
+// voting link) and passes the image on with a long
 // cache header. Vercel's edge then keeps a copy, so a photo is fetched from
 // Supabase about once, not once per voter (Supabase's free plan has a small
 // monthly download allowance). The page adds ?v=<path hash>, so a re-cropped

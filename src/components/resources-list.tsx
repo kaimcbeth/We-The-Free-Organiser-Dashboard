@@ -133,7 +133,7 @@ export function ResourcesList({
           {teamId &&
             has(
               q,
-              "photo hub photos pictures images upload albums event photos qr code favourites duplicates",
+              "photo hub photos pictures images upload albums event photos qr code upvotes votes duplicates",
             ) && (
               <Pinnable k="photos">
                 <a

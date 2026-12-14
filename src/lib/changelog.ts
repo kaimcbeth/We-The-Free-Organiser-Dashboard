@@ -47,15 +47,15 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
-    title: "Best photos of the year vote",
+    title: "Upvotes in the Photo Hub",
     changes: [
       {
         level: "organiser",
-        text: "Run a best photos of the year vote: start it from Best photos vote (Resources → Photo Hub), share the link or QR code, and anyone can upvote their favourite photos from the year without an account. You see every photo with the most upvoted at the top, and can leave any photo out or set a closing time.",
+        text: "Upvote photos right in the Photo Hub: tap the arrow on a photo to upvote it, or the double arrow to supervote (counts as 3; everyone gets 5 for each year's photos). Pick Most upvoted (and a year) to see the best photos at the top. Voting link at the top of the Photo Hub gives you a link and QR code so anyone can vote without an account. Members can vote from their Photo Hub too. Favourites are gone: carousels, the monthly recap and Find duplicates now start from the most upvoted photos.",
       },
       {
         level: "god",
-        text: "0316 photo_votes / photo_vote_ballots / photo_vote_excluded / photo_vote_hits. One vote per photo per browser (random id in localStorage), max 15 per photo per IP and 600 changes an hour per IP. Images go through /vote/<token>/photo/<id> with s-maxage 30 days so Vercel's edge serves repeats, not Supabase.",
+        text: "0317 photo_upvotes (photo, voter 'u:<user>' or browser id, super, year, fp, ip_hash) replaces 0316's per-year votes; teams.photo_vote_token = the permanent public link (photo_vote_link). Public caps: per photo 2 per device fingerprint and 15 per IP; supervotes a year 5 per browser, 10 per fingerprint, 25 per IP; 600 changes an hour per IP. Shareable = not removed, not not-for-promo.",
       },
     ],
   },

@@ -470,7 +470,8 @@ function devicePhoto(file: File, n: number): EventPhoto {
   return {
     id: `device-${Date.now()}-${n}`,
     url: URL.createObjectURL(file),
-    favourite: false,
+    votes: 0,
+    year: new Date().getFullYear(),
     noPromo: false,
     eventId: null,
     takenYear: null,
@@ -1149,9 +1150,9 @@ export function GraphicMaker({
                           loading="lazy"
                           className="h-full w-full object-cover"
                         />
-                        {p.favourite && (
-                          <span className="absolute left-0.5 top-0.5 text-[10px]">
-                            ⭐
+                        {p.votes > 0 && (
+                          <span className="absolute left-0.5 top-0.5 rounded bg-navy/70 px-1 text-[10px] font-semibold text-white">
+                            ▲ {p.votes}
                           </span>
                         )}
                       </button>

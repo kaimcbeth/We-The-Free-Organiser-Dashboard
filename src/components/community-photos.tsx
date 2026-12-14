@@ -10,6 +10,11 @@ import { PinToggle } from "@/components/nav-pins-context";
 
 import { fillThumbs } from "@/lib/photo-thumbs";
 import { useEffect, useRef, useState } from "react";
+import {
+  SUPERS_PER_YEAR,
+  UpvoteButtons,
+  usePhotoUpvotes,
+} from "@/components/photo-upvote";
 import { MonthScroller } from "@/components/month-scroller";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -118,7 +123,7 @@ function when(p: EventPhoto) {
 
 // Search the Photo Hub (Kai, 19 Nov 2026: "Make the photo hub searchable"):
 // every word typed must be found in the photo's event, type, note, tags,
-// month/year or "favourite"/"not for promo".
+// month/year or "not for promo".
 function photoText(p: EventPhoto) {
   return [
     p.eventTitle,
@@ -127,7 +132,6 @@ function photoText(p: EventPhoto) {
     ...p.tags.map((t) => PHOTO_TAGS.find((x) => x.id === t)?.label ?? t),
     when(p),
     p.takenMonth ? MONTHS[p.takenMonth - 1].slice(0, 3) : "",
-    p.favourite ? "favourite favorite" : "",
     p.noPromo ? "not for promo" : "",
     p.eventId ? "" : "no event",
   ]
@@ -185,6 +189,11 @@ export function CommunityPhotos({
   const [tags, setTags] = useState<PhotoTag[]>([]);
   const [filter, setFilter] = useState<PhotoFilter>(null);
   const [search, setSearch] = useState("");
+  // Upvotes (Kai, 14 Dec 2026): counts on every photo, and a Most upvoted
+  // order with a year to pick the best photos of the year.
+  const up = usePhotoUpvotes(teamId);
+  const [order, setOrder] = useState<"date" | "votes">("date");
+  const [voteYear, setVoteYear] = useState<number | null>(null);
   const [sel, setSel] = useState<Set<string> | null>(null); // select mode
   // Just uploaded (Kai, 5 Nov 2026): prompt to add details to them.
   const [fresh, setFresh] = useState<string[] | null>(null);
@@ -317,7 +326,7 @@ export function CommunityPhotos({
     const order = new Map(list.map((p, i) => [p.id, i]));
     const byId = new Map(list.map((p) => [p.id, p]));
     const score = (p: EventPhoto) =>
-      (p.favourite ? 8 : 0) +
+      Math.min(up.get(p.id).votes, 8) +
       (p.eventId ? 4 : 0) +
       p.tags.length +
       (p.caption ? 1 : 0) +
@@ -347,7 +356,7 @@ export function CommunityPhotos({
     setDupSets(sets);
     setSel(new Set(extras));
     setDupNote(
-      `${sets.length} set${sets.length === 1 ? "" : "s"} of look-alike photos. The ${extras.length} extra ${extras.length === 1 ? "copy is" : "copies are"} ticked; the first in each set is kept (favourites and photos on an event come first). Check them, then press Remove. Removed photos can be restored.`,
+      `${sets.length} set${sets.length === 1 ? "" : "s"} of look-alike photos. The ${extras.length} extra ${extras.length === 1 ? "copy is" : "copies are"} ticked; the first in each set is kept (upvoted photos and photos on an event come first). Check them, then press Remove. Removed photos can be restored.`,
     );
   }
 
@@ -373,6 +382,10 @@ export function CommunityPhotos({
   // Grouped by rough date, in the order they came back (newest first); or,
   // after Find duplicates, by look-alike set (removed ones drop out).
   const groups: { label: string; list: EventPhoto[] }[] = [];
+  const byVotes = order === "votes" && up.ready && !onlyFresh;
+  const photoYears = [...new Set((photos ?? []).map((p) => p.year))].sort(
+    (a, b) => b - a,
+  );
   if (dupSets) {
     const byId = new Map((photos ?? []).map((p) => [p.id, p]));
     for (const ids of dupSets) {
@@ -380,6 +393,20 @@ export function CommunityPhotos({
       if (list.length > 1)
         groups.push({ label: `Look-alikes ${groups.length + 1}`, list });
     }
+  } else if (byVotes) {
+    const list = (photos ?? [])
+      .filter(
+        (x) =>
+          up.get(x.id).votes > 0 &&
+          (voteYear === null || x.year === voteYear) &&
+          matchesFilter(x, filter) &&
+          matchesSearch(x, search),
+      )
+      .sort((a, b) => up.get(b.id).votes - up.get(a.id).votes);
+    groups.push({
+      label: voteYear === null ? "Most upvoted" : `Most upvoted in ${voteYear}`,
+      list,
+    });
   } else
     for (const p of (photos ?? []).filter((x) =>
       onlyFresh && fresh
@@ -407,7 +434,7 @@ export function CommunityPhotos({
           id: monthId(g.label),
           events: isFolded(g.label)
             ? []
-            : splitByEvent(g.list, true)
+            : splitByEvent(g.list, !byVotes)
                 .filter((d) => d.label)
                 .map((d) => ({
                   label: d.label as string,
@@ -551,7 +578,7 @@ export function CommunityPhotos({
                   {fresh.length} new photo{fresh.length === 1 ? "" : "s"}.
                 </span>{" "}
                 Add details now so they&apos;re easy to find and use: event,
-                date, type, tags, favourites.
+                date, type, tags, upvotes.
               </p>
               <button
                 type="button"
@@ -674,6 +701,65 @@ export function CommunityPhotos({
               )}
             </div>
           </div>
+          {up.ready && !dupSets && !onlyFresh && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+              {(["date", "votes"] as const).map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  onClick={() => setOrder(o)}
+                  aria-pressed={order === o}
+                  className={`rounded-full px-3 py-1 font-medium ring-1 ${order === o ? "bg-navy text-white ring-navy" : "bg-white text-stone-600 ring-stone-300"}`}
+                >
+                  {o === "date" ? "By date" : "Most upvoted"}
+                </button>
+              ))}
+              {order === "votes" && (
+                <select
+                  value={voteYear ?? ""}
+                  onChange={(e) =>
+                    setVoteYear(e.target.value ? Number(e.target.value) : null)
+                  }
+                  aria-label="Which year's photos"
+                  className="rounded-full bg-white px-2 py-1 text-sm ring-1 ring-stone-300"
+                >
+                  <option value="">Every year</option>
+                  {photoYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {order === "votes" && voteYear !== null && (
+                <span className="text-xs text-stone-500">
+                  Your supervotes left for {voteYear}: {up.supersLeft(voteYear)}{" "}
+                  of {SUPERS_PER_YEAR}
+                </span>
+              )}
+            </div>
+          )}
+          {up.note && (
+            <p className="mt-2 rounded-lg bg-yellow/30 px-3 py-2 text-sm text-navy">
+              {up.note}{" "}
+              <button
+                type="button"
+                onClick={up.clearNote}
+                className="font-medium underline"
+              >
+                OK
+              </button>
+            </p>
+          )}
+          {byVotes && groups[0]?.list.length === 0 && (
+            <p className="mt-4 rounded-2xl border border-dashed border-stone-300 px-4 py-5 text-center text-sm text-stone-500">
+              No upvotes yet
+              {voteYear !== null ? ` on ${voteYear} photos` : ""}. Tap the arrow
+              on a photo to upvote it, or the double arrow to supervote (counts
+              as 3, {SUPERS_PER_YEAR} a year). Share the Voting link so people
+              without an account can vote too.
+            </p>
+          )}
           <div className="mt-3 flex items-center justify-end gap-4">
             {groups.length > 1 && (
               <button
@@ -719,7 +805,7 @@ export function CommunityPhotos({
                   </button>
                 </h3>
                 {!isFolded(g.label) &&
-                  splitByEvent(g.list, !dupSets).map((d) => (
+                  splitByEvent(g.list, !dupSets && !byVotes).map((d) => (
                     <div
                       key={d.key}
                       id={d.label ? runId(g.label, d.key) : undefined}
@@ -748,6 +834,15 @@ export function CommunityPhotos({
                             onCreateEvent={addEvent}
                             years={years}
                             graphic
+                            vote={
+                              up.ready && !sel ? (
+                                <UpvoteButtons
+                                  v={up.get(p.id)}
+                                  left={up.supersLeft(p.year)}
+                                  onSet={(next) => up.set(p.id, p.year, next)}
+                                />
+                              ) : undefined
+                            }
                             selected={sel?.has(p.id)}
                             onModSelect={() => {
                               anchor.current = p.id;

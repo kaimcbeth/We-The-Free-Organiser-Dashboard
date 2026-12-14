@@ -459,19 +459,19 @@ export const HUB_FEATURES: HubFeature[] = [
     area: "Photos",
     who: "Organisers, Core Team, members",
     about:
-      "Every community photo by month and event: tags, favourites, search, duplicates, zip uploads, drag and drop.",
+      "Every community photo by month and event: tags, upvotes and supervotes, search, duplicates, zip uploads, drag and drop.",
     paths: [/^\/me\/photos/, /^\/(attendance\/)?resources\/photos/],
     metrics: ["photos"],
   },
   {
     key: "photo_vote",
     icon: "🏆",
-    name: "Best photos vote",
+    name: "Photo upvotes",
     area: "Photos",
-    who: "Organisers; anyone with the link votes",
+    who: "Everyone in the community; anyone with the link votes",
     about:
-      "A public link where anyone can upvote the year's Photo Hub photos (one vote per photo per browser), with a most-upvoted-first view for organisers.",
-    paths: [/^\/resources\/photo-vote/, /^\/vote\//],
+      "Upvotes and supervotes (worth 3, 5 a year) on Photo Hub photos, a Most upvoted order, and a permanent link so people without an account can vote too.",
+    paths: [/^\/vote\//],
   },
   {
     key: "photo_drop",

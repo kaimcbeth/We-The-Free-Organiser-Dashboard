@@ -2,7 +2,7 @@
 
 import { EventPicker, type PickEvent } from "@/components/event-picker";
 import { PhotoGraphic } from "@/components/photo-graphic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhotoCrop, resetCrop } from "@/components/photo-crop";
 import { CarouselMaker } from "@/components/carousel-maker";
 import { RecapMaker } from "@/components/recap-maker";
@@ -14,7 +14,6 @@ import { PHOTO_TAGS, type EventPhoto, type PhotoTag } from "@/lib/event-photos";
 export type PhotoChange = Partial<
   Pick<
     EventPhoto,
-    | "favourite"
     | "noPromo"
     | "tags"
     | "url"
@@ -33,7 +32,6 @@ export async function savePhoto(id: string, c: PhotoChange) {
   await createClient()
     .from("event_photos")
     .update({
-      ...(c.favourite !== undefined && { favourite: c.favourite }),
       ...(c.noPromo !== undefined && { no_promo: c.noPromo }),
       ...(c.tags !== undefined && { tags: c.tags }),
       ...(c.eventKind !== undefined && { event_kind: c.eventKind }),
@@ -88,7 +86,7 @@ export function selectRange(
   return n;
 }
 
-// One photo in a grid. The star in the corner favourites it; tap the photo
+// One photo in a grid. Upvotes sit in the corner (`vote`); tap the photo
 // for tags, crop, download
 // (and remove, where that's allowed).
 export function PhotoTile({
@@ -110,7 +108,10 @@ export function PhotoTile({
   events,
   onCreateEvent,
   years,
+  vote,
 }: {
+  /** Upvote buttons for the top-left corner (Photo Hub). */
+  vote?: ReactNode;
   // Photo Hub: which event it's from, and its month (Kai, 2 Nov 2026: there
   // was no way to take a photo off an event or change its date).
   events?: PickEvent[];
@@ -245,20 +246,7 @@ export function PhotoTile({
           className="pointer-events-none h-full w-full object-cover"
         />
       </button>
-      <button
-        type="button"
-        onClick={() => onChange({ favourite: !p.favourite })}
-        aria-pressed={p.favourite}
-        aria-label={p.favourite ? "Unstar" : "Favourite"}
-        title={p.favourite ? "Unstar" : "Favourite"}
-        className={`absolute left-1.5 top-1.5 rounded-full px-1.5 text-xs transition ${
-          p.favourite
-            ? "bg-white/90"
-            : "bg-white/30 opacity-50 grayscale hover:opacity-100 hover:grayscale-0"
-        }`}
-      >
-        ⭐
-      </button>
+      {vote && <span className="absolute left-1.5 top-1.5">{vote}</span>}
       {(p.tags.length > 0 || p.eventKind) &&
         (compact ? (
           <span
@@ -499,32 +487,26 @@ export function PhotoTile({
 
 // "All / Outreach / Group photo / Volunteers" filter, with counts. Hidden
 // when no photo has a tag yet.
-// A photo filter: a tag, or just the favourites.
-export type PhotoFilter = PhotoTag | "favourite" | `kind:${string}` | null;
+// A photo filter: a tag or an event kind. (Favourites went in favour of
+// upvotes, Kai, 14 Dec 2026.)
+export type PhotoFilter = PhotoTag | `kind:${string}` | null;
 export const matchesFilter = (p: EventPhoto, f: PhotoFilter) =>
   !f ||
-  (f === "favourite"
-    ? p.favourite
-    : f.startsWith("kind:")
-      ? p.eventKind === f.slice(5)
-      : p.tags.includes(f as PhotoTag));
+  (f.startsWith("kind:")
+    ? p.eventKind === f.slice(5)
+    : p.tags.includes(f as PhotoTag));
 
 export function TagFilter({
   photos,
   value,
   onChange,
   small = false,
-  showFavourites = true,
 }: {
   photos: EventPhoto[];
   value: PhotoFilter;
   onChange: (t: PhotoFilter) => void;
   small?: boolean;
-  showFavourites?: boolean; // members don't see favourites
 }) {
-  const favourites = showFavourites
-    ? photos.filter((p) => p.favourite).length
-    : 0;
   const kindCounts = new Map<string, number>();
   for (const p of photos)
     if (p.eventKind)
@@ -533,8 +515,7 @@ export function TagFilter({
     ...t,
     n: photos.filter((p) => p.tags.includes(t.id)).length,
   })).filter((t) => t.n > 0);
-  if (counts.length === 0 && favourites === 0 && kindCounts.size === 0)
-    return null;
+  if (counts.length === 0 && kindCounts.size === 0) return null;
   const chip = (on: boolean) =>
     `rounded-full ${small ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm"} font-medium ring-1 ${on ? "bg-navy text-white ring-navy" : "bg-white text-stone-600 ring-stone-300"}`;
   return (
@@ -546,15 +527,6 @@ export function TagFilter({
       >
         All
       </button>
-      {favourites > 0 && (
-        <button
-          type="button"
-          onClick={() => onChange(value === "favourite" ? null : "favourite")}
-          className={chip(value === "favourite")}
-        >
-          ⭐ Favourites <span className="opacity-60">{favourites}</span>
-        </button>
-      )}
       {[...kindCounts.entries()].map(([k, n]) => (
         <button
           key={k}
@@ -580,7 +552,7 @@ export function TagFilter({
 }
 
 // Bulk changes for the photos ticked in select mode: tags (on for all, or off
-// for all if they all have it already), favourite, remove.
+// for all if they all have it already), remove.
 export function BulkBar({
   photos,
   total,
@@ -619,7 +591,6 @@ export function BulkBar({
   const n = photos.length;
   const chip =
     "rounded-full px-2.5 py-1 text-xs font-medium ring-1 disabled:opacity-40";
-  const allFav = n > 0 && photos.every((p) => p.favourite);
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 px-4 pb-5 pt-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur">
@@ -775,14 +746,6 @@ export function BulkBar({
                 Make a recap
               </button>
             )}
-            <button
-              type="button"
-              disabled={n === 0}
-              onClick={() => onApply(() => ({ favourite: !allFav }))}
-              className={`${chip} bg-white text-stone-700 ring-stone-300`}
-            >
-              {allFav ? "Unstar" : "Favourite"}
-            </button>
             {canRemove &&
               (sure ? (
                 <>

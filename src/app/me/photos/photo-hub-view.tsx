@@ -16,6 +16,7 @@ import {
   matchesFilter,
   type PhotoFilter,
 } from "@/components/photo-tile";
+import { UpvoteButtons, usePhotoUpvotes } from "@/components/photo-upvote";
 
 const MONTHS = [
   "January",
@@ -38,7 +39,8 @@ const when = (p: EventPhoto) =>
       ? `${MONTHS[p.takenMonth - 1]} ${p.takenYear}`
       : String(p.takenYear);
 
-// The Photo Hub for members: look, filter and download. No changes.
+// The Photo Hub for members: look, filter, download and upvote (Kai, 14 Dec
+// 2026). No other changes.
 export function PhotoHubView({ teamId }: { teamId: string }) {
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [filter, setFilter] = useState<PhotoFilter>(null);
@@ -47,6 +49,8 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
   usePinchSize(gridEl, size, setSize);
   const [sharing, setSharing] = useState(false);
+  const up = usePhotoUpvotes(teamId);
+  const [byVotes, setByVotes] = useState(false);
 
   // Share the photo itself (the link only works for an hour), through the
   // phone's share sheet. Where that isn't available, download it instead.
@@ -94,21 +98,51 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
     );
 
   const groups: { label: string; list: EventPhoto[] }[] = [];
-  for (const p of photos.filter((x) => matchesFilter(x, filter))) {
-    const label = when(p);
-    const g = groups.find((x) => x.label === label);
-    if (g) g.list.push(p);
-    else groups.push({ label, list: [p] });
-  }
+  if (byVotes && up.ready)
+    groups.push({
+      label: "Most upvoted",
+      list: photos
+        .filter((x) => up.get(x.id).votes > 0 && matchesFilter(x, filter))
+        .sort((a, b) => up.get(b.id).votes - up.get(a.id).votes),
+    });
+  else
+    for (const p of photos.filter((x) => matchesFilter(x, filter))) {
+      const label = when(p);
+      const g = groups.find((x) => x.label === label);
+      if (g) g.list.push(p);
+      else groups.push({ label, list: [p] });
+    }
 
   return (
     <div>
-      <TagFilter
-        photos={photos}
-        value={filter}
-        onChange={setFilter}
-        showFavourites={false}
-      />
+      <TagFilter photos={photos} value={filter} onChange={setFilter} />
+      {up.ready && (
+        <div className="mt-3 flex gap-1.5 text-sm">
+          {[false, true].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              onClick={() => setByVotes(v)}
+              aria-pressed={byVotes === v}
+              className={`rounded-full px-3 py-1 font-medium ring-1 ${byVotes === v ? "bg-navy text-white ring-navy" : "bg-white text-stone-600 ring-stone-300"}`}
+            >
+              {v ? "Most upvoted" : "By date"}
+            </button>
+          ))}
+        </div>
+      )}
+      {up.note && (
+        <p className="mt-2 rounded-lg bg-yellow/30 px-3 py-2 text-sm text-navy">
+          {up.note}{" "}
+          <button
+            type="button"
+            onClick={up.clearNote}
+            className="font-medium underline"
+          >
+            OK
+          </button>
+        </p>
+      )}
       <PhotoSizeSlider
         size={size}
         setSize={setSize}
@@ -140,6 +174,15 @@ export function PhotoHubView({ teamId }: { teamId: string }) {
                       className="h-full w-full object-cover"
                     />
                   </button>
+                  {up.ready && (
+                    <span className="absolute left-1.5 top-1.5">
+                      <UpvoteButtons
+                        v={up.get(p.id)}
+                        left={up.supersLeft(p.year)}
+                        onSet={(next) => up.set(p.id, p.year, next)}
+                      />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

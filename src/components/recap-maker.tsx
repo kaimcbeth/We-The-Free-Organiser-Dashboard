@@ -578,16 +578,20 @@ export function RecapMaker({
         )
       : null;
 
-  // The starting pick: what was selected in the hub, else the month's
-  // favourites (else its first photos), in date order, with the first
-  // favourite as the cover.
+  // The starting pick: what was selected in the hub, else the month's most
+  // upvoted photos (else its first photos), in date order, with the most
+  // upvoted as the cover (upvotes replaced favourites, Kai 14 Dec 2026).
   let chosenIds = order;
   if (!chosenIds && monthPhotos) {
+    const voted = [...monthPhotos.filter((p) => p.votes > 0)]
+      .sort((a, b) => b.votes - a.votes)
+      .slice(0, MAX_PHOTOS);
     const picked = selected?.length
       ? monthPhotos.filter((p) => selected.some((s) => s.id === p.id))
-      : monthPhotos.filter((p) => p.favourite);
+      : monthPhotos.filter((p) => voted.includes(p));
     const start = (picked.length ? picked : monthPhotos).slice(0, MAX_PHOTOS);
-    const cover = start.find((p) => p.favourite) ?? start[0];
+    const top = Math.max(0, ...start.map((p) => p.votes));
+    const cover = (top > 0 && start.find((p) => p.votes === top)) || start[0];
     chosenIds = cover
       ? [cover.id, ...start.filter((p) => p !== cover).map((p) => p.id)]
       : [];

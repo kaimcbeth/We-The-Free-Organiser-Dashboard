@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CommunityPhotos } from "@/components/community-photos";
+import { PhotoVoteShare } from "@/components/photo-upvote";
 
 // The Photo Hub on its own page, opened from its Resources card (Kai, 14 Dec
 // 2026: "Make the photo hub its own standalone card in the resource hub
@@ -7,11 +8,9 @@ import { CommunityPhotos } from "@/components/community-photos";
 export function PhotoHubPage({
   teamId,
   back,
-  voteHref,
 }: {
   teamId: string | null;
   back: string;
-  voteHref?: string; // organisers: the best photos of the year vote
 }) {
   return (
     <>
@@ -22,14 +21,7 @@ export function PhotoHubPage({
         >
           ← Resources &amp; Training
         </Link>
-        {teamId && voteHref && (
-          <Link
-            href={voteHref}
-            className="text-sm font-medium text-stone-500 hover:text-stone-800 hover:underline"
-          >
-            Best photos vote
-          </Link>
-        )}
+        {teamId && <PhotoVoteShare teamId={teamId} />}
       </div>
       {teamId ? (
         <CommunityPhotos teamId={teamId} standalone />

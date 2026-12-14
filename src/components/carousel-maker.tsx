@@ -113,7 +113,6 @@ async function renderSlide(
 export function CarouselMaker({
   photos,
   title,
-  onlyFavourites = false,
   keepOrder = false,
   teamId,
   eventId,
@@ -122,18 +121,12 @@ export function CarouselMaker({
   eventId?: string; // the photos are from this event
   photos: EventPhoto[];
   title: string;
-  onlyFavourites?: boolean; // start with just the favourites, in given order
   keepOrder?: boolean; // start with all of them, in the order given
 }) {
-  // Favourites first, then the rest, up to 20 (or just the favourites, or
-  // all of them as given).
+  // Most upvoted first (Kai, 14 Dec 2026: upvotes replaced favourites), then
+  // the rest, up to 20 (or all of them as given).
   const [order, setOrder] = useState<string[]>(() =>
-    (keepOrder
-      ? photos
-      : onlyFavourites
-        ? photos.filter((p) => p.favourite)
-        : [...photos].sort((a, b) => Number(b.favourite) - Number(a.favourite))
-    )
+    (keepOrder ? photos : [...photos].sort((a, b) => b.votes - a.votes))
       .slice(0, MAX)
       .map((p) => p.id),
   );
@@ -1127,9 +1120,9 @@ export function PhotoPicker({
               loading="lazy"
               className="h-full w-full object-cover"
             />
-            {p.favourite && (
-              <span className="absolute bottom-0.5 left-0.5 text-[10px]">
-                ⭐
+            {p.votes > 0 && (
+              <span className="absolute bottom-0.5 left-0.5 rounded bg-navy/70 px-1 text-[10px] font-semibold text-white">
+                ▲ {p.votes}
               </span>
             )}
           </button>

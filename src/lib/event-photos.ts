@@ -26,7 +26,6 @@ export type EventPhoto = {
   id: string;
   url: string; // signed, valid for an hour
   thumb?: string | null; // small copy for grids (signed), when made (0227)
-  favourite: boolean;
   noPromo: boolean;
   eventId: string | null; // null: a community photo, not from one event
   takenYear: number | null;
@@ -39,12 +38,15 @@ export type EventPhoto = {
   eventTitle?: string | null; // when attached to an event
   eventStartsAt?: string | null; // when attached to an event
   handDated?: boolean; // month/year set by hand (else from its event)
+  /** The photo's year for supervotes: its date, else the year it was added. */
+  year: number;
+  /** Upvotes (supervotes count 3), where the loader fills them in (0317). */
+  votes: number;
 };
 
 type Row = {
   id: string;
   path: string;
-  favourite: boolean;
   no_promo: boolean;
   event_id: string | null;
   taken_year: number | null;
@@ -54,6 +56,7 @@ type Row = {
   original_path: string | null;
   thumb_path?: string | null;
   event_kind: string | null;
+  created_at: string;
   event?: {
     starts_at: string;
     title: string;
@@ -79,7 +82,6 @@ async function sign(supabase: SupabaseClient, rows: Row[]) {
       id: r.id,
       url: url.get(r.path)!,
       thumb: r.thumb_path ? (url.get(r.thumb_path) ?? null) : null,
-      favourite: r.favourite,
       noPromo: r.no_promo,
       eventId: r.event_id,
       // Photos attached to an event are dated by it unless set by hand.
@@ -95,6 +97,12 @@ async function sign(supabase: SupabaseClient, rows: Row[]) {
       eventTitle: r.event?.title ?? null,
       eventStartsAt: r.event?.starts_at ?? null,
       handDated: r.taken_year != null,
+      votes: 0,
+      year:
+        r.taken_year ??
+        (r.event
+          ? new Date(r.event.starts_at).getFullYear()
+          : new Date(r.created_at).getFullYear()),
       caption: r.caption,
       tags: r.tags ?? [],
       cropped: !!r.original_path,
@@ -104,7 +112,7 @@ async function sign(supabase: SupabaseClient, rows: Row[]) {
 }
 
 const COLS =
-  "id, path, favourite, no_promo, event_id, taken_year, taken_month, caption, tags, original_path, thumb_path, event_kind";
+  "id, path, no_promo, event_id, taken_year, taken_month, caption, tags, original_path, thumb_path, event_kind, created_at";
 
 // One event's photos, newest first.
 export async function loadEventPhotos(
@@ -121,8 +129,26 @@ export async function loadEventPhotos(
   return sign(supabase, data ?? []);
 }
 
-// A community's photos that can go on promo graphics: favourites first, then
-// the most recent.
+// Fills in each photo's upvotes (supervotes count 3). Before 0317, or for
+// someone who can't see them, they stay 0.
+export async function withVotes(
+  supabase: SupabaseClient,
+  teamId: string,
+  photos: EventPhoto[],
+): Promise<EventPhoto[]> {
+  if (!photos.length) return photos;
+  const { data } = await supabase.rpc("team_photo_upvotes", {
+    p_team_id: teamId,
+  });
+  const list = (data as { photos?: { id: string; votes: number }[] } | null)
+    ?.photos;
+  if (!list?.length) return photos;
+  const n = new Map(list.map((v) => [v.id, v.votes]));
+  return photos.map((p) => ({ ...p, votes: n.get(p.id) ?? 0 }));
+}
+
+// A community's photos that can go on promo graphics: most upvoted first
+// (Kai, 14 Dec 2026: upvotes replace favourites), then the most recent.
 export async function loadPromoPhotos(
   supabase: SupabaseClient,
   teamId: string,
@@ -134,11 +160,28 @@ export async function loadPromoPhotos(
     .eq("team_id", teamId)
     .eq("no_promo", false)
     .is("archived_at", null)
-    .order("favourite", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(limit)
+    .limit(Math.max(limit, 200))
     .returns<Row[]>();
-  return sign(supabase, data ?? []);
+  // Rows only (no signing) to rank, then sign just the ones used.
+  const rows = data ?? [];
+  const { data: v } = await supabase.rpc("team_photo_upvotes", {
+    p_team_id: teamId,
+  });
+  const n = new Map(
+    (
+      (v as { photos?: { id: string; votes: number }[] } | null)?.photos ?? []
+    ).map((x) => [x.id, x.votes]),
+  );
+  const top = rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => (n.get(b.r.id) ?? 0) - (n.get(a.r.id) ?? 0) || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.r);
+  return (await sign(supabase, top)).map((p) => ({
+    ...p,
+    votes: n.get(p.id) ?? 0,
+  }));
 }
 
 // Newest rough date first, then undated ones (keeps the order otherwise).
@@ -169,7 +212,9 @@ export async function loadCommunityPhotos(
     .order("created_at", { ascending: false })
     .limit(1000)
     .returns<Row[]>();
-  return byDate(await sign(supabase, data ?? []));
+  return byDate(
+    await withVotes(supabase, teamId, await sign(supabase, data ?? [])),
+  );
 }
 
 // Promo photos from a community's events in one month (in its time zone),
@@ -203,7 +248,7 @@ export async function loadMonthPhotos(
   const rows = (data ?? [])
     .filter((r) => ym(r.event.starts_at) === want)
     .sort((a, b) => a.event.starts_at.localeCompare(b.event.starts_at));
-  return sign(supabase, rows);
+  return withVotes(supabase, teamId, await sign(supabase, rows));
 }
 
 // Community photos that were removed (kept, so they can be restored).

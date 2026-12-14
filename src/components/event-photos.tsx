@@ -11,9 +11,9 @@ import {
   savePhoto,
   type PhotoChange,
 } from "@/components/photo-tile";
+import { UpvoteButtons, usePhotoUpvotes } from "@/components/photo-upvote";
 
-// An event's photos: add more, tag them, star favourites (used first on
-// graphics), or keep one out of promo.
+// An event's photos: add more, tag and upvote them, or keep one out of promo.
 export function EventPhotos({
   teamId,
   eventId,
@@ -27,6 +27,7 @@ export function EventPhotos({
   const [open, setOpen] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string> | null>(null); // select mode
   const anchor = useRef<string | null>(null); // last photo clicked (shift-click)
+  const up = usePhotoUpvotes(teamId);
 
   function flag(p: EventPhoto, c: PhotoChange) {
     setPhotos((all) => all.map((x) => (x.id === p.id ? { ...x, ...c } : x)));
@@ -72,6 +73,18 @@ export function EventPhotos({
           />
         </span>
       </div>
+      {up.note && (
+        <p className="mb-2 rounded-lg bg-yellow/30 px-3 py-2 text-sm text-navy">
+          {up.note}{" "}
+          <button
+            type="button"
+            onClick={up.clearNote}
+            className="font-medium underline"
+          >
+            OK
+          </button>
+        </p>
+      )}
       {photos.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-stone-300 px-4 py-5 text-center text-sm text-stone-500">
           No photos yet. Add a few from the event: they&apos;re used on your
@@ -87,6 +100,15 @@ export function EventPhotos({
               open={open === p.id}
               onToggle={() => setOpen(open === p.id ? null : p.id)}
               onChange={(c) => flag(p, c)}
+              vote={
+                up.ready && !sel ? (
+                  <UpvoteButtons
+                    v={up.get(p.id)}
+                    left={up.supersLeft(p.year)}
+                    onSet={(next) => up.set(p.id, p.year, next)}
+                  />
+                ) : undefined
+              }
               selected={sel?.has(p.id)}
               onModSelect={() => {
                 anchor.current = p.id;

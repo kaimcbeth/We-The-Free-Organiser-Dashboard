@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { deviceFingerprint } from "@/lib/device-fingerprint";
+import {
+  SUPERS_PER_YEAR,
+  SUPER_ERROR,
+  UpvoteButtons,
+  type VoteState,
+} from "@/components/photo-upvote";
 
 export type VotePhoto = {
   id: string;
@@ -10,17 +17,15 @@ export type VotePhoto = {
   caption: string | null;
   event: string | null;
   date: string;
+  year: number;
   v: string; // changes when the photo's file does (cache key)
-  mine: boolean;
+  mine: VoteState;
 };
 
 export type VoteInfo = {
-  title: string;
-  year: number;
   community: string;
-  open: boolean;
-  closes_at: string | null;
   photos: VotePhoto[];
+  supers_used: Record<string, number>;
 };
 
 const VOTER_KEY = "wtf-photo-voter";
@@ -41,11 +46,13 @@ function voterId() {
 }
 
 const ERRORS: Record<string, string> = {
-  closed: "Voting has closed.",
+  closed:
+    "This voting link has been replaced. Ask an organiser for the new one.",
+  device: "This photo already has a vote from this phone or computer.",
   limit:
     "This photo has had a lot of votes from your internet connection already.",
   slow: "That's a lot of votes in a short time. Try again a bit later.",
-  photo: "That photo isn't in the vote any more.",
+  photo: "That photo isn't in the Photo Hub any more.",
   voter: "Your browser won't let this page remember your votes.",
 };
 
@@ -60,52 +67,6 @@ function when(p: VotePhoto) {
   });
 }
 
-function UpIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M12 4 4.5 12.5H9V20h6v-7.5h4.5L12 4Z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function VoteButton({
-  on,
-  onClick,
-  big = false,
-}: {
-  on: boolean;
-  onClick: () => void;
-  big?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      aria-pressed={on}
-      aria-label={on ? "Take back your upvote" : "Upvote this photo"}
-      className={`flex items-center gap-1.5 rounded-full font-semibold shadow-md transition active:scale-95 ${
-        big ? "px-5 py-2.5 text-base" : "px-3 py-1.5 text-sm"
-      } ${
-        on
-          ? "bg-pink text-navy ring-2 ring-white"
-          : "bg-white/90 text-navy ring-1 ring-stone-300 hover:bg-white"
-      }`}
-    >
-      <UpIcon className={big ? "h-5 w-5" : "h-4 w-4"} />
-      {on ? "Upvoted" : "Upvote"}
-    </button>
-  );
-}
-
 export function PhotoVote({
   token,
   initial,
@@ -115,64 +76,94 @@ export function PhotoVote({
 }) {
   const [info, setInfo] = useState(initial);
   const [voter, setVoter] = useState<string | null>(null);
-  const [mine, setMine] = useState<Set<string>>(new Set());
+  const [fp, setFp] = useState<string | null>(null);
+  const [mine, setMine] = useState<Map<string, VoteState>>(new Map());
+  const [used, setUsed] = useState<Record<string, number>>({});
+  const years = useMemo(
+    () => [...new Set(initial.photos.map((p) => p.year))].sort((a, b) => b - a),
+    [initial.photos],
+  );
+  const [year, setYear] = useState<number | null>(years[0] ?? null);
   const [onlyMine, setOnlyMine] = useState(false);
   const [big, setBig] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [touchX, setTouchX] = useState<number | null>(null);
 
-  // Which photos this browser has already upvoted.
+  // Which photos this browser has already voted for, and this device's
+  // fingerprint (so clearing the browser doesn't give fresh votes; 0317).
   useEffect(() => {
     const id = voterId();
-    const supabase = createClient();
-    supabase
+    deviceFingerprint().then(setFp);
+    createClient()
       .rpc("photo_vote_info", { p_token: token, p_voter: id ?? "" })
       .then(({ data }) => {
         setVoter(id);
         const fresh = data as VoteInfo | null;
         if (!Array.isArray(fresh?.photos)) return;
         setInfo(fresh!);
-        setMine(new Set(fresh.photos.filter((p) => p.mine).map((p) => p.id)));
+        setUsed(fresh.supers_used ?? {});
+        setMine(
+          new Map(
+            fresh.photos.filter((p) => p.mine).map((p) => [p.id, p.mine]),
+          ),
+        );
       });
   }, [token]);
 
   const shown = useMemo(
-    () => (onlyMine ? info.photos.filter((p) => mine.has(p.id)) : info.photos),
-    [info.photos, mine, onlyMine],
+    () =>
+      info.photos.filter((p) =>
+        onlyMine ? mine.has(p.id) : year === null || p.year === year,
+      ),
+    [info.photos, mine, onlyMine, year],
   );
+  const left = (y: number) =>
+    Math.max(0, SUPERS_PER_YEAR - (used[String(y)] ?? 0));
 
-  const toggle = useCallback(
-    async (p: VotePhoto) => {
+  const vote = useCallback(
+    async (p: VotePhoto, next: VoteState) => {
       if (!voter) {
         setNote(ERRORS.voter);
         return;
       }
-      const on = !mine.has(p.id);
-      const flip = (yes: boolean) =>
+      const before = mine.get(p.id) ?? null;
+      if (before === next) return;
+      const y = String(p.year);
+      const d = (next === "super" ? 1 : 0) - (before === "super" ? 1 : 0);
+      if (d > 0 && (used[y] ?? 0) >= SUPERS_PER_YEAR) {
+        setNote(SUPER_ERROR(p.year));
+        return;
+      }
+      const put = (s: VoteState, dd: number) => {
         setMine((m) => {
-          const n = new Set(m);
-          if (yes) n.add(p.id);
+          const n = new Map(m);
+          if (s) n.set(p.id, s);
           else n.delete(p.id);
           return n;
         });
-      flip(on);
+        setUsed((u) => ({ ...u, [y]: Math.max(0, (u[y] ?? 0) + dd) }));
+      };
+      put(next, d);
       setNote(null);
       const { data, error } = await createClient().rpc("cast_photo_vote", {
         p_token: token,
         p_photo_id: p.id,
         p_voter: voter,
-        p_on: on,
+        p_state: next ?? "none",
+        p_fp: fp,
       });
       const res = data as { ok: boolean; error?: string } | null;
       if (error || !res?.ok) {
-        flip(!on);
+        put(before, -d);
         setNote(
-          ERRORS[res?.error ?? ""] ?? "Couldn't save that just now. Try again.",
+          res?.error === "supers"
+            ? SUPER_ERROR(p.year)
+            : (ERRORS[res?.error ?? ""] ??
+                "Couldn't save that just now. Try again."),
         );
-        if (res?.error === "closed") setInfo((i) => ({ ...i, open: false }));
       }
     },
-    [mine, token, voter],
+    [fp, mine, token, used, voter],
   );
 
   // Arrow keys and Esc in the big view.
@@ -189,46 +180,37 @@ export function PhotoVote({
     return () => window.removeEventListener("keydown", key);
   }, [big, shown.length]);
 
-  if (!info.open)
-    return (
-      <>
-        <h1 className="text-3xl font-semibold tracking-tight">{info.title}</h1>
-        <p className="mt-3 text-stone-600">
-          Voting has closed. Thank you to everyone who voted!
-        </p>
-      </>
-    );
-
   const current = big === null ? null : shown[big];
 
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">{info.title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">
+        Vote for our best photos
+      </h1>
       <p className="mt-1 text-stone-600">
-        Upvote your favourite photos from {info.year}. Pick as many as you like;
-        tap a photo to see it bigger.
-        {info.closes_at &&
-          ` Voting closes ${new Date(info.closes_at).toLocaleString("en-AU", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            hour: "numeric",
-            minute: "2-digit",
-          })}.`}
+        Tap the arrow to upvote as many photos as you like. The double arrow is
+        a supervote: it counts as 3, and you get {SUPERS_PER_YEAR} for each
+        year&apos;s photos. Tap a photo to see it bigger.
       </p>
 
-      <div className="sticky top-0 z-10 -mx-4 mt-4 flex items-center gap-2 bg-stone-50/95 px-4 py-2 backdrop-blur">
-        <button
-          type="button"
-          onClick={() => setOnlyMine(false)}
-          className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
-            !onlyMine
-              ? "bg-navy text-white ring-navy"
-              : "bg-white text-navy ring-stone-300"
-          }`}
-        >
-          All {info.photos.length}
-        </button>
+      <div className="sticky top-0 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 bg-stone-50/95 px-4 py-2 backdrop-blur">
+        {years.map((y) => (
+          <button
+            key={y}
+            type="button"
+            onClick={() => {
+              setOnlyMine(false);
+              setYear(y);
+            }}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
+              !onlyMine && year === y
+                ? "bg-navy text-white ring-navy"
+                : "bg-white text-navy ring-stone-300"
+            }`}
+          >
+            {y}
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => setOnlyMine(true)}
@@ -238,8 +220,13 @@ export function PhotoVote({
               : "bg-white text-navy ring-stone-300"
           }`}
         >
-          My upvotes {mine.size}
+          My votes {mine.size}
         </button>
+        {!onlyMine && year !== null && (
+          <span className="text-xs text-stone-500">
+            Supervotes left for {year}: {left(year)} of {SUPERS_PER_YEAR}
+          </span>
+        )}
         {note && (
           <span className="ml-auto text-sm font-medium text-pink-ink">
             {note}
@@ -250,8 +237,8 @@ export function PhotoVote({
       {shown.length === 0 ? (
         <p className="mt-6 text-stone-500">
           {onlyMine
-            ? "You haven't upvoted any photos yet."
-            : "No photos in this vote yet."}
+            ? "You haven't voted for any photos yet."
+            : "No photos here yet."}
         </p>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -263,7 +250,11 @@ export function PhotoVote({
               onClick={() => setBig(i)}
               onKeyDown={(e) => e.key === "Enter" && setBig(i)}
               className={`group relative aspect-square cursor-zoom-in overflow-hidden rounded-xl bg-stone-200 ${
-                mine.has(p.id) ? "ring-4 ring-pink" : ""
+                mine.get(p.id) === "super"
+                  ? "ring-4 ring-yellow"
+                  : mine.has(p.id)
+                    ? "ring-4 ring-pink"
+                    : ""
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- cached by the vote's own image route */}
@@ -273,8 +264,21 @@ export function PhotoVote({
                 loading="lazy"
                 className="h-full w-full object-cover transition group-hover:scale-[1.02]"
               />
-              <div className="absolute bottom-2 right-2">
-                <VoteButton on={mine.has(p.id)} onClick={() => toggle(p)} />
+              <div
+                className="absolute bottom-2 right-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <UpvoteButtons
+                  v={{
+                    votes: 0,
+                    ups: 0,
+                    supers: 0,
+                    mine: mine.get(p.id) ?? null,
+                  }}
+                  left={left(p.year)}
+                  onSet={(next) => vote(p, next)}
+                  showCount={false}
+                />
               </div>
             </div>
           ))}
@@ -361,10 +365,17 @@ export function PhotoVote({
                 {current.caption ? ` · ${current.caption}` : ""}
               </p>
             </div>
-            <VoteButton
-              big
-              on={mine.has(current.id)}
-              onClick={() => toggle(current)}
+            <UpvoteButtons
+              v={{
+                votes: 0,
+                ups: 0,
+                supers: 0,
+                mine: mine.get(current.id) ?? null,
+              }}
+              left={left(current.year)}
+              onSet={(next) => vote(current, next)}
+              showCount={false}
+              large
             />
           </div>
         </div>
