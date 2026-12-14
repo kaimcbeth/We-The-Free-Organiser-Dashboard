@@ -9,7 +9,7 @@ import {
 import { PinToggle } from "@/components/nav-pins-context";
 
 import { fillThumbs } from "@/lib/photo-thumbs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MonthScroller } from "@/components/month-scroller";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -102,6 +102,11 @@ function splitByEvent(list: EventPhoto[], on: boolean) {
 // Anchor for a month heading, used by the side scroller.
 function monthId(label: string) {
   return `ph-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+}
+
+// Anchor for one day/event run inside a month.
+function runId(month: string, key: string) {
+  return `${monthId(month)}-${key}`;
 }
 
 function when(p: EventPhoto) {
@@ -391,19 +396,26 @@ export function CommunityPhotos({
   const shown = groups.filter((g) => !isFolded(g.label)).flatMap((g) => g.list);
   const allFolded =
     groups.length > 0 && groups.every((g) => folded.has(g.label));
+  // Months and their events for the side scroller (Kai, 14 Dec 2026: "Want
+  // months and events on the sidebar as well").
   const monthsKey = dupSets
     ? ""
-    : groups.map((g) => `${g.label}\t${g.list.length}`).join("\n");
-  const scrollMonths = useMemo(
-    () =>
-      monthsKey
-        ? monthsKey.split("\n").map((line) => {
-            const [label, count] = line.split("\t");
-            return { label, count: Number(count), id: monthId(label) };
-          })
-        : [],
-    [monthsKey],
-  );
+    : JSON.stringify(
+        groups.map((g) => ({
+          label: g.label,
+          count: g.list.length,
+          id: monthId(g.label),
+          events: isFolded(g.label)
+            ? []
+            : splitByEvent(g.list, true)
+                .filter((d) => d.label)
+                .map((d) => ({
+                  label: d.label as string,
+                  count: d.list.length,
+                  id: runId(g.label, d.key),
+                })),
+        })),
+      );
 
   return (
     <section id="photos" className={standalone ? "mt-2 sm:pr-6" : "mt-6"}>
@@ -678,9 +690,7 @@ export function CommunityPhotos({
             )}
             <PhotoSizeSlider size={size} setSize={setSize} />
           </div>
-          {standalone && (
-            <MonthScroller months={scrollMonths} container={gridEl} />
-          )}
+          {standalone && <MonthScroller data={monthsKey} container={gridEl} />}
           <div ref={setGridEl}>
             {groups.map((g) => (
               <div key={g.label} id={monthId(g.label)} className="mt-4">
@@ -712,6 +722,7 @@ export function CommunityPhotos({
                   splitByEvent(g.list, !dupSets).map((d) => (
                     <div
                       key={d.key}
+                      id={d.label ? runId(g.label, d.key) : undefined}
                       className={d.label ? "mt-3 first:mt-0" : ""}
                     >
                       {d.label && (

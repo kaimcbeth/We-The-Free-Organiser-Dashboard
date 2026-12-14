@@ -65,7 +65,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
-        text: "The Photo Hub is now its own 🖼️ card in Resources instead of sitting under all the cards, so it opens on a page of its own. A scroller down the right-hand side shows the years: drag it or tap it to jump straight to any month.",
+        text: "The Photo Hub is now its own 🖼️ card in Resources instead of sitting under all the cards, so it opens on a page of its own. A scroller down the right-hand side shows the years and months, with a dot for each event: drag it or tap it to jump straight to any month or event. Each month is split up by day and event.",
       },
     ],
   },
