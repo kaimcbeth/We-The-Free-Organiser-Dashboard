@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "Photo Hub has its own page",
+    changes: [
+      {
+        level: "organiser",
+        text: "The Photo Hub is now its own 🖼️ card in Resources instead of sitting under all the cards, so it opens on a page of its own. A scroller down the right-hand side shows the years: drag it or tap it to jump straight to any month.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Movie Challenge carousels end with the numbers",
     changes: [
       {
