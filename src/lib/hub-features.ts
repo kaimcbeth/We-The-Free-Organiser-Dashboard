@@ -464,6 +464,16 @@ export const HUB_FEATURES: HubFeature[] = [
     metrics: ["photos"],
   },
   {
+    key: "photo_vote",
+    icon: "🏆",
+    name: "Best photos vote",
+    area: "Photos",
+    who: "Organisers; anyone with the link votes",
+    about:
+      "A public link where anyone can upvote the year's Photo Hub photos (one vote per photo per browser), with a most-upvoted-first view for organisers.",
+    paths: [/^\/resources\/photo-vote/, /^\/vote\//],
+  },
+  {
     key: "photo_drop",
     icon: "📷",
     name: "Upload link and QR code",

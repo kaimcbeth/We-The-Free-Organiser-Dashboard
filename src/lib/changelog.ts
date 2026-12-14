@@ -47,6 +47,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-14",
+    title: "Best photos of the year vote",
+    changes: [
+      {
+        level: "organiser",
+        text: "Run a best photos of the year vote: start it from Best photos vote (Resources → Photo Hub), share the link or QR code, and anyone can upvote their favourite photos from the year without an account. You see every photo with the most upvoted at the top, and can leave any photo out or set a closing time.",
+      },
+      {
+        level: "god",
+        text: "0316 photo_votes / photo_vote_ballots / photo_vote_excluded / photo_vote_hits. One vote per photo per browser (random id in localStorage), max 15 per photo per IP and 600 changes an hour per IP. Images go through /vote/<token>/photo/<id> with s-maxage 30 days so Vercel's edge serves repeats, not Supabase.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Photo Hub has its own page",
     changes: [
       {

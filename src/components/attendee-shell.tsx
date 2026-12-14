@@ -7,15 +7,19 @@ export function AttendeeShell({
   children,
   right,
   community,
+  wide = false,
 }: {
   children: React.ReactNode;
   right?: React.ReactNode;
   community?: string | null;
+  wide?: boolean; // a wider page (photo grids)
 }) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="bg-navy text-white">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
+        <div
+          className={`mx-auto flex items-center justify-between px-4 py-3 ${wide ? "max-w-5xl" : "max-w-lg"}`}
+        >
           {community !== undefined ? (
             <span className="flex min-w-0 items-center gap-2.5 leading-tight">
               {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
@@ -47,7 +51,9 @@ export function AttendeeShell({
           {right}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-16 pt-8">
+      <main
+        className={`mx-auto w-full flex-1 px-4 pb-16 pt-8 ${wide ? "max-w-5xl" : "max-w-lg"}`}
+      >
         {children}
       </main>
     </div>
