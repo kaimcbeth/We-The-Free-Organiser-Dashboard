@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-21",
+    title: "Christmas lunch and Christmas BBQ graphics",
+    changes: [
+      {
+        level: "organiser",
+        text: "Two new graphic styles for Christmas. Candlelight is a Christmas lunch indoors: a candlelit dining room with a garland and fairy lights, your photo in a gold frame on the wall (or a wreath with no photo), and the lunch table along the bottom. Backyard is a sunny Christmas BBQ: bunting, sun rays, your photo pegged to a string line (or a kettle BBQ with no photo), and vegan snags, corn and veg skewers on the hotplate. Both come as a post, story and event cover, with a landscape photo, portrait photo or no photo, in all four colours, and every word can be changed. Christmas lunches and Christmas BBQs open on them by themselves.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-21",
     title: "Restarting chats is one short line",
     changes: [
       {

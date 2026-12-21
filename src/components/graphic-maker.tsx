@@ -44,6 +44,18 @@ import {
   parkFields,
 } from "@/components/graphic-park";
 import {
+  drawLunch,
+  isChristmasLunch,
+  loadLunchFonts,
+  lunchFields,
+} from "@/components/graphic-lunch";
+import {
+  bbqFields,
+  drawBbq,
+  isChristmasBbq,
+  loadBbqFonts,
+} from "@/components/graphic-bbq";
+import {
   cover,
   drawPoster,
   frameOf,
@@ -117,6 +129,8 @@ type Style =
   | "synthphoto"
   | "christmas"
   | "park"
+  | "lunch"
+  | "bbq"
   | "retro";
 // Names in a dropdown (Kai, 2 Dec 2026: "so many templates now … a dropdown
 // list and give them names instead of the numbers"; on 5 Nov the chip names
@@ -132,6 +146,8 @@ const STYLES: Record<Style, string> = {
   synthphoto: "Midnight Drive", // merged into synthwave (Kai, 2 Dec 2026); not offered
   christmas: "Tinsel", // red and cream Christmas party
   park: "Golden Hour", // evening picnic, festoon lights
+  lunch: "Candlelight", // Christmas lunch indoors (Kai, 21 Dec 2026)
+  bbq: "Backyard", // Christmas BBQ outside (Kai, 21 Dec 2026)
 };
 // Dropdown order: one list (Kai, 2 Dec 2026: no Everyday / Seasonal groups;
 // Ember dropped the same day: "Scrap ember style outright").
@@ -144,6 +160,8 @@ const STYLE_ORDER: Style[] = [
   "stripes",
   "synthwave",
   "christmas",
+  "lunch",
+  "bbq",
   "park",
 ];
 // Every style comes in the four brand colours (Kai, 2 Dec 2026); each starts
@@ -159,6 +177,8 @@ const STYLE_COLOURS: Record<Style, Colours> = {
   synthphoto: "pink",
   christmas: "pink",
   park: "navy",
+  lunch: "navy",
+  bbq: "cyan",
 };
 
 function lines(ctx: CanvasRenderingContext2D, text: string, max: number) {
@@ -533,11 +553,15 @@ export function GraphicMaker({
   const [style, setStyle] = useState<Style>(() =>
     isNewYear(event.title)
       ? "synthwave"
-      : isChristmas(event.title)
-        ? "christmas"
-        : isPark(event.title)
-          ? "park"
-          : "classic",
+      : isChristmasBbq(event.title)
+        ? "bbq"
+        : isChristmasLunch(event.title)
+          ? "lunch"
+          : isChristmas(event.title)
+            ? "christmas"
+            : isPark(event.title)
+              ? "park"
+              : "classic",
   );
   const [picked, setPicked] = useState<Colours | null>(null);
   const colours = picked ?? STYLE_COLOURS[style];
@@ -650,9 +674,13 @@ export function GraphicMaker({
               ? loadChristmasFonts()
               : style === "park"
                 ? loadParkFonts()
-                : style === "retro"
-                  ? loadRetroFonts()
-                  : loadPhotoStyleFonts();
+                : style === "lunch"
+                  ? loadLunchFonts()
+                  : style === "bbq"
+                    ? loadBbqFonts()
+                    : style === "retro"
+                      ? loadRetroFonts()
+                      : loadPhotoStyleFonts();
     load.then(() => live && setFonts((n) => n + 1));
     if (!mark)
       loadImage("/brand/wtf-mark.png")
@@ -695,9 +723,13 @@ export function GraphicMaker({
                   ? christmasFields(event, tz, recap, handle)
                   : style === "park"
                     ? parkFields(event, tz, recap, handle)
-                    : style === "retro"
-                      ? retroFields(event, tz, recap, handle)
-                      : detailsFields(event, tz, recap, handle),
+                    : style === "lunch"
+                      ? lunchFields(event, tz, recap, handle)
+                      : style === "bbq"
+                        ? bbqFields(event, tz, recap, handle)
+                        : style === "retro"
+                          ? retroFields(event, tz, recap, handle)
+                          : detailsFields(event, tz, recap, handle),
     [style, event, tz, template, recap, handle],
   );
   const texts = useMemo(
@@ -725,6 +757,10 @@ export function GraphicMaker({
       drawRetro(canvas.current, { ...common, look: colours });
     } else if (style === "park") {
       drawPark(canvas.current, common);
+    } else if (style === "lunch") {
+      drawLunch(canvas.current, common);
+    } else if (style === "bbq") {
+      drawBbq(canvas.current, common);
     } else if (style === "synthwave" || style === "synthphoto") {
       drawSynthwave(canvas.current, common);
     } else if (style === "stripes") {
@@ -1215,6 +1251,8 @@ export function GraphicMaker({
                 style === "synthphoto" ||
                 style === "christmas" ||
                 style === "park" ||
+                style === "lunch" ||
+                style === "bbq" ||
                 style === "retro") &&
                 !handle &&
                 event.teamId && (

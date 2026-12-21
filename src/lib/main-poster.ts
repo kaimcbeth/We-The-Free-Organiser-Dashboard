@@ -1,6 +1,7 @@
 // An event's main promo poster (Kai, 26 Nov 2026: "Always put the main promo
 // poster at the end of the carousel"). The same style the graphic maker
-// opens on for that event: synthwave for New Year's Eve, Christmas,
+// opens on for that event: synthwave for New Year's Eve, Backyard for a
+// Christmas BBQ, Candlelight for a Christmas lunch indoors, Christmas,
 // dinner in the park, else Paperback (yellow; was the "Coming soon"
 // Ember poster until Kai scrapped it, 2 Dec 2026). No photo, so it can be
 // drawn straight away; post size (1080×1350).
@@ -24,32 +25,52 @@ import {
   parkFields,
 } from "@/components/graphic-park";
 import {
+  drawLunch,
+  isChristmasLunch,
+  loadLunchFonts,
+  lunchFields,
+} from "@/components/graphic-lunch";
+import {
+  bbqFields,
+  drawBbq,
+  isChristmasBbq,
+  loadBbqFonts,
+} from "@/components/graphic-bbq";
+import {
   drawRetro,
   loadRetroFonts,
   retroFields,
 } from "@/components/graphic-retro";
 
-type Kind = "synthwave" | "christmas" | "park" | "retro";
+type Kind = "synthwave" | "bbq" | "lunch" | "christmas" | "park" | "retro";
 
 const kindOf = (title: string): Kind =>
   isNewYear(title)
     ? "synthwave"
-    : isChristmas(title)
-      ? "christmas"
-      : isPark(title)
-        ? "park"
-        : "retro";
+    : isChristmasBbq(title)
+      ? "bbq"
+      : isChristmasLunch(title)
+        ? "lunch"
+        : isChristmas(title)
+          ? "christmas"
+          : isPark(title)
+            ? "park"
+            : "retro";
 
 export function loadMainPosterFonts(title: string) {
   const k = kindOf(title);
   return (
     k === "synthwave"
       ? loadSynthwaveFonts()
-      : k === "christmas"
-        ? loadChristmasFonts()
-        : k === "park"
-          ? loadParkFonts()
-          : loadRetroFonts()
+      : k === "bbq"
+        ? loadBbqFonts()
+        : k === "lunch"
+          ? loadLunchFonts()
+          : k === "christmas"
+            ? loadChristmasFonts()
+            : k === "park"
+              ? loadParkFonts()
+              : loadRetroFonts()
   ) as Promise<void> | null;
 }
 
@@ -73,6 +94,24 @@ export function drawMainPoster(
       t: texts(synthwaveFields(e, tz, false, handle)),
       mark,
       photo: null,
+    });
+  else if (k === "bbq")
+    drawBbq(canvas, {
+      w,
+      h,
+      t: texts(bbqFields(e, tz, false, handle)),
+      mark,
+      photo: null,
+      shape: "none",
+    });
+  else if (k === "lunch")
+    drawLunch(canvas, {
+      w,
+      h,
+      t: texts(lunchFields(e, tz, false, handle)),
+      mark,
+      photo: null,
+      shape: "none",
     });
   else if (k === "christmas")
     drawChristmas(canvas, {
