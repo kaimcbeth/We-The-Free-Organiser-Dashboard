@@ -51,7 +51,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
-        text: "Two new graphic styles for Christmas. Candlelight is a Christmas lunch indoors: a candlelit dining room with a garland and fairy lights, your photo in a gold frame on the wall (or a wreath with no photo), and the lunch table along the bottom. Backyard is a sunny Christmas BBQ: bunting, sun rays, your photo pegged to a string line (or a kettle BBQ with no photo), and vegan snags, corn and veg skewers on the hotplate. Both come as a post, story and event cover, with a landscape photo, portrait photo or no photo, in all four colours, and every word can be changed. Christmas lunches and Christmas BBQs open on them by themselves.",
+        text: "Two new graphic styles for Christmas. Candlelight is a Christmas lunch indoors: a candlelit dining room with a garland and fairy lights, your photo in a gold frame on the wall (or, with no photo, friends in paper crowns round the table, raising a glass), and the lunch table along the bottom. Backyard is a sunny Christmas BBQ: bunting, sun rays, your photo pegged to a string line (or a kettle BBQ with no photo), and vegan snags, corn and veg skewers on the hotplate. Both come as a post, story and event cover, with a landscape photo, portrait photo or no photo, in all four colours, and every word can be changed. Christmas lunches and Christmas BBQs open on them by themselves.",
       },
     ],
   },

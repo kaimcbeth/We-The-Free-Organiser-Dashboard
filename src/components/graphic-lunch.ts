@@ -6,7 +6,7 @@ import { noteBrand } from "./logo-badge";
 // garland with warm fairy lights and baubles swagged across the top, a
 // serif heading with a script word, the date and time on a ribbon, the
 // photo in a gold picture frame hung on the wall (or, with no photo, a
-// wreath), and the lunch table along the bottom: tablecloth, runner,
+// friends in paper crowns round a table), and the lunch table along the bottom: tablecloth, runner,
 // plates, glasses, crackers and candles. No snow (it's summer for most of
 // our communities).
 
@@ -552,68 +552,471 @@ function frame(
   bow(ctx, x + 18 * u, y + 18 * u, 22 * u, L.RIBBON === NAVY ? PINK : L.RIBBON);
 }
 
-// With no photo: a wreath on the wall.
-function wreath(
+// With no photo: friends in paper crowns round the lunch table, fitted
+// into the box (bx, by, bw, bh).
+type Diner = {
+  skin: string;
+  hair: string;
+  top: string;
+  crown: string;
+  style: "short" | "long" | "bun" | "curly";
+  back?: boolean;
+  raise?: -1 | 1;
+  rounded?: boolean; // round the bottom of the jumper
+};
+
+function wineGlass(
   ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  u: number,
+  x: number,
+  y: number,
+  g: number,
+  drink: string,
 ) {
-  const rnd = seeded(11);
-  // Ribbon it hangs from.
-  ctx.fillStyle = L.RIBBON === NAVY ? PINK : L.RIBBON;
-  ctx.fillRect(cx - 12 * u, cy - r * 1.55, 24 * u, r * 0.6);
-  // Warm glow behind.
-  const glow = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 1.6);
-  glow.addColorStop(0, "rgba(255,210,110,0.28)");
-  glow.addColorStop(1, "rgba(255,210,110,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(cx - r * 1.6, cy - r * 1.6, r * 3.2, r * 3.2);
-  // Shadow.
-  ctx.save();
-  ctx.globalAlpha = 0.25;
-  ctx.strokeStyle = "#000";
-  ctx.lineWidth = r * 0.42;
+  // Bowl.
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
   ctx.beginPath();
-  ctx.arc(cx, cy + 16 * u, r, 0, Math.PI * 2);
+  ctx.moveTo(x - g * 0.5, y - g * 0.55);
+  ctx.lineTo(x + g * 0.5, y - g * 0.55);
+  ctx.quadraticCurveTo(x + g * 0.5, y + g * 0.35, x, y + g * 0.38);
+  ctx.quadraticCurveTo(x - g * 0.5, y + g * 0.35, x - g * 0.5, y - g * 0.55);
+  ctx.fill();
+  ctx.fillStyle = drink;
+  ctx.beginPath();
+  ctx.moveTo(x - g * 0.46, y - g * 0.1);
+  ctx.lineTo(x + g * 0.46, y - g * 0.1);
+  ctx.quadraticCurveTo(x + g * 0.46, y + g * 0.32, x, y + g * 0.34);
+  ctx.quadraticCurveTo(x - g * 0.46, y + g * 0.32, x - g * 0.46, y - g * 0.1);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = g * 0.07;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y + g * 0.38);
+  ctx.lineTo(x, y + g * 0.85);
+  ctx.moveTo(x - g * 0.25, y + g * 0.88);
+  ctx.lineTo(x + g * 0.25, y + g * 0.88);
   ctx.stroke();
-  ctx.restore();
-  for (const ring of [-0.12, 0, 0.12]) {
-    const pts: { x: number; y: number }[] = [];
-    const rr = r * (1 + ring);
-    const n = Math.round((Math.PI * 2 * rr) / (8 * u));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+}
+
+function diner(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  yS: number, // top of the shoulders
+  s: number, // half the shoulder width
+  bottom: number,
+  p: Diner,
+) {
+  const hr = s * 0.64;
+  const hy = yS - 0.16 * s - hr;
+  // Long hair falls behind the shoulders.
+  ctx.fillStyle = p.hair;
+  if (p.style === "long") {
+    ctx.beginPath();
+    ctx.roundRect(
+      x - hr * 1.12,
+      hy - hr * 0.4,
+      hr * 2.24,
+      yS + 0.7 * s - (hy - hr * 0.4),
+      hr * 0.9,
+    );
+    ctx.fill();
+  }
+  // Christmas jumper.
+  ctx.fillStyle = p.top;
+  ctx.beginPath();
+  ctx.roundRect(x - s, yS, 2 * s, bottom - yS, [
+    s * 0.75,
+    s * 0.75,
+    p.rounded ? s * 0.4 : 0,
+    p.rounded ? s * 0.4 : 0,
+  ]);
+  ctx.fill();
+  if (!p.back) {
+    const zy = yS + 0.62 * s;
+    const z = s * 0.2;
+    ctx.fillStyle = "rgba(255,244,224,0.92)";
+    ctx.beginPath();
+    for (let zx = x - s * 0.9; zx < x + s * 0.9 - z / 2; zx += z) {
+      ctx.moveTo(zx, zy);
+      ctx.lineTo(zx + z / 2, zy - z * 0.7);
+      ctx.lineTo(zx + z, zy);
     }
-    pine(ctx, pts, r * 0.22, rnd);
+    ctx.fill();
+    for (let dx = -0.6; dx <= 0.61; dx += 0.3) {
+      ctx.beginPath();
+      ctx.arc(x + dx * s, zy + s * 0.22, s * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Neck.
+    ctx.fillStyle = p.skin;
+    ctx.fillRect(x - hr * 0.28, hy + hr * 0.5, hr * 0.56, yS - hy - hr * 0.3);
+    ctx.fillStyle = "rgba(0,0,0,0.12)";
+    ctx.beginPath();
+    ctx.ellipse(x, yS + s * 0.04, hr * 0.42, s * 0.12, 0, 0, Math.PI);
+    ctx.fill();
   }
-  // Lights, baubles and berries round it.
-  for (let k = 0; k < 18; k++) {
-    const a = (k / 18) * Math.PI * 2 + 0.1;
-    const rr = r * (k % 2 ? 1.1 : 0.9);
-    glowDot(
-      ctx,
-      cx + Math.cos(a) * rr,
-      cy + Math.sin(a) * rr,
-      5 * u,
-      "#fff2c4",
-      "rgba(255,210,110,0.5)",
+  if (p.back) {
+    // Seen from behind: ears, then the back of the head.
+    ctx.fillStyle = p.skin;
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(x + d * hr * 0.98, hy + hr * 0.1, hr * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = p.hair;
+    ctx.beginPath();
+    ctx.arc(x, hy, hr * 1.02, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = p.hair;
+    ctx.beginPath();
+    ctx.arc(x, hy - hr * 0.06, hr * 1.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.skin;
+    ctx.beginPath();
+    ctx.ellipse(x, hy + hr * 0.12, hr * 0.88, hr * 0.86, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Fringe.
+    ctx.fillStyle = p.hair;
+    ctx.beginPath();
+    ctx.ellipse(
+      x + hr * 0.12,
+      hy - hr * 0.5,
+      hr * 0.96,
+      hr * 0.45,
+      -0.12,
+      0,
+      Math.PI * 2,
     );
+    ctx.fill();
   }
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2 - Math.PI / 2 + 0.45;
-    bauble(
+  ctx.fillStyle = p.hair;
+  if (p.style === "bun") {
+    ctx.beginPath();
+    ctx.arc(x, hy - hr * 1.1, hr * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (p.style === "curly")
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI * (0.95 + (k / 8) * 1.1);
+      ctx.beginPath();
+      ctx.arc(
+        x + Math.cos(a) * hr * 1.02,
+        hy - hr * 0.06 + Math.sin(a) * hr * 1.02,
+        hr * 0.3,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  if (p.style === "long" && p.back) {
+    ctx.beginPath();
+    ctx.roundRect(x - hr * 1.02, hy, hr * 2.04, hr * 1.7, [
+      0,
+      0,
+      hr * 0.8,
+      hr * 0.8,
+    ]);
+    ctx.fill();
+  }
+  if (!p.back) {
+    // Happy closed eyes, a smile, rosy cheeks.
+    ctx.strokeStyle = "#2a1a12";
+    ctx.lineWidth = hr * 0.1;
+    ctx.lineCap = "round";
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(
+        x + d * hr * 0.34,
+        hy + hr * 0.16,
+        hr * 0.14,
+        Math.PI * 1.1,
+        Math.PI * 1.9,
+      );
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(x, hy + hr * 0.36, hr * 0.26, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,90,120,0.35)";
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(x + d * hr * 0.55, hy + hr * 0.42, hr * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Paper crown from a cracker.
+  const cw = hr * 1.5;
+  const ch = hr * 0.52;
+  const cb = hy - hr * 0.62;
+  ctx.fillStyle = p.crown;
+  ctx.beginPath();
+  ctx.moveTo(x - cw / 2, cb);
+  ctx.lineTo(x - cw / 2, cb - ch);
+  for (let k = 1; k <= 6; k++)
+    ctx.lineTo(x - cw / 2 + (k * cw) / 6, k % 2 ? cb - ch * 0.4 : cb - ch);
+  ctx.lineTo(x + cw / 2, cb);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.fillRect(x - cw / 2, cb - ch * 0.28, cw, ch * 0.28);
+  // A glass raised for a toast.
+  if (p.raise) {
+    const d = p.raise;
+    const hx = x + d * s * 1.2;
+    const hhy = yS - s * 1.05;
+    ctx.strokeStyle = p.top;
+    ctx.lineWidth = s * 0.42;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x + d * s * 0.7, yS + s * 0.4);
+    ctx.lineTo(hx, hhy + s * 0.2);
+    ctx.stroke();
+    wineGlass(ctx, hx + d * s * 0.05, hhy - s * 0.42, s * 0.62, "#c2304a");
+    ctx.fillStyle = p.skin;
+    ctx.beginPath();
+    ctx.arc(hx, hhy + s * 0.02, s * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function feast(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+) {
+  // The scene is about 0.88 wide by 0.47 tall (in scene widths): fit it.
+  const w = Math.min(bw / 0.88, bh / 0.47);
+  const cx = bx + bw / 2;
+  const ty = by + (bh - 0.47 * w) / 2 + 0.27 * w;
+  const rx = w * 0.36;
+  const ry = w * 0.1;
+  const glow = ctx.createRadialGradient(cx, ty - ry, 0, cx, ty - ry, w * 0.5);
+  glow.addColorStop(
+    0,
+    L.dark ? "rgba(255,196,110,0.32)" : "rgba(255,255,255,0.4)",
+  );
+  glow.addColorStop(1, "rgba(255,196,110,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - w * 0.5, ty - ry - w * 0.5, w, w);
+
+  const s = w * 0.058;
+  const backY = ty - ry - s * 0.95;
+  const SKIN = [
+    "#f3cfb1",
+    "#c68658",
+    "#8d5a3b",
+    "#e8b48c",
+    "#5e3a24",
+    "#f6d9c2",
+    "#a86c45",
+    "#d9a07a",
+  ];
+  const HAIR = [
+    "#2a1a12",
+    "#e3b04b",
+    "#1a1a1a",
+    "#a8452b",
+    "#6b3e1f",
+    "#1a1a1a",
+    "#d8d2c4",
+    "#3b2618",
+  ];
+  const TOPS = [
+    "#d8424a",
+    "#2f7049",
+    PINK,
+    "#1d9aa0",
+    "#d8424a",
+    "#e0a31a",
+    "#2f7049",
+    "#7a4fd6",
+  ];
+  const CROWNS = [YELLOW, PINK, CYAN, "#7ee08a"];
+  const STYLES: Diner["style"][] = [
+    "short",
+    "long",
+    "curly",
+    "bun",
+    "short",
+    "long",
+    "short",
+    "curly",
+  ];
+  const who = (i: number, extra: Partial<Diner> = {}): Diner => ({
+    skin: SKIN[i],
+    hair: HAIR[i],
+    top: TOPS[i],
+    crown: CROWNS[i % CROWNS.length],
+    style: STYLES[i],
+    ...extra,
+  });
+
+  // Ends of the table, then the back row.
+  diner(
+    ctx,
+    cx - rx * 0.98,
+    ty - ry * 0.55 - s * 0.9,
+    s * 1.05,
+    ty + ry * 0.55,
+    who(6, { rounded: true }),
+  );
+  diner(
+    ctx,
+    cx + rx * 0.98,
+    ty - ry * 0.55 - s * 0.9,
+    s * 1.05,
+    ty + ry * 0.55,
+    who(7, { rounded: true }),
+  );
+  const backs = [-0.72, -0.25, 0.25, 0.72];
+  backs.forEach((f, i) =>
+    diner(
       ctx,
-      cx + Math.cos(a) * r,
-      cy + Math.sin(a) * r,
-      r * 0.1,
-      BAUBLES[k % BAUBLES.length],
-      u,
+      cx + f * rx,
+      backY,
+      s,
+      ty,
+      who(i, i === 1 ? { raise: 1 } : i === 2 ? { raise: -1 } : {}),
+    ),
+  );
+  // Clink.
+  ctx.strokeStyle = "rgba(255,240,180,0.9)";
+  ctx.lineWidth = w * 0.003;
+  for (const a of [-2.3, -1.57, -0.84]) {
+    ctx.beginPath();
+    ctx.moveTo(
+      cx + Math.cos(a) * s * 0.55,
+      backY - s * 1.6 + Math.sin(a) * s * 0.55,
     );
+    ctx.lineTo(
+      cx + Math.cos(a) * s * 0.9,
+      backY - s * 1.6 + Math.sin(a) * s * 0.9,
+    );
+    ctx.stroke();
   }
-  bow(ctx, cx, cy + r * 0.98, r * 0.28, L.RIBBON === NAVY ? PINK : L.RIBBON);
+
+  // The table: shadow, cloth with its drop, runner.
+  const drop = ry * 0.32;
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(cx, ty + drop + ry * 0.4, rx * 1.05, ry * 0.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e6d3b3";
+  ctx.beginPath();
+  ctx.ellipse(cx, ty + drop, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(cx - rx, ty, rx * 2, drop);
+  ctx.fillStyle = CREAM;
+  ctx.beginPath();
+  ctx.ellipse(cx, ty, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(216,66,74,0.85)";
+  ctx.beginPath();
+  ctx.ellipse(cx, ty, rx * 0.9, ry * 0.26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Plates in front of each seat.
+  const plate = (px: number, py: number, k: number) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(px, py, s * 0.62, s * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(201,150,42,0.7)";
+    ctx.lineWidth = s * 0.04;
+    ctx.beginPath();
+    ctx.ellipse(px, py, s * 0.46, s * 0.14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const food = ["#3e8a59", "#f08a24", "#c2304a", "#e0a31a"];
+    for (let j = 0; j < 4; j++) {
+      ctx.fillStyle = food[(j + k) % 4];
+      ctx.beginPath();
+      ctx.ellipse(
+        px + (j - 1.5) * s * 0.18,
+        py - s * 0.02 * (j % 2),
+        s * 0.1,
+        s * 0.06,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  };
+  backs.forEach((f, i) => plate(cx + f * rx, ty - ry * 0.52, i));
+  plate(cx - rx * 0.78, ty + ry * 0.05, 1);
+  plate(cx + rx * 0.78, ty + ry * 0.05, 2);
+  // Hands on the table.
+  ctx.fillStyle = SKIN[0];
+  backs.forEach((f, i) => {
+    ctx.fillStyle = SKIN[i];
+    for (const d of i === 1 ? [-1] : i === 2 ? [1] : [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + f * rx + d * s * 0.72,
+        ty - ry * 0.62,
+        s * 0.17,
+        s * 0.11,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  });
+  // Roast veg platter, salad bowl, candles in the middle.
+  ctx.fillStyle = "#b07a3a";
+  ctx.beginPath();
+  ctx.ellipse(cx, ty + ry * 0.05, s * 1.25, s * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.ellipse(cx, ty, s * 1.15, s * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const veg = ["#f08a24", "#e0a31a", "#3e8a59", "#c2304a", "#8a4b2a"];
+  for (let j = 0; j < 14; j++) {
+    ctx.fillStyle = veg[j % veg.length];
+    const a = j * 2.4;
+    const rr = (j % 4) / 4;
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + Math.cos(a) * s * 0.8 * rr,
+      ty - s * 0.04 + Math.sin(a) * s * 0.18 * rr,
+      s * 0.14,
+      s * 0.09,
+      a,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  for (const d of [-1, 1]) {
+    const bx = cx + d * s * 2.2;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(bx, ty + ry * 0.1, s * 0.5, s * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3e8a59";
+    ctx.beginPath();
+    ctx.ellipse(bx, ty + ry * 0.05, s * 0.42, s * 0.2, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#c2304a";
+    ctx.beginPath();
+    ctx.arc(bx + s * 0.12, ty + ry * 0.0 - s * 0.08, s * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    // Candle.
+    const kx = cx + d * s * 1.35;
+    const ky = ty - ry * 0.25;
+    ctx.fillStyle = CREAM;
+    ctx.fillRect(kx - s * 0.09, ky - s * 0.9, s * 0.18, s * 0.9);
+    ctx.fillStyle = "#c9962a";
+    ctx.beginPath();
+    ctx.ellipse(kx, ky, s * 0.22, s * 0.07, 0, 0, Math.PI * 2);
+    ctx.fill();
+    glowDot(ctx, kx, ky - s * 1.02, s * 0.1, "#fff2c4", "rgba(255,200,90,0.8)");
+  }
 }
 
 function candle(
@@ -1139,7 +1542,7 @@ export function drawLunch(canvas: HTMLCanvasElement, o: Options) {
       box ? colours : null,
     );
   } else {
-    const r = Math.max(60 * u, Math.min(roomW * 0.3, roomH * 0.34));
-    wreath(ctx, mcx, mcy + r * 0.22, r, u);
+    // No photo: friends in paper crowns round the table.
+    feast(ctx, mx0, my0 - 20 * u, roomW, roomH + 20 * u);
   }
 }
