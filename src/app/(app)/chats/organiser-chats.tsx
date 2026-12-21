@@ -90,6 +90,11 @@ const REMOVE_LINE: Record<Os, string> = {
   mac: `curl -fsSL ${HUB_URL}/beeper/install.sh | bash -s uninstall`,
   windows: `$env:WTF_LINK='uninstall'; irm ${HUB_URL}/beeper/install.ps1 | iex`,
 };
+// Puts the helper back with the link code and token already on the computer.
+const RESTART_LINE: Record<Os, string> = {
+  mac: `curl -fsSL ${HUB_URL}/beeper/install.sh | bash -s again`,
+  windows: `$env:WTF_LINK='again'; irm ${HUB_URL}/beeper/install.ps1 | iex`,
+};
 const noSubscribe = () => () => {};
 const detectOs = (): Os =>
   /windows/i.test(
@@ -388,6 +393,7 @@ function Setup({
   const supabase = useMemo(() => createClient(), []);
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [restartCopied, setRestartCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const detected = useSyncExternalStore(noSubscribe, detectOs, (): Os => "mac");
@@ -430,6 +436,32 @@ function Setup({
           and sends the replies you write here. It only works while your{" "}
           {computer} is on with Beeper open.
         </p>
+        {reconnect && (
+          <div className="mt-3 space-y-2 rounded-xl bg-cyan/10 p-3 text-sm text-navy">
+            <p>
+              <b>Set it up on this {computer} before?</b> Just paste this into{" "}
+              {win ? "PowerShell" : "Terminal"} and press Enter. It reuses
+              what&apos;s already saved, so nothing pops up.
+            </p>
+            <code className="block overflow-x-auto rounded-lg bg-navy px-3 py-2 text-xs whitespace-nowrap text-white">
+              {RESTART_LINE[os]}
+            </code>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(RESTART_LINE[os]);
+                setRestartCopied(true);
+              }}
+              className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-navy hover:bg-pink-strong"
+            >
+              {restartCopied ? "Copied" : "Copy the line"}
+            </button>
+            <p className="text-xs text-stone-500">
+              New {computer}, or it says it hasn&apos;t been linked? Use the
+              steps below.
+            </p>
+          </div>
+        )}
         <div className="mt-3 flex gap-1.5 text-xs">
           {(["mac", "windows"] as Os[]).map((o) => (
             <button

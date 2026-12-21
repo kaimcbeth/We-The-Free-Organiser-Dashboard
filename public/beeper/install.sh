@@ -2,6 +2,8 @@
 # We The Free Labs ↔ Beeper helper installer (Organiser chats), for macOS.
 #   Install:   curl -fsSL https://we-the-free-labs.vercel.app/beeper/install.sh | bash -s <link code>
 #   Remove:    curl -fsSL https://we-the-free-labs.vercel.app/beeper/install.sh | bash -s uninstall
+#   Restart:   curl -fsSL https://we-the-free-labs.vercel.app/beeper/install.sh | bash -s again
+#              (puts the helper back with the link code and token already on this Mac)
 # The link code comes from the Hub (Actions → Organiser chats → Set up).
 set -e
 
@@ -26,6 +28,14 @@ if [ "$1" = "uninstall" ]; then
 fi
 
 LINK="$1"
+# "again" (or nothing): reuse the link code saved by the last install
+# (Kai, 21 Dec 2026: "it should be much easier every time").
+if [ "$LINK" = "again" ] || [ -z "$LINK" ]; then
+  LINK=$(sed -n 's/.*"link":"\([0-9a-f]\{48\}\)".*/\1/p' "$DIR/config.json" 2>/dev/null || true)
+  if [ -z "$LINK" ]; then
+    echo "This Mac hasn't been linked yet. Use the line from the Hub (Chats → Set up)."; exit 1
+  fi
+fi
 if ! [[ "$LINK" =~ ^[0-9a-f]{48}$ ]]; then
   echo "Copy the whole line from the Hub (it ends with your link code)."; exit 1
 fi

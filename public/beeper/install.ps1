@@ -1,7 +1,8 @@
-# We The Free Labs <-> Beeper helper installer (Chats), for Windows.
+﻿# We The Free Labs <-> Beeper helper installer (Chats), for Windows.
 # In PowerShell (Start menu, type PowerShell):
 #   Install: $env:WTF_LINK='<link code>'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
 #   Remove:  $env:WTF_LINK='uninstall'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
+#   Restart: $env:WTF_LINK='again'; irm https://we-the-free-labs.vercel.app/beeper/install.ps1 | iex
 # The link code comes from the Hub (Chats -> Set up).
 
 # Windows Credential Manager (Generic credential "WTF Hub Beeper").
@@ -74,6 +75,13 @@ function Install-WtfHubHelper {
     [void][WtfCred]::Delete("WTF Hub Beeper")
     Write-Host "Removed. To forget your chats in the Hub too, press Disconnect on the Chats page."
     return
+  }
+
+  # "again" (or nothing): reuse the link code saved by the last install.
+  if ($LINK -eq "again" -or -not $LINK) {
+    $LINK = ""
+    try { $LINK = [string](Get-Content -Raw (Join-Path $DIR "config.json") | ConvertFrom-Json).link } catch {}
+    if (-not $LINK) { Write-Host "This computer hasn't been linked yet. Use the line from the Hub (Chats -> Set up)." -ForegroundColor Yellow; return }
   }
 
   if ($LINK -notmatch '^[0-9a-f]{48}$') {

@@ -46,6 +46,20 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-21",
+    title: "Restarting chats is one short line",
+    changes: [
+      {
+        level: "regional_lead",
+        text: "Chats: if your computer stops passing chats through, Set up again now starts with one short line to paste into Terminal (or PowerShell). It reuses the Beeper token and link already on your computer, so there's no new token and nothing pops up.",
+      },
+      {
+        level: "god",
+        text: "Beeper helper installers take `again` (install.sh `bash -s again`, install.ps1 WTF_LINK='again') and read the link code from the saved config.json. 21 Dec: Kai's LaunchAgent plist had been deleted (last run 11 Dec); reinstalled from Remote Control.",
+      },
+    ],
+  },
+  {
     date: "2026-12-14",
     title: "Upvotes in the Photo Hub",
     changes: [
