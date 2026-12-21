@@ -54,6 +54,10 @@ export const CHANGELOG: Release[] = [
         text: "Chats: if your computer stops passing chats through, Set up again now starts with one short line to paste into Terminal (or PowerShell). It reuses the Beeper token and link already on your computer, so there's no new token and nothing pops up.",
       },
       {
+        level: "regional_lead",
+        text: 'Chats: if Beeper stops accepting your token, your Mac now asks for a new one in a pop-up (at most every 2 hours), and My Desk says "Beeper needs a new token" instead of "Beeper isn\'t open".',
+      },
+      {
         level: "god",
         text: "Beeper helper installers take `again` (install.sh `bash -s again`, install.ps1 WTF_LINK='again') and read the link code from the saved config.json. 21 Dec: Kai's LaunchAgent plist had been deleted (last run 11 Dec); reinstalled from Remote Control.",
       },

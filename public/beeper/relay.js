@@ -11,7 +11,7 @@
 //   curl -fsSL https://we-the-free-labs.vercel.app/beeper/install.sh | bash -s uninstall
 
 ObjC.import("Foundation");
-var VERSION = "2026-12-09b";
+var VERSION = "2026-12-21a";
 var STARTED = Date.now();
 function elapsed() {
   return Date.now() - STARTED;
@@ -221,6 +221,41 @@ function selfUpdate() {
   } catch (e) {}
 }
 
+// Beeper refused the token (cancelled or expired): ask for a new one in a
+// pop-up, at most every 2 hours, instead of needing Terminal (Kai, 21 Dec
+// 2026: "it should be much easier every time"). Gives up after 100 s so the
+// 150 s watchdog never cuts it off.
+function askForToken() {
+  var stamp = DIR + "/token-asked.txt";
+  var last = Number(readFile(stamp) || 0);
+  if (Date.now() - last < 2 * 3600000) return false;
+  writeFile(stamp, String(Date.now()));
+  var token = "";
+  try {
+    app.activate();
+    var r = app.displayDialog(
+      "Beeper stopped accepting the token that passes your chats to We The Free Labs.\n\n" +
+        "In Beeper: Settings → Integrations → Approved connections → +. " +
+        'Turn on "Allow sensitive actions", copy the new token and paste it here.',
+      {
+        withTitle: "We The Free Labs",
+        defaultAnswer: "",
+        hiddenAnswer: true,
+        buttons: ["Not now", "Save"],
+        defaultButton: "Save",
+        cancelButton: "Not now",
+        givingUpAfter: 100,
+      },
+    );
+    token = String(r.textReturned || "").trim();
+  } catch (e) {
+    return false; // Not now, or no screen to show it on
+  }
+  if (!token) return false;
+  sh("security add-generic-password -U -s 'WTF Hub Beeper' -a beeper -w " + q(token));
+  return true;
+}
+
 function main() {
   var config = JSON.parse(readFile(DIR + "/config.json") || "{}");
   if (!config.link) return "No config: run the installer again.";
@@ -301,6 +336,8 @@ function main() {
       });
   } catch (e) {
     hub("beeper_status", { p_token: config.link, p_ok: false, p_error: String(e.message) });
+    if (/token isn't allowed/.test(e.message) && askForToken())
+      return "New token saved; the next run uses it.";
     return String(e.message);
   }
   hub("beeper_status", { p_token: config.link, p_ok: true, p_error: null });

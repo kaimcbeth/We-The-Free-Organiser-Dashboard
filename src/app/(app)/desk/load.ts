@@ -54,7 +54,7 @@ export async function loadDesk(supabase: SupabaseClient, now: number) {
       .select("chat_id, activity, flag, flag_reason, flagged_at, gist"),
     supabase
       .from("beeper_links")
-      .select("last_seen_at, beeper_ok")
+      .select("last_seen_at, beeper_ok, beeper_error")
       .maybeSingle(),
     // Replies not sent yet (waiting, or failed and not put away).
     supabase
@@ -154,6 +154,7 @@ export async function loadDesk(supabase: SupabaseClient, now: number) {
       ? {
           lastSeenAt: beeper.last_seen_at as string | null,
           ok: beeper.beeper_ok as boolean | null,
+          error: (beeper.beeper_error as string | null) ?? null,
           // When the newest message came in (Kai, 9 Dec 2026: "Chats says
           // just now" while Beeper was still catching up).
           newestAt: (newest?.last_activity as string | null) ?? null,

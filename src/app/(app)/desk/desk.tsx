@@ -173,6 +173,7 @@ export function Desk({
     lastSeenAt: string | null;
     ok: boolean | null;
     newestAt?: string | null;
+    error?: string | null;
   } | null;
   emails: DeskEmail[];
   events: DeskEvent[];
@@ -690,7 +691,10 @@ export function Desk({
                   : !chatsLive
                     ? `your computer last checked in ${ago(beeper.lastSeenAt, now)}`
                     : beeper.ok === false
-                      ? "Beeper isn't open"
+                      ? // Kai, 21 Dec 2026: "Says beeper isn't open but it is" (the token had been cancelled).
+                        /token|401|403/i.test(beeper.error ?? "")
+                        ? "Beeper needs a new token"
+                        : "Beeper isn't open"
                       : `checked ${ago(beeper.lastSeenAt, now)}${beeper.newestAt ? ` · newest message ${ago(beeper.newestAt, now)}` : ""}`
               }
             />
