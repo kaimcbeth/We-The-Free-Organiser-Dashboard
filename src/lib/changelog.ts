@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-26",
+    title: "Facts for outreach are now the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "Facts & info for outreach has a new name: the Outreach Companion. It's in the same place in Resources, and the public fact card page and its links haven't changed.",
+      },
+    ],
+  },
+  {
     date: "2026-12-21",
     title: "Christmas lunch and Christmas BBQ graphics",
     changes: [

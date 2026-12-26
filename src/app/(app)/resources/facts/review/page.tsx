@@ -18,7 +18,7 @@ export default async function FactReviewPage() {
         href="/resources/facts"
         className="text-sm font-medium text-stone-500 hover:text-stone-800 hover:underline"
       >
-        ← Facts &amp; info for outreach
+        ← Outreach Companion
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">
         Review fact cards

@@ -3,7 +3,7 @@ import { loadPublicFacts } from "./load";
 import { FactsPage } from "./facts-page";
 
 export const metadata: Metadata = {
-  title: "Facts for outreach · We The Free",
+  title: "Outreach Companion · We The Free",
   description:
     "Quick, sourced answers for conversations about animals and food.",
 };

@@ -462,7 +462,7 @@ export function ResourcesList({
             >
               <ResourceCardBody
                 emoji="📘"
-                title="Facts & info for outreach"
+                title="Outreach Companion"
                 newKey="facts"
                 about="Facts and research for conversations, like The Animal Advocate's Handbook."
               />

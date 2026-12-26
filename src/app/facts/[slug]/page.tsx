@@ -9,7 +9,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const { facts } = await loadPublicFacts();
   const f = facts.find((x) => x.slug === slug);
-  if (!f) return { title: "Facts for outreach · We The Free" };
+  if (!f) return { title: "Outreach Companion · We The Free" };
   return {
     title: `${f.question ?? f.headline} · We The Free`,
     description: f.answer,

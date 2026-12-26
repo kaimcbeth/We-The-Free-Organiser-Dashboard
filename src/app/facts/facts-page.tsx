@@ -17,7 +17,7 @@ export function FactsPage({
   return (
     <AttendeeShell>
       <h1 className="text-3xl font-semibold tracking-tight">
-        Facts for outreach
+        Outreach Companion
       </h1>
       <p className="mt-1 text-stone-600">
         Quick, sourced answers for conversations about animals and food. Once

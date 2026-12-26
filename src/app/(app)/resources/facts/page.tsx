@@ -22,7 +22,7 @@ export default async function FactsPage() {
         ← Resources &amp; Training
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-        Facts &amp; info for outreach
+        Outreach Companion
       </h1>
       <p className="mt-1 text-stone-600">
         Facts, research and guides to have on hand for conversations at

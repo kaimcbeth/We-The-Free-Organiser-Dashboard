@@ -43,9 +43,10 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     words: "snacks lollies donuts",
   },
   {
-    label: "Facts & info for outreach",
+    label: "Outreach Companion",
     href: "/resources/facts",
-    words: "handbook animal advocate health nutrition b12 protein research",
+    words:
+      "facts outreach companion handbook animal advocate health nutrition b12 protein research",
   },
   {
     label: "Fact cards for the street",

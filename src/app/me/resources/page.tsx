@@ -62,7 +62,7 @@ export default async function MemberResourcesPage() {
       </a>
       <section>
         <h2 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">
-          Facts &amp; info for outreach
+          Outreach Companion
         </h2>
         <OutreachFacts />
       </section>
