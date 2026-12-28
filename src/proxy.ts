@@ -25,6 +25,7 @@ const PUBLIC_PATHS = [
   "/zinc", // Outreach Companion zinc card (28 Dec 2026)
   "/iodine", // Outreach Companion iodine card (28 Dec 2026)
   "/b6", // Outreach Companion vitamin B6 card (28 Dec 2026)
+  "/creatine", // Outreach Companion creatine card (28 Dec 2026)
   "/outreach", // the Outreach Companion nutrient menu and its card files
   "/savings", // how much you save eating vegan + calculator (14 Dec 2026)
   "/upcoming", // a community's upcoming events, to share with anyone

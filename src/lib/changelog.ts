@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Creatine card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: a creatine card comparing vegan creatine powder with pork, lamb, beef, salmon and chicken, cooked or raw, per 100 g, per 100 calories, per meal (with the cost) or per $1 at Coles. Anyone can open it at /creatine.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Vitamin B6 card in the Outreach Companion",
     changes: [
       {
