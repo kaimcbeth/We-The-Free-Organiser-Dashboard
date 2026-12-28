@@ -205,6 +205,14 @@ const fmt=x=>x>=9.95?x.toFixed(0):x>=1?x.toFixed(1):x.toFixed(2);
 const SRC="Many cereals ≈ 8.5 mg = average of 8 cereals Kai looked up (per 100 g): Cheerios 10, Weet-Bix 9.7, All-Bran 6.7, Plus 7.5, Nutri-Grain 7.5, Fruit Bites 10, Sultana Bran 6.7, Coco Pops 10; iron is added. Plant figures from <i>The Animal Advocate's Handbook</i> (USDA FoodData Central; Weet-Bix from Sanitarium). Animal figures from USDA FoodData Central (lamb from the UK's McCance and Widdowson tables). Weights: Weet-Bix as sold, cashews and tofu raw, oats dry (before cooking), lentils cooked; meats cooked (beef mince pan-browned, steak sirloin grilled, lamb leg roasted, chicken breast roasted), eggs boiled.";
 let sex='w';
 function draw(){
+  const its=[...document.querySelectorAll('.it')], before=new Map(its.map(e=>[e,e.getBoundingClientRect().top]));
+  draw0();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const sc=parseFloat(getComputedStyle(document.getElementById('wrap')).getPropertyValue('--s'))||1;
+  its.forEach(e=>{const d=(before.get(e)-e.getBoundingClientRect().top)/sc; if(Math.abs(d)<1) return;
+    e.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});});
+}
+function draw0(){
   const non=mode==2?NONC:NON, full=mode?18*0.18:18, target=(sex==='m'?8:18)*(mode?0.18:1);
   const vals=F.map(f=>{const m=amt(f.mg,f.kcal);const t=mode?m*f.heme*HEME+m*(1-f.heme)*non*(f.nhx||1):m;return {f,m,t}});
   ['p','a'].forEach(g=>vals.filter(v=>v.f.g===g).sort((x,y)=>y.t-x.t).forEach((v,i)=>{document.querySelector(`.it[data-n="${v.f.n}"]`).style.order=i}));
