@@ -51,7 +51,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       {
         level: "organiser",
-        text: "New in the Outreach Companion: an essential vs non-essential list at /nutrients. It shows every nutrient you need to eat and the non-essential ones, split by whether they come from plants or animals. Creatine now opens from there.",
+        text: "New in the Outreach Companion: an essential vs non-essential list at /nutrients. It shows every nutrient you need to eat and the non-essential ones, split by whether they come from plants or animals. Creatine is in it too, and still on the menu.",
       },
       {
         level: "organiser",
