@@ -453,7 +453,7 @@ export function ResourcesList({
           )}
           {has(
             q,
-            "facts info outreach handbook animal advocate health nutrition nutrients b12 protein calcium research pregnancy children athletes",
+            "facts info outreach companion handbook animal advocate health nutrition nutrients iron zinc b12 protein calcium research pregnancy children athletes sport savings save money cost cheaper grocery calculator",
           ) && (
             <a
               href={`${path.replace(/\/$/, "")}/facts`}
@@ -464,41 +464,7 @@ export function ResourcesList({
                 emoji="📘"
                 title="Outreach Companion"
                 newKey="facts"
-                about="Facts and research for conversations, like The Animal Advocate's Handbook."
-              />
-            </a>
-          )}
-          {has(
-            q,
-            "vegan savings save money cost cheaper grocery shopping bill calculator oxford study budget price",
-          ) && (
-            <a
-              href="/savings"
-              data-resource="savings"
-              className={RESOURCE_CARD}
-            >
-              <ResourceCardBody
-                emoji="🛒"
-                title="How much do you save eating vegan?"
-                newKey="savings"
-                about="The research on grocery bills, with a savings calculator."
-              />
-            </a>
-          )}
-          {has(
-            q,
-            "plant-based vegan athletes sport sports bodybuilder bodybuilding tennis strength muscle protein instagram feed",
-          ) && (
-            <a
-              href="/athletes"
-              data-resource="athletes"
-              className={RESOURCE_CARD}
-            >
-              <ResourceCardBody
-                emoji="🏋️"
-                title="Plant-based athletes"
-                newKey="athletes"
-                about="Scroll through top athletes fuelled by plants."
+                about="Fact cards, plants vs animals nutrients, vegan savings, plant-based athletes and the handbook."
               />
             </a>
           )}
