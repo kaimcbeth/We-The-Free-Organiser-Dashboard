@@ -46,7 +46,7 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     label: "Outreach Companion",
     href: "/outreach",
     words:
-      "outreach companion nutrition iron zinc iodine nutrients plants animals savings athletes",
+      "outreach companion nutrition iron zinc iodine vitamin b6 nutrients plants animals savings athletes",
   },
   {
     label: "Movie player",

@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Vitamin B6 card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: a vitamin B6 card comparing pistachios, sunflower seeds, banana, potato and avocado with salmon, chicken, beef mince, tuna and eggs, per 100 g, per 100 calories, per meal or per $1 at Coles. Anyone can open it at /b6.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Iodine card in the Outreach Companion",
     changes: [
       {
