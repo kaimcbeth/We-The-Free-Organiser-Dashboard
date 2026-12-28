@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plants vs animals · We The Free</title><meta name="theme-color" content="#0b1430">
+<style>
+html,body{margin:0;height:100%}body{background:#0b1430;font-family:'Inter Tight','Inter',system-ui,sans-serif;color:#fff}
+#wrap{height:100dvh;width:100%;container-type:size;background:#0b1430;position:relative}
+@media (min-width:500px){body{display:flex;align-items:center;justify-content:center;background:#e9ebf2;height:100dvh;overflow:hidden}#wrap{flex:none;width:390px;height:844px;border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(11,20,48,.25);transform:scale(var(--s,1))}}
+.in{height:100%;box-sizing:border-box;padding:max(28px,7cqh) 22px 28px;display:flex;flex-direction:column}
+.k{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#2ed3db;text-align:center}
+h1{margin:8px 0 0;text-align:center;font-size:min(34px,8.6cqw);font-weight:800;line-height:1.1}
+h1 .a{color:#ff5fb8}h1 .p{color:#2ed3db}
+.grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);align-content:center;gap:min(26px,4cqh) 14px;margin-top:4cqh}
+.grid.few{align-content:start;margin-top:8cqh}
+.tile{display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#fff;-webkit-tap-highlight-color:transparent}
+.sym{position:relative;display:flex;align-items:center;justify-content:center;width:min(86px,22cqw);aspect-ratio:1;border-radius:18px;background:#fff;color:#0b1430;font-size:min(34px,8.8cqw);font-weight:800;letter-spacing:-.02em;transition:transform .15s}
+.sym small{position:absolute;top:7px;left:9px;font-size:12px;font-weight:700;letter-spacing:0}
+.tile:hover .sym,.tile:focus-visible .sym{transform:translateY(-3px);box-shadow:0 0 0 3px #ffd21f}
+.tile:focus{outline:none}
+.nm{font-size:15px;font-weight:700;text-align:center}
+.foot{text-align:center;font-size:13px;color:#c9cee0;font-weight:600}
+.foot a{color:#c9cee0}
+.mock{position:absolute;top:12px;right:12px;background:#ffd21f;color:#0b1430;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;letter-spacing:.04em}
+</style></head><body><div id="wrap"><div class="in">
+<div class="k">Outreach Companion</div>
+<h1><span class="p">Plants</span> vs <span class="a">animals</span></h1>
+<nav class="grid few" aria-label="Nutrients"><a class="tile" href="/iron"><span class="sym"><small>26</small>Fe</span><span class="nm">Iron</span></a><a class="tile" href="/zinc"><span class="sym"><small>30</small>Zn</span><span class="nm">Zinc</span></a></nav>
+<div class="foot">We The Free · <a href="https://www.activism.wtf">activism.wtf</a></div>
+</div></div>
+<script>function fit(){const s=Math.min(1,(innerWidth-32)/390,(innerHeight-32)/844);document.getElementById('wrap').style.setProperty('--s',s)}addEventListener('resize',fit);fit();</script>
+</body></html>

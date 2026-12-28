@@ -13,7 +13,12 @@ const nextConfig: NextConfig = {
   // for a newer version, so it may be read from anywhere.
   // Outreach Companion's iron card (plain HTML, public): /iron
   async rewrites() {
-    return [{ source: "/iron", destination: "/outreach/iron.html" }];
+    return [
+      { source: "/iron", destination: "/outreach/iron.html" },
+      { source: "/zinc", destination: "/outreach/zinc.html" },
+      // Its menu of nutrient cards (only the live ones)
+      { source: "/outreach", destination: "/outreach/index.html" },
+    ];
   },
   async headers() {
     return [

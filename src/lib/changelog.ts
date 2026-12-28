@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Zinc card and a nutrient menu",
+    changes: [
+      {
+        level: "organiser",
+        text: "The Outreach Companion's plants vs animals cards now open from one menu at /outreach. New: a zinc card (per 100 g, per 100 calories or per meal, for women or men). Anyone can open it at /zinc.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Iron card in the Outreach Companion",
     changes: [
       {

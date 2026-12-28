@@ -22,7 +22,8 @@ const PUBLIC_PATHS = [
   "/facts", // fact cards for outreach, anyone can read and share (0284)
   "/athletes", // plant-based athletes feed, Instagram style (0315)
   "/iron", // Outreach Companion iron card (28 Dec 2026)
-  "/outreach", // its plain HTML file behind /iron
+  "/zinc", // Outreach Companion zinc card (28 Dec 2026)
+  "/outreach", // the Outreach Companion nutrient menu and its card files
   "/savings", // how much you save eating vegan + calculator (14 Dec 2026)
   "/upcoming", // a community's upcoming events, to share with anyone
   "/guide", // Outreach guide questions (newcomers scan a QR code for it)
