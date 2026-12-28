@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Vitamin A card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: a vitamin A card comparing carrot, sweet potato, spinach, pumpkin and kale with butter, cheddar, eggs, milk and sardines, per 100 g, per 100 calories, per meal (with the cost) or per $1 at Coles. Anyone can open it at /vitamin-a.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Outreach Companion: essential vs non-essential",
     changes: [
       {
