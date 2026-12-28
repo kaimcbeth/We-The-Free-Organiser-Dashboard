@@ -47,6 +47,24 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Outreach Companion: essential vs non-essential",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: an essential vs non-essential list at /nutrients. It shows every nutrient you need to eat and the non-essential ones, split by whether they come from plants or animals. Creatine now opens from there.",
+      },
+      {
+        level: "organiser",
+        text: "On the creatine card, pork, lamb and beef carry a Warning tag in Per meal. Tap it to see how many times over the Heart Foundation, Dietary Guidelines and World Cancer Research Fund red meat limits 5 g of creatine a day would be.",
+      },
+      {
+        level: "organiser",
+        text: "The $ view on the iron, zinc, iodine, vitamin B6 and creatine cards now shows the cost per meal under each number.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Outreach Companion: cost per meal",
     changes: [
       {
