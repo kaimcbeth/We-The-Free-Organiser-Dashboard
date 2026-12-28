@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/iodine", destination: "/outreach/iodine.html" },
       { source: "/b6", destination: "/outreach/b6.html" },
       { source: "/vitamin-a", destination: "/outreach/vitamin-a.html" },
+      { source: "/protein", destination: "/outreach/protein.html" },
       { source: "/creatine", destination: "/outreach/creatine.html" },
       { source: "/nutrients", destination: "/outreach/nutrients.html" },
       // Its menu of nutrient cards (only the live ones)
