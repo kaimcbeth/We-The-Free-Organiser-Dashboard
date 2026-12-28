@@ -225,7 +225,7 @@ function draw0(){
     vals.forEach(v=>{const c=document.querySelector(`.it[data-n="${v.f.n}"]`),sp=grams(v.n).split(' ');
       c.querySelector('.v').textContent=(v.f.approx?'~':'')+sp[0];c.querySelector('.u').textContent=' '+sp[1];
       let k=c.querySelector('.kcl');if(!k){k=document.createElement('div');k.className='kcl';c.querySelector('.vl').after(k);}
-      k.textContent=Math.round(v.n*v.f.kcal/100).toLocaleString('en-AU')+' cal';});
+      k.textContent=Math.round(v.n*v.f.kcal/100).toLocaleString('en-AU')+' cal'+(v.f.p>0?' · '+((c=>c<0.005?'under 1c':'$'+c.toFixed(2))(v.n*v.f.p/100)):'');});
   } else {
   const vals=F.map(f=>{const m=amt(f.mg,f.kcal,f.p);return {f,m,t:abs(f,m)}});
   ['p','a'].forEach(g=>vals.filter(v=>v.f.g===g).sort((x,y)=>y.t-x.t).forEach((v,i)=>{document.querySelector(`.it[data-n="${v.f.n}"]`).style.order=i}));

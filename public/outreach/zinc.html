@@ -223,7 +223,7 @@ function draw0(){
     ['p','a'].forEach(g=>vals.filter(v=>v.f.g===g).sort((x,y)=>x.n-y.n).forEach((v,i)=>{document.querySelector(`.it[data-n="${v.f.n}"]`).style.order=i}));
     vals.forEach(v=>{const c=document.querySelector(`.it[data-n="${v.f.n}"]`), fin=isFinite(v.n);
       const s=fin?grams(v.n):'none'; const sp=s.split(' ');
-      c.querySelector('.v').textContent=fin?sp[0]:'None'; c.querySelector('.u').textContent=fin?' '+sp[1]:''; let k=c.querySelector('.kcl'); if(!k){k=document.createElement('div');k.className='kcl';c.querySelector('.vl').after(k);} k.textContent=fin?Math.round(v.n*v.f.kcal/100).toLocaleString('en-AU')+' cal':'';
+      c.querySelector('.v').textContent=fin?sp[0]:'None'; c.querySelector('.u').textContent=fin?' '+sp[1]:''; let k=c.querySelector('.kcl'); if(!k){k=document.createElement('div');k.className='kcl';c.querySelector('.vl').after(k);} k.textContent=fin?Math.round(v.n*v.f.kcal/100).toLocaleString('en-AU')+' cal'+(v.f.p>0?' · '+((c=>c<0.005?'under 1c':'$'+c.toFixed(2))(v.n*v.f.p/100)):''):'';
       c.classList.toggle('none',!fin);
       c.querySelector('.bg').style.width='100%'; c.querySelector('.tg').style.width='0';
       c.querySelector('.fl').style.width=(fin?Math.min(100,Math.max(1.5,v.n/MEALMAX*100)):0)+'%';

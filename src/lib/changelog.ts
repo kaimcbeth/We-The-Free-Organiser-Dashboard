@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Outreach Companion: cost per meal",
+    changes: [
+      {
+        level: "organiser",
+        text: "The Outreach Companion's Per meal view now shows what each meal costs at Coles next to its calories, on the iron, zinc, iodine, vitamin B6 and creatine cards.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Creatine card in the Outreach Companion",
     changes: [
       {
