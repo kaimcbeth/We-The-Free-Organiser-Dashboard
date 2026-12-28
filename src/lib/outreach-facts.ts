@@ -17,18 +17,10 @@ export type OutreachFact = {
 
 export const OUTREACH_FACTS: OutreachFact[] = [
   {
-    title: "Fact cards for the street",
-    emoji: "💬",
-    about:
-      "Quick answers to the questions people ask at outreach, each with its source. Search or pick a topic; works with no signal once opened, and every card has a link to share.",
-    file: "/facts",
-    tip: "Public: anyone can open these",
-  },
-  {
     title: "Plants vs animals: nutrients",
     emoji: "🩸",
     about:
-      "Nutrients in common plant and animal foods side by side, per 100 g or per 100 calories, against the daily target for women and men. Pick a nutrient from the menu: iron and zinc so far, more coming.",
+      "Nutrients in common plant and animal foods side by side, per 100 g or per 100 calories, against the daily target for women and men. Pick a nutrient from the menu: iron, zinc and iodine so far, more coming.",
     file: "/outreach",
     tip: "Public: anyone can open and share it",
   },
@@ -47,15 +39,5 @@ export const OUTREACH_FACTS: OutreachFact[] = [
       "Scroll through top athletes fuelled by plants, Instagram style, with a bit about each one. Handy when someone asks about protein or strength.",
     file: "/athletes",
     tip: "Public: anyone can open this",
-  },
-
-  {
-    title: "The Animal Advocate's Handbook: chapters 1 and 2",
-    emoji: "📘",
-    tag: "Pre-release",
-    about:
-      "Australian edition. Health on a vegan diet (athletes, children, pregnancy) and the nutrients people ask about, from B12 and calcium to protein, with the research behind each.",
-    file: "/files/animal-advocates-handbook",
-    tip: "PDF · 24 pages · for members only, please don't share it outside We The Free yet",
   },
 ];

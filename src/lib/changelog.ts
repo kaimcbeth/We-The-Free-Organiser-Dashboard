@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Iodine card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: an iodine card comparing iodised salt, nori and bread with tinned salmon, eggs and milk, per meal, per 100 g, per 100 calories or per $1 at Coles. Anyone can open it at /iodine.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Outreach Companion: one menu",
     changes: [
       {

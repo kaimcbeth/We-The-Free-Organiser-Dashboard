@@ -169,19 +169,6 @@ export function ResourcesList({
                 />
               </Link>
             )}
-          {manager && !core && has(q, "review fact cards drafts approve") && (
-            <Link
-              href="/resources/facts/review"
-              data-resource="fact-review"
-              className={RESOURCE_CARD}
-            >
-              <ResourceCardBody
-                emoji="✅"
-                title="Review fact cards"
-                about="Approve the street fact cards before they go public."
-              />
-            </Link>
-          )}
           {manager &&
             !core &&
             has(
@@ -466,7 +453,7 @@ export function ResourcesList({
           )}
           {has(
             q,
-            "facts info outreach handbook animal advocate health nutrition nutrients b12 protein calcium research pregnancy children athletes",
+            "outreach companion nutrition nutrients iron zinc iodine plants animals savings athletes",
           ) && (
             <a
               href="/outreach"
@@ -479,7 +466,7 @@ export function ResourcesList({
                 emoji="📘"
                 title="Outreach Companion"
                 newKey="facts"
-                about="Plants vs animals nutrients, fact cards, savings, athletes and the handbook."
+                about="Nutrient cards, savings and athletes."
                 external
               />
             </a>

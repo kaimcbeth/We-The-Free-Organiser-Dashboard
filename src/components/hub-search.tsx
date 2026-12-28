@@ -46,17 +46,7 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     label: "Outreach Companion",
     href: "/outreach",
     words:
-      "facts outreach companion handbook animal advocate health nutrition b12 protein research iron zinc nutrients plants animals",
-  },
-  {
-    label: "Review fact cards",
-    href: "/resources/facts/review",
-    words: "approve drafts fact cards",
-  },
-  {
-    label: "Fact cards for the street",
-    href: "/facts",
-    words: "objections answers myths protein calcium eggs dairy share offline",
+      "outreach companion nutrition iron zinc iodine nutrients plants animals savings athletes",
   },
   {
     label: "Movie player",
