@@ -25,6 +25,14 @@ export const OUTREACH_FACTS: OutreachFact[] = [
     tip: "Public: anyone can open these",
   },
   {
+    title: "Iron: plants vs animals",
+    emoji: "🩸",
+    about:
+      "Iron in common plant and animal foods side by side, per 100 g or per 100 calories, against the daily target for women and men, with how much you actually absorb.",
+    file: "/iron",
+    tip: "Public: anyone can open and share it",
+  },
+  {
     title: "How much do you save eating vegan?",
     emoji: "🛒",
     about:

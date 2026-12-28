@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   },
   // The offline movie player (opened from a laptop's files) checks this page
   // for a newer version, so it may be read from anywhere.
+  // Outreach Companion's iron card (plain HTML, public): /iron
+  async rewrites() {
+    return [{ source: "/iron", destination: "/outreach/iron.html" }];
+  },
   async headers() {
     return [
       {
@@ -19,6 +23,10 @@ const nextConfig: NextConfig = {
           { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Cache-Control", value: "no-cache" },
         ],
+      },
+      {
+        source: "/outreach/:file*",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
       },
       // Windows chat helper: PowerShell reads these as UTF-8 text.
       ...["install.ps1", "relay.ps1"].map((f) => ({

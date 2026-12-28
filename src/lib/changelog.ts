@@ -46,6 +46,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-28",
+    title: "Iron card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: an iron card comparing five plant and five animal foods, per 100 g or per 100 calories, against the daily target for women or men, with how much you actually absorb. Anyone can open it at /iron.",
+      },
+    ],
+  },
+  {
     date: "2026-12-26",
     title: "Facts for outreach are now the Outreach Companion",
     changes: [
