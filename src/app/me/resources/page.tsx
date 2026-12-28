@@ -2,7 +2,6 @@ import { RESOURCE_SECTIONS } from "@/lib/resources";
 import { createClient } from "@/lib/supabase/server";
 import { ResourcesShare } from "@/components/resources-share";
 import { VCardWallet } from "@/components/vcard-wallet";
-import { OutreachFacts } from "@/components/outreach-facts";
 
 // Resources for members. Starts with the legal resources.
 export default async function MemberResourcesPage() {
@@ -64,7 +63,20 @@ export default async function MemberResourcesPage() {
         <h2 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">
           Outreach Companion
         </h2>
-        <OutreachFacts />
+        <a
+          href="/outreach"
+          target="_blank"
+          rel="noopener"
+          className="block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:ring-pink"
+        >
+          <p className="font-semibold">
+            <span className="mr-1.5">📘</span>Outreach Companion ↗
+          </p>
+          <p className="mt-1 text-sm text-stone-600">
+            Plants vs animals nutrients, fact cards, savings, athletes and the
+            handbook.
+          </p>
+        </a>
       </section>
       {groups.map((g) => (
         <section key={g}>

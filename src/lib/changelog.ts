@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-28",
+    title: "Outreach Companion: one menu",
+    changes: [
+      {
+        level: "organiser",
+        text: "The Outreach Companion card in Resources now opens one menu: the plants vs animals nutrient cards, then fact cards, vegan savings, plant-based athletes and the handbook (the handbook only shows when you're signed in). The zinc card has a new $ view: how much zinc you get for $1 at Coles.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
     title: "Zinc card and a nutrient menu",
     changes: [
       {

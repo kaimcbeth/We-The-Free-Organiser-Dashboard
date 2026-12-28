@@ -8,7 +8,7 @@ html,body{margin:0;height:100%}body{background:#0b1430;font-family:'Inter Tight'
 .k{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#2ed3db;text-align:center}
 h1{margin:8px 0 0;text-align:center;font-size:min(34px,8.6cqw);font-weight:800;line-height:1.1}
 h1 .a{color:#ff5fb8}h1 .p{color:#2ed3db}
-.grid{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:min(26px,4cqh) 14px;margin-top:4cqh}.tile{width:calc((100% - 28px)/3)}
+.grid{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:min(22px,3cqh) 14px;margin:2.4cqh 0 1cqh}.k{margin-top:3cqh}h1{font-size:min(30px,7.6cqw)!important}.more{display:flex;justify-content:center;gap:12px;margin:2cqh 0 3cqh}.tile.sm{width:calc((100% - 36px)/4)}.tile.sm .sym{width:min(62px,16cqw);border-radius:14px;font-size:min(28px,7cqw)}.tile.sm .nm{font-size:13px;white-space:nowrap}.tile[hidden]{display:none}.tile{width:calc((100% - 28px)/3)}
 .grid.few{align-content:start;margin-top:8cqh}
 .tile{display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#fff;-webkit-tap-highlight-color:transparent}
 .sym{position:relative;display:flex;align-items:center;justify-content:center;width:min(86px,22cqw);aspect-ratio:1;border-radius:18px;background:#fff;color:#0b1430;font-size:min(34px,8.8cqw);font-weight:800;letter-spacing:-.02em;transition:transform .15s}
@@ -20,10 +20,12 @@ h1 .a{color:#ff5fb8}h1 .p{color:#2ed3db}
 .foot a{color:#c9cee0}
 .mock{position:absolute;top:12px;right:12px;background:#ffd21f;color:#0b1430;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;letter-spacing:.04em}
 </style></head><body><div id="wrap"><div class="in">
-<div class="k">Outreach Companion</div>
-<h1><span class="p">Plants</span> vs <span class="a">animals</span></h1>
-<nav class="grid few" aria-label="Nutrients"><a class="tile" href="/iron"><span class="sym"><small>26</small>Fe</span><span class="nm">Iron</span></a><a class="tile" href="/zinc"><span class="sym"><small>30</small>Zn</span><span class="nm">Zinc</span></a></nav>
+<h1>Outreach Companion</h1>
+<div class="k">Plants vs animals</div>
+<nav class="grid" aria-label="Nutrients"><a class="tile" href="/iron"><span class="sym"><small>26</small>Fe</span><span class="nm">Iron</span></a><a class="tile" href="/zinc"><span class="sym"><small>30</small>Zn</span><span class="nm">Zinc</span></a></nav>
+<div class="k">More</div>
+<nav class="more" aria-label="More"><a class="tile sm" href="/facts"><span class="sym">💬</span><span class="nm">Fact cards</span></a><a class="tile sm" href="/savings"><span class="sym">🛒</span><span class="nm">Savings</span></a><a class="tile sm" href="/athletes"><span class="sym">🏋️</span><span class="nm">Athletes</span></a><a class="tile sm" id="hb" hidden href="/files/animal-advocates-handbook" target="_blank" rel="noopener"><span class="sym">📘</span><span class="nm">Handbook</span></a></nav>
 <div class="foot">We The Free · <a href="https://www.activism.wtf">activism.wtf</a></div>
 </div></div>
-<script>function fit(){const s=Math.min(1,(innerWidth-32)/390,(innerHeight-32)/844);document.getElementById('wrap').style.setProperty('--s',s)}addEventListener('resize',fit);fit();</script>
+<script>fetch('/files/animal-advocates-handbook',{method:'HEAD',redirect:'manual',credentials:'same-origin'}).then(r=>{if(r.ok)document.getElementById('hb').hidden=false}).catch(()=>{});function fit(){const s=Math.min(1,(innerWidth-32)/390,(innerHeight-32)/844);document.getElementById('wrap').style.setProperty('--s',s)}addEventListener('resize',fit);fit();</script>
 </body></html>

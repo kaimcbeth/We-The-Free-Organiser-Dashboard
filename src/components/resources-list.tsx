@@ -169,6 +169,19 @@ export function ResourcesList({
                 />
               </Link>
             )}
+          {manager && !core && has(q, "review fact cards drafts approve") && (
+            <Link
+              href="/resources/facts/review"
+              data-resource="fact-review"
+              className={RESOURCE_CARD}
+            >
+              <ResourceCardBody
+                emoji="✅"
+                title="Review fact cards"
+                about="Approve the street fact cards before they go public."
+              />
+            </Link>
+          )}
           {manager &&
             !core &&
             has(
@@ -456,15 +469,18 @@ export function ResourcesList({
             "facts info outreach handbook animal advocate health nutrition nutrients b12 protein calcium research pregnancy children athletes",
           ) && (
             <a
-              href={`${path.replace(/\/$/, "")}/facts`}
+              href="/outreach"
               data-resource="facts"
+              target="_blank"
+              rel="noopener"
               className={RESOURCE_CARD}
             >
               <ResourceCardBody
                 emoji="📘"
                 title="Outreach Companion"
                 newKey="facts"
-                about="Facts and research for conversations, like The Animal Advocate's Handbook."
+                about="Plants vs animals nutrients, fact cards, savings, athletes and the handbook."
+                external
               />
             </a>
           )}

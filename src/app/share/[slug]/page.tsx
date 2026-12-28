@@ -81,8 +81,8 @@ export default async function SharedResourcesPage({
     {
       emoji: "🗣️",
       title: "Outreach Companion",
-      about: "Quick, sourced answers to the questions people ask.",
-      href: "/facts",
+      about: "Plants vs animals nutrients, fact cards, savings and athletes.",
+      href: "/outreach",
     },
     {
       emoji: "🎨",
