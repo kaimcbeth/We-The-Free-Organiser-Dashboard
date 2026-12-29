@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-29",
+    title: "Satiety Index card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: 'New in the Outreach Companion: Satiety Index, for "vegan food isn\'t filling". The 5 most filling plant and animal foods from the Holt 1995 study, side by side, per 100 g, per 100 calories, per meal or per dollar; tap a food for the sources and the maths. Anyone can open it at /satiety.',
+      },
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "The Bible card in the Outreach Companion",
     changes: [
       {
