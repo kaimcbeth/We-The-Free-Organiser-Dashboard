@@ -47,6 +47,16 @@ export const COMING_SOON: { title: string; text: string }[] = [
 export const CHANGELOG: Release[] = [
   {
     date: "2026-12-29",
+    title: "The Bible card in the Outreach Companion",
+    changes: [
+      {
+        level: "organiser",
+        text: "New in the Outreach Companion: The Bible, a card for talking with Christians. Five verses (Genesis 1:29, Matthew 19:8, Proverbs 12:10, James 4:17, Isaiah 11:9); tap one for the full King James passage and notes. Anyone can open it at /bible.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "Protein card in the Outreach Companion",
     changes: [
       {

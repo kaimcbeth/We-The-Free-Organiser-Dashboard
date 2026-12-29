@@ -46,7 +46,7 @@ const PAGES: { label: string; href: string; words?: string }[] = [
     label: "Outreach Companion",
     href: "/outreach",
     words:
-      "outreach companion nutrition iron zinc iodine vitamin b6 vitamin a protein creatine nutrients essential non-essential plants animals savings athletes",
+      "outreach companion nutrition iron zinc iodine vitamin b6 vitamin a protein creatine nutrients bible christian essential non-essential plants animals savings athletes",
   },
   {
     label: "Movie player",

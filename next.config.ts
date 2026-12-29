@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
       { source: "/protein", destination: "/outreach/protein.html" },
       { source: "/creatine", destination: "/outreach/creatine.html" },
       { source: "/nutrients", destination: "/outreach/nutrients.html" },
+      { source: "/bible", destination: "/outreach/bible.html" },
       // Its menu of nutrient cards (only the live ones)
       { source: "/outreach", destination: "/outreach/index.html" },
     ];
